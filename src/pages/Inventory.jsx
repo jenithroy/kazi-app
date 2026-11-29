@@ -182,7 +182,7 @@ function Inventory() {
     () => stock.filter((s) => !q || has(s.row.item, q) || has(s.row.itemId, q) || has(s.row.category, q) || has(s.row.supplier, q)),
     [stock, q],
   );
-  const fabricsFound = useMemo(() => fabrics.filter((r) => !q || has(r.name, q) || has(r.composition, q) || has(r.supplier, q)), [fabrics, q]);
+  const fabricsFound = useMemo(() => fabrics.filter((r) => !q || has(r.name, q) || has(r.code, q) || has(r.composition, q) || has(r.supplier, q)), [fabrics, q]);
   const processesFound = useMemo(() => processes.filter((r) => !q || has(r.name, q) || has(r.category, q) || has(r.description, q)), [processes, q]);
   // A tech pack with what the cards and filters need beside it: the pack as the app reads it, whether it is complete, who it is for, how many orders.
   const customerById = useMemo(() => new Map(data.customers.map((c) => [String(c.id), c])), [data.customers]);
@@ -206,7 +206,7 @@ function Inventory() {
   [patterns, customerById, ordersByPack, pictures]);
   const patternsFound = useMemo(() => packs.filter((w) => !q || w.search.includes(q)), [packs, q]);
   const samplesFound = useMemo(
-    () => samples.filter((r) => !q || has(r.name, q) || has(r.product_type, q) || has(r.stage, q) || has(r.fabric_used, q)),
+    () => samples.filter((r) => !q || has(r.name, q) || has(r.code, q) || has(r.product_type, q) || has(r.stage, q) || has(r.fabric_used, q)),
     [samples, q],
   );
   // the ledger's lines for the dates on screen (the screen shows the ones that pass the search and the filters; a printout is always every item)

@@ -10,6 +10,7 @@
     "test:0071": "node 0071.test.mjs",
     "test:0072": "node 0072.test.mjs",
     "test:0076": "node 0076.test.mjs",
+    "test:0077": "node 0077.test.mjs",
     "test:link": "node website-orders-link.test.mjs",
     "dev:website-orders": "node website-orders-dev.mjs"
   },

@@ -140,8 +140,8 @@ function whereIs(pack, target) {
 
 /* ── Plain words for what went wrong ───────────────────────────── */
 
-/** Whether the database refused outright (row-level security, a rule): then nothing was written. */
-const isRefusal = (err) => /row-level security|permission denied|42501/i.test(str(err?.message || err)) || err?.code === "42501";
+/** Whether the database refused outright (row-level security, a rule, an ID that is taken): then nothing was written. */
+const isRefusal = (err) => /row-level security|permission denied|42501/i.test(str(err?.message || err)) || err?.code === "42501" || err?.code === "23505";
 
 /**
  * Did an earlier try make this tech pack? A row with the name and reference that try was writing, made since it began and written as a

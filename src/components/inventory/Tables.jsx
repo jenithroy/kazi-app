@@ -20,6 +20,9 @@ export function RegionTag({ value }) {
   return <span className={`kb-tag ${id === "uk" ? "kb-tag--info" : "kb-tag--good"}`}>{regionLabel(id)}</span>;
 }
 
+/** The line under a name: its ID, when it has one, then the rest. */
+const withId = (code, rest) => (code ? <><span className="dt-id">{code}</span>{rest ? ` · ${rest}` : ""}</> : rest);
+
 function Thumb({ url, name }) {
   return <span className="dt-thumb" aria-hidden="true">{url ? <img src={url} alt="" loading="lazy" /> : initialsOf(name)}</span>;
 }
@@ -146,7 +149,7 @@ export function FabricTable({ rows, loading, onOpen, activeId, empty }) {
   const columns = useMemo(() => [
     {
       id: "name", label: "Fabric", grow: true, min: 170, max: 400, sort: (r) => (r.name || "").toLowerCase(),
-      render: (r) => <TwoLine lead={<Thumb url={r.swatchImageUrl} name={r.name} />} main={r.name} sub={r.composition || "No composition"} />,
+      render: (r) => <TwoLine lead={<Thumb url={r.swatchImageUrl} name={r.name} />} main={r.name} sub={withId(r.code, r.composition || "No composition")} />,
     },
     { id: "gsm", label: "GSM", width: 72, align: "end", drop: 4, first: "desc", sort: (r) => (r.gsm == null ? null : Number(r.gsm)), render: (r) => (r.gsm != null ? <span className="dt-num">{r.gsm}</span> : <Blank />) },
     { id: "price", label: "Price / kg", width: 112, align: "end", drop: 2, first: "desc", sort: (r) => (r.pricePerKg == null ? null : Number(r.pricePerKg)), render: (r) => (r.pricePerKg != null ? <span className="dt-num">{priceText(cur, r.pricePerKg)}</span> : <Blank />) },
@@ -208,7 +211,7 @@ export function SampleTable({ rows, loading, onOpen, activeId, empty }) {
   const columns = useMemo(() => [
     {
       id: "name", label: "Sample", grow: true, min: 170, max: 400, sort: (r) => (r.name || "").toLowerCase(),
-      render: (r) => <TwoLine lead={<Thumb url={r.photo_url} name={r.name} />} main={r.name} sub={r.product_type || undefined} />,
+      render: (r) => <TwoLine lead={<Thumb url={r.photo_url} name={r.name} />} main={r.name} sub={withId(r.code, r.product_type) || undefined} />,
     },
     { id: "stage", label: "Stage", width: 92, sort: (r) => r.stage || "", render: (r) => <span className="kb-tag">{r.stage || "Proto"}</span> },
     { id: "status", label: "Status", width: 112, sort: (r) => r.status || "", render: (r) => <span className={`kb-tag${SAMPLE_TONE[r.status] ? ` kb-tag--${SAMPLE_TONE[r.status]}` : ""}`}>{r.status || "Pending"}</span> },

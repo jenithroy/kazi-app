@@ -24,6 +24,15 @@ const numOrNull = (v) => (v === "" || v == null ? null : Number(v));
 const text = (v) => (v == null ? "" : String(v));
 const initialsOf = (name) => (name ? name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "?");
 
+/** The ID a person gives a fabric or a sample. Optional; the database refuses one that is already used (migration 0077). */
+function IdField({ id, ...input }) {
+  return (
+    <Field label="ID" htmlFor={id} wide hint="Optional. No two fabrics, samples or tech packs can share one.">
+      <input id={id} {...input} maxLength={40} autoComplete="off" spellCheck={false} />
+    </Field>
+  );
+}
+
 /** A picture with a place to drop a new one. A chosen file shows at once; saving it is the card's business. */
 function PhotoDrop({ url, file, onFile, disabled, busy, name, noun, message }) {
   const input = useRef(null);
@@ -82,7 +91,7 @@ function deleter(table, item, onChanged, canEdit) {
 export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
   const editing = Boolean(item);
   const [f, setF] = useState(() => ({
-    name: item?.name || "", composition: item?.composition || "", gsm: text(item?.gsm), weight: item?.weight || "",
+    code: item?.code || "", name: item?.name || "", composition: item?.composition || "", gsm: text(item?.gsm), weight: item?.weight || "",
     pricePerKg: text(item?.pricePerKg), status: item?.status || "In Stock", region: editing ? normaliseRegion(item.region) : (region || ""),
   }));
   const [swatch, setSwatch] = useState(item?.swatchImageUrl || "");
@@ -117,7 +126,7 @@ export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
     if (!f.name.trim()) return { ok: false, message: "Give the fabric a name." };
     if (uploading) return { ok: false, message: "Wait for the picture to finish uploading." };
     const payload = {
-      name: f.name, gsm: numOrNull(f.gsm), weight: f.weight, composition: f.composition, status: f.status,
+      code: f.code.trim() || null, name: f.name, gsm: numOrNull(f.gsm), weight: f.weight, composition: f.composition, status: f.status,
       pricePerKg: numOrNull(f.pricePerKg), region: f.region || null,
     };
     try {
@@ -155,6 +164,7 @@ export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
       onClose={onClose}
       main={(
         <>
+          <IdField id="fab-code" value={f.code} onChange={type("code")} placeholder="e.g. FAB-001" disabled={ro} />
           <Field label="Fabric name" htmlFor="fab-name" wide>
             <input id="fab-name" value={f.name} onChange={type("name")} placeholder="e.g. SOS Cotton, 30s Sinker Nepali" maxLength={120} disabled={ro} aria-required="true" />
           </Field>
@@ -279,7 +289,7 @@ export function ProcessCard({ item, canEdit, region, onChanged, onClose }) {
 export function SampleCard({ item, canEdit, region, onChanged, onClose }) {
   const editing = Boolean(item);
   const [f, setF] = useState(() => ({
-    name: item?.name || "", product_type: item?.product_type || "", fabric_used: item?.fabric_used || "",
+    code: item?.code || "", name: item?.name || "", product_type: item?.product_type || "", fabric_used: item?.fabric_used || "",
     stage: item?.stage || "Proto", status: item?.status || "Pending", size: item?.size || "", color: item?.color || "",
     cost: text(item?.cost), notes: item?.notes || "", region: editing ? normaliseRegion(item.region) : (region || ""),
   }));
@@ -293,7 +303,7 @@ export function SampleCard({ item, canEdit, region, onChanged, onClose }) {
     if (!canEdit) return { ok: false, message: "You can look at this, but changing it is for people who can edit Inventory." };
     if (!f.name.trim()) return { ok: false, message: "Give the sample a name." };
     const payload = {
-      name: f.name, product_type: f.product_type, stage: f.stage, status: f.status, fabric_used: f.fabric_used,
+      code: f.code.trim() || null, name: f.name, product_type: f.product_type, stage: f.stage, status: f.status, fabric_used: f.fabric_used,
       size: f.size, color: f.color, cost: f.cost ? Number(f.cost) : null, notes: f.notes, region: f.region || null,
     };
     try {
@@ -331,6 +341,7 @@ export function SampleCard({ item, canEdit, region, onChanged, onClose }) {
       onClose={onClose}
       main={(
         <>
+          <IdField id="smp-code" value={f.code} onChange={type("code")} placeholder="e.g. SMP-001" disabled={ro} />
           <Field label="Sample name" htmlFor="smp-name" wide>
             <input id="smp-name" value={f.name} onChange={type("name")} placeholder="e.g. Oversized hoodie v2" maxLength={120} disabled={ro} aria-required="true" />
           </Field>

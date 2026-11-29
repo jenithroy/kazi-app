@@ -456,11 +456,13 @@ export const SCHEMA_MAP = {
       "swatchImageUrl": "swatch_image_url",
       "createdAt": "created_at",
       "updatedAt": "updated_at",
-      "region": "region"
+      "region": "region",
+      "code": "code"
     },
     "derived": [],
     "columns": [
       "available_colors",
+      "code",
       "composition",
       "created_at",
       "gsm",
@@ -1046,7 +1048,8 @@ export const SCHEMA_MAP = {
       "finishing": "finishing",
       "measureUnit": "measure_unit",
       "brandLogoUrl": "brand_logo_url",
-      "sheetFormat": "sheet_format"
+      "sheetFormat": "sheet_format",
+      "code": "code"
     },
     "derived": [],
     "columns": [
@@ -1056,6 +1059,7 @@ export const SCHEMA_MAP = {
       "brand_logo_url",
       "callouts",
       "category",
+      "code",
       "construction",
       "created_at",
       "customer_id",
@@ -1506,10 +1510,12 @@ export const SCHEMA_MAP = {
       "notes": "notes",
       "createdAt": "created_at",
       "updatedAt": "updated_at",
-      "region": "region"
+      "region": "region",
+      "code": "code"
     },
     "derived": [],
     "columns": [
+      "code",
       "color",
       "cost",
       "created_at",
