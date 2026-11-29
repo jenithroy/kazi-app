@@ -20,6 +20,7 @@ import JournalCard from "../cards/JournalCard";
 import { useFin } from "../FinanceContext";
 import { Chip, ExportButton, Foot, FootSum, NameCell, Npr, npr, plural, useMoney } from "../parts";
 import useMedia from "../../../hooks/useMedia";
+import { latestStatementLine } from "../../../lib/finance";
 
 const SOURCE = { purchase: "Purchase", invoice: "Sale", expense: "Expense", bank: "Bank", journal: "Journal" };
 const OTHERS = "__others__";
@@ -27,7 +28,7 @@ const OTHERS = "__others__";
 export default function LedgerTab() {
   const f = useFin();
   const phone = useMedia("(max-width: 768px)");
-  const { cashBank, bankNames, ledger, accounts, fyActive, fy, show, goToSource, openTab, canEditTab, loading, regionBankTxns, regionEntries } = f;
+  const { cashBank, bankNames, ledger, accounts, fyActive, fy, show, goToSource, openTab, canEditTab, loading, regionBankTxns, regionEntries, fyRange } = f;
   const money = useMoney();
   const canEdit = canEditTab("ledger");
   const [which, setWhich] = useState("Cash");
@@ -140,6 +141,8 @@ export default function LedgerTab() {
   ], []);
 
   const onOthers = account === OTHERS;
+  // the figure the bank itself gave with its newest alert, to hold the book's closing balance against
+  const fromBank = account === "Nabil Bank" ? latestStatementLine(regionBankTxns, fyRange?.endAD) : null;
 
   return (
     <>
@@ -163,6 +166,7 @@ export default function LedgerTab() {
             <FootSum label="Dr" value={money(totalDr)} tone="good" />
             <FootSum label="Cr" value={money(totalCr)} tone="bad" />
             <FootSum label="Closing balance" value={money(data?.closingBalance || 0)} tone={(data?.closingBalance || 0) < 0 ? "bad" : undefined} />
+            {fromBank && <FootSum label={`Bank's own balance, ${show(String(fromBank.date).slice(0, 10))}`} value={money(Number(fromBank.balance) || 0)} />}
           </Foot>
         )}
       >

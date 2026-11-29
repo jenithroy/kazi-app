@@ -49,7 +49,7 @@ import { useDateRangeFilter } from "../components/DateRangeFilter";
 import { describePeriod } from "../lib/period";
 import {
   TABS, TAB_SHORTCUTS, asOfDateOf, balanceSheet, bankAccountNamesFrom, cashBankLedger, dayBookRows, expenseStats, journalTotals,
-  profitAndLoss, summarise, tabLabel,
+  matchBankFeed, profitAndLoss, summarise, tabLabel,
 } from "../lib/finance";
 
 const GROUPS = [
@@ -60,7 +60,7 @@ const GROUPS = [
 
 const LOST_NAMES = {
   finance_payroll: "payroll", finance_expenses: "expenses", finance_purchases: "purchases", vat_bills: "VAT bills", employees: "staff",
-  journal_entries: "journal", accounts: "accounts", invoices: "invoices", bank_transactions: "bank transactions", orders: "orders",
+  journal_entries: "journal", accounts: "accounts", invoices: "invoices", payments: "payments", bank_transactions: "bank transactions", orders: "orders",
   order_costs: "order costs", production: "production", inventory: "inventory",
 };
 
@@ -214,13 +214,18 @@ export default function Finance() {
     () => bankAccountNamesFrom({ builtIn: BANK_NAMES, purchases: regionPurchases, invoices: regionInvoices, expenses: regionExpenses, bankTxns: regionBankTxns }),
     [regionPurchases, regionInvoices, regionExpenses, regionBankTxns],
   );
+  // which bank lines are the same money as a record already here, so the books count it once (found across every year)
+  const bankMatch = useMemo(
+    () => matchBankFeed({ bankTxns: regionBankTxns, purchases: regionPurchases, invoices: regionInvoices, expenses: regionExpenses, entries: regionEntries, payments: data.payments }),
+    [regionBankTxns, regionPurchases, regionInvoices, regionExpenses, regionEntries, data.payments, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const cashBank = useMemo(
-    () => cashBankLedger({ purchases: regionPurchases, invoices: regionInvoices, expenses: regionExpenses, bankTxns: regionBankTxns, entries: regionEntries, accounts, bankNames, fyRange }),
-    [regionPurchases, regionInvoices, regionExpenses, regionBankTxns, regionEntries, accounts, bankNames, fyRange, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
+    () => cashBankLedger({ purchases: regionPurchases, invoices: regionInvoices, expenses: regionExpenses, bankTxns: regionBankTxns, entries: regionEntries, accounts, bankNames, fyRange, match: bankMatch }),
+    [regionPurchases, regionInvoices, regionExpenses, regionBankTxns, regionEntries, accounts, bankNames, fyRange, bankMatch, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
   );
   const dayBook = useMemo(
-    () => dayBookRows({ purchases, invoices, expenses, bankTxns, entries }),
-    [purchases, invoices, expenses, bankTxns, entries, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
+    () => dayBookRows({ purchases, invoices, expenses, bankTxns, entries, match: bankMatch }),
+    [purchases, invoices, expenses, bankTxns, entries, bankMatch, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
   );
   const pl = useMemo(
     () => profitAndLoss({ entries, accounts, expenses, purchases, payroll, invoices, periodActive }),

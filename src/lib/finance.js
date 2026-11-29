@@ -217,6 +217,98 @@ function cleanRemark(text) {
   return String(text || "").replace(/\s+/g, " ").trim();
 }
 
+/* ── One payment, counted once ────────────────────────────────────── */
+
+// How many days apart the date typed on a record and the bank's own date may be and still be the same payment.
+export const BANK_MATCH_DAYS = 3;
+
+const dayNumber = (value) => { const d = isoDay(value); return d ? Date.parse(`${d}T00:00:00Z`) / 86400000 : null; };
+
+/** A line the bank sent (it carries the bank's running balance), as against one somebody typed in. */
+export const isStatementLine = (t) => t?.balance != null;
+
+/** The newest line from the bank dated up to `upTo` (any date when not given): its `balance` is the bank's own figure. */
+export function latestStatementLine(bankTxns, upTo) {
+  return bankTxns
+    .filter((t) => isStatementLine(t) && (!upTo || (isoDay(t.date) || "9999") <= upTo))
+    .reduce((best, t) => (!best || (t.date || "").localeCompare(best.date || "") > 0 ? t : best), null);
+}
+
+/**
+ * A payment by bank reaches Finance twice: as the bank's alert, and as the invoice, purchase, expense or journal entry somebody recorded
+ * for it. This pairs them, one to one: same bank, same direction, the same amount to the paisa, dates no more than BANK_MATCH_DAYS apart,
+ * the closest dates first. The ledger and the day book then count the money once, on the bank's line.
+ *
+ * Only lines the bank sent are paired; one typed in by hand is left as it is. Hand it every year's rows, so a pair that straddles two
+ * periods is still found. Invoices are paired payment by payment, or by the amount paid when no payment rows can be read.
+ *
+ *   byTxn   bank line id -> what the money was for
+ *   taken   record key -> how much of it (NPR) a bank line already accounts for
+ */
+export function matchBankFeed({ bankTxns, purchases, invoices, expenses, entries, payments = [] }) {
+  const records = [];
+  const add = (key, account, moneyIn, amount, date, label) => {
+    const day = dayNumber(date);
+    if (account && amount > 0 && day != null) records.push({ key, account, moneyIn, amount, day, label });
+  };
+  const bankOf = (r) => (r.paymentType === "Bank" ? r.bankName || "Nabil Bank" : null);
+
+  purchases.forEach((p) => add(`purchase:${p.id}`, bankOf(p), false, Number(p.amountNPR || 0), p.date, `Purchase — ${p.expenseItem || p.expenseId}`));
+  expenses.filter((x) => x.status === "Paid").forEach((x) => add(`expense:${x.id}`, bankOf(x), false, Number(x.amountNPR || 0), x.date, `Expense — ${x.category || ""}${x.note ? ": " + x.note : ""}`));
+  invoices.filter((i) => i.status === "Paid" || i.status === "Partial").forEach((i) => {
+    const key = `invoice:${i.id}`;
+    const label = `Sales — ${i.clientName || i.invoiceNumber || ""}`;
+    const own = payments.filter((p) => p.invoiceId === i.id);
+    if (!own.length) { add(key, bankOf(i), true, toNPR(Number(i.amountPaid || 0), i.currency), i.date, label); return; }
+    own.forEach((p) => {
+      const account = p.method ? (p.method === "Bank" ? p.bankName || i.bankName || "Nabil Bank" : null) : bankOf(i);
+      add(key, account, true, toNPR(Number(p.amount || 0), i.currency), p.paidOn, label);
+    });
+  });
+  entries.forEach((e) => {
+    const amount = Number(e.amountNPR || 0);
+    const label = e.description || "Journal entry";
+    add(`journal:${e.id}:${e.debitAccount}`, e.debitAccount, true, amount, e.date, label);
+    add(`journal:${e.id}:${e.creditAccount}`, e.creditAccount, false, amount, e.date, label);
+  });
+
+  const pairs = [];
+  bankTxns.filter(isStatementLine).forEach((t) => {
+    const day = dayNumber(t.date);
+    if (day == null) return;
+    const account = t.accountName || "Nabil Bank";
+    const amount = Number(t.amount ?? t.amountNPR ?? 0);
+    records.forEach((r, i) => {
+      const apart = Math.abs(r.day - day);
+      if (r.account === account && r.moneyIn === isBankCredit(t) && Math.abs(r.amount - amount) < 0.005 && apart <= BANK_MATCH_DAYS) {
+        pairs.push({ t, i, r, apart, day });
+      }
+    });
+  });
+  pairs.sort((a, b) => a.apart - b.apart || a.day - b.day || String(a.t.date).localeCompare(String(b.t.date)) || a.i - b.i);
+
+  const byTxn = new Map();
+  const taken = new Map();
+  const used = new Set();
+  pairs.forEach(({ t, i, r }) => {
+    if (byTxn.has(t.id) || used.has(i)) return;
+    used.add(i);
+    byTxn.set(t.id, r.label);
+    taken.set(r.key, (taken.get(r.key) || 0) + r.amount);
+  });
+  return { byTxn, taken };
+}
+
+const NO_MATCH = { byTxn: new Map(), taken: new Map() };
+
+/** What is left of a record's amount once the bank lines that are the same money are taken off. */
+const unmatched = (match, key, amount) => {
+  const left = amount - (match.taken.get(key) || 0);
+  return Math.abs(left) < 0.005 ? 0 : left;
+};
+
+const bankParticulars = (match, t) => [bankText(t) || "Bank transaction", match.byTxn.get(t.id)].filter(Boolean).join(" · ");
+
 /**
  * The running Cash / bank ledger, in the format of the accountant's notebook (Particulars / Dr / Cr / Balance).
  * Rows are derived on the fly from purchases, paid or part-paid invoices, paid expenses, bank transactions and
@@ -227,7 +319,7 @@ function cleanRemark(text) {
  * follow, and later rows are left out, so the closing balance is the account's balance at that year's end and
  * carries straight into the next year's opening.
  */
-export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entries, accounts, bankNames, fyRange }) {
+export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entries, accounts, bankNames, fyRange, match = NO_MATCH }) {
   const CASH = "Cash";
   const ACCOUNTS = [CASH, ...bankNames];
   const rowsFor = Object.fromEntries(ACCOUNTS.map((name) => [name, []]));
@@ -236,10 +328,11 @@ export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entrie
     // Anything not explicitly "Bank" or "Credit" is Cash: a row from before the field existed (paymentType null)
     // is cash, as a paid invoice with no payment type already was. A Credit purchase moves to Accounts Payable.
     const acct = p.paymentType === "Bank" ? (p.bankName || "Nabil Bank") : p.paymentType === "Credit" ? null : CASH;
-    if (!acct || !rowsFor[acct]) return;
+    const amt = unmatched(match, `purchase:${p.id}`, Number(p.amountNPR || 0));
+    if (!acct || !rowsFor[acct] || (match.taken.has(`purchase:${p.id}`) && !amt)) return;
     rowsFor[acct].push({
       date: p.date || "", sortKey: tsMillis(p.createdAt),
-      particulars: `Purchase — ${p.expenseItem || p.expenseId}`, dr: 0, cr: Number(p.amountNPR || 0),
+      particulars: `Purchase — ${p.expenseItem || p.expenseId}`, dr: 0, cr: amt,
       sourceType: "purchase", sourceId: p.id, searchKey: p.expenseId,
     });
   });
@@ -247,9 +340,9 @@ export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entrie
   // Paid AND part-paid invoices both carry real receipts. amountPaid (a trigger's running total of the
   // invoice's own payment rows) is what arrived, so it is used for both rather than totalNPR.
   invoices.filter((i) => i.status === "Paid" || i.status === "Partial").forEach((i) => {
-    const amt = toNPR(Number(i.amountPaid || 0), i.currency);
+    const amt = unmatched(match, `invoice:${i.id}`, toNPR(Number(i.amountPaid || 0), i.currency));
     const acct = i.paymentType === "Bank" ? (i.bankName || "Nabil Bank") : i.paymentType === "Credit" ? null : CASH;
-    if (!acct) return;
+    if (!acct || (match.taken.has(`invoice:${i.id}`) && !amt)) return;
     rowsFor[acct].push({
       date: i.date || "", sortKey: tsMillis(i.createdAt),
       particulars: `Sales — ${i.clientName || i.invoiceNumber || ""}`, dr: amt, cr: 0,
@@ -260,10 +353,11 @@ export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entrie
   // Only a PAID expense is a real cash or bank movement.
   expenses.filter((x) => x.status === "Paid").forEach((x) => {
     const acct = x.paymentType === "Bank" ? (x.bankName || "Nabil Bank") : x.paymentType === "Credit" ? null : CASH;
-    if (!acct || !rowsFor[acct]) return;
+    const amt = unmatched(match, `expense:${x.id}`, Number(x.amountNPR || 0));
+    if (!acct || !rowsFor[acct] || (match.taken.has(`expense:${x.id}`) && !amt)) return;
     rowsFor[acct].push({
       date: x.date || "", sortKey: tsMillis(x.createdAt),
-      particulars: `Expense — ${x.category || ""}${x.note ? ": " + x.note : ""}`, dr: 0, cr: Number(x.amountNPR || 0),
+      particulars: `Expense — ${x.category || ""}${x.note ? ": " + x.note : ""}`, dr: 0, cr: amt,
       sourceType: "expense", sourceId: x.id, searchKey: null,
     });
   });
@@ -273,8 +367,8 @@ export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entrie
     if (!rowsFor[acct]) return;
     const amt = Number(t.amount ?? t.amountNPR ?? 0);
     rowsFor[acct].push({
-      date: t.date || "", sortKey: tsMillis(t.createdAt),
-      particulars: bankText(t) || "Bank transaction",
+      date: t.date || "", sortKey: tsMillis(t.timestamp || t.createdAt),
+      particulars: bankParticulars(match, t),
       dr: isBankCredit(t) ? amt : 0, cr: isBankCredit(t) ? 0 : amt,
       sourceType: "bank", sourceId: t.id,
     });
@@ -282,12 +376,14 @@ export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entrie
 
   entries.forEach((e) => {
     const amt = Number(e.amountNPR || 0);
-    if (rowsFor[e.debitAccount]) {
-      rowsFor[e.debitAccount].push({ date: e.date || "", sortKey: tsMillis(e.createdAt), particulars: e.description || "Journal entry", dr: amt, cr: 0, sourceType: "journal", sourceId: e.id });
-    }
-    if (rowsFor[e.creditAccount]) {
-      rowsFor[e.creditAccount].push({ date: e.date || "", sortKey: tsMillis(e.createdAt), particulars: e.description || "Journal entry", dr: 0, cr: amt, sourceType: "journal", sourceId: e.id });
-    }
+    const side = (account, dr) => {
+      const key = `journal:${e.id}:${account}`;
+      const left = unmatched(match, key, amt);
+      if (!rowsFor[account] || (match.taken.has(key) && !left)) return;
+      rowsFor[account].push({ date: e.date || "", sortKey: tsMillis(e.createdAt), particulars: e.description || "Journal entry", dr: dr ? left : 0, cr: dr ? 0 : left, sourceType: "journal", sourceId: e.id });
+    };
+    side(e.debitAccount, true);
+    side(e.creditAccount, false);
   });
 
   const result = {};
@@ -324,23 +420,24 @@ export function cashBankLedger({ purchases, invoices, expenses, bankTxns, entrie
  * happen, before they are posted into the per-account ledger. Same sources as the ledger, but every
  * account and merged by date. The lists given are already the period's.
  */
-export function dayBookRows({ purchases, invoices, expenses, bankTxns, entries }) {
+export function dayBookRows({ purchases, invoices, expenses, bankTxns, entries, match = NO_MATCH }) {
   const rows = [];
 
   purchases.forEach((p) => {
     const acct = p.paymentType === "Bank" ? (p.bankName || "Nabil Bank") : p.paymentType === "Credit" ? null : "Cash";
-    if (!acct) return;       // credit purchases move to Accounts Payable: no cash or bank movement yet
+    const amt = unmatched(match, `purchase:${p.id}`, Number(p.amountNPR || 0));
+    if (!acct || (match.taken.has(`purchase:${p.id}`) && !amt)) return;       // credit purchases move to Accounts Payable: no cash or bank movement yet
     rows.push({
       date: p.date || "", sortKey: tsMillis(p.createdAt), account: acct,
-      particulars: `Purchase — ${p.expenseItem || p.expenseId}`, dr: 0, cr: Number(p.amountNPR || 0),
+      particulars: `Purchase — ${p.expenseItem || p.expenseId}`, dr: 0, cr: amt,
       sourceType: "purchase", searchKey: p.expenseId,
     });
   });
 
   invoices.filter((i) => i.status === "Paid" || i.status === "Partial").forEach((i) => {
-    const amt = toNPR(Number(i.amountPaid || 0), i.currency);
+    const amt = unmatched(match, `invoice:${i.id}`, toNPR(Number(i.amountPaid || 0), i.currency));
     const acct = i.paymentType === "Bank" ? (i.bankName || "Nabil Bank") : i.paymentType === "Credit" ? null : "Cash";
-    if (!acct) return;
+    if (!acct || (match.taken.has(`invoice:${i.id}`) && !amt)) return;
     rows.push({
       date: i.date || "", sortKey: tsMillis(i.createdAt), account: acct,
       particulars: `Sales — ${i.clientName || i.invoiceNumber || ""}`, dr: amt, cr: 0,
@@ -350,10 +447,11 @@ export function dayBookRows({ purchases, invoices, expenses, bankTxns, entries }
 
   expenses.filter((x) => x.status === "Paid").forEach((x) => {
     const acct = x.paymentType === "Bank" ? (x.bankName || "Nabil Bank") : x.paymentType === "Credit" ? null : "Cash";
-    if (!acct) return;
+    const amt = unmatched(match, `expense:${x.id}`, Number(x.amountNPR || 0));
+    if (!acct || (match.taken.has(`expense:${x.id}`) && !amt)) return;
     rows.push({
       date: x.date || "", sortKey: tsMillis(x.createdAt), account: acct,
-      particulars: `Expense — ${x.category || ""}${x.note ? ": " + x.note : ""}`, dr: 0, cr: Number(x.amountNPR || 0),
+      particulars: `Expense — ${x.category || ""}${x.note ? ": " + x.note : ""}`, dr: 0, cr: amt,
       sourceType: "expense", searchKey: null,
     });
   });
@@ -361,8 +459,9 @@ export function dayBookRows({ purchases, invoices, expenses, bankTxns, entries }
   bankTxns.forEach((t) => {
     const amt = Number(t.amount ?? t.amountNPR ?? 0);
     rows.push({
-      date: t.date || "", sortKey: tsMillis(t.createdAt), account: t.accountName || "Nabil Bank",
-      particulars: bankText(t) || "Bank transaction",
+      // the day alone: the bank's rows carry a time, which would give each one a day heading of its own
+      date: isoDay(t.date) || t.date || "", sortKey: tsMillis(t.timestamp || t.createdAt), account: t.accountName || "Nabil Bank",
+      particulars: bankParticulars(match, t),
       dr: isBankCredit(t) ? amt : 0, cr: isBankCredit(t) ? 0 : amt,
       sourceType: "bank",
     });
@@ -371,8 +470,14 @@ export function dayBookRows({ purchases, invoices, expenses, bankTxns, entries }
   entries.forEach((e) => {
     const amt = Number(e.amountNPR || 0);
     const particulars = e.description || "Journal entry";
-    rows.push({ date: e.date || "", sortKey: tsMillis(e.createdAt), account: e.debitAccount, particulars, dr: amt, cr: 0, sourceType: "journal" });
-    rows.push({ date: e.date || "", sortKey: tsMillis(e.createdAt), account: e.creditAccount, particulars, dr: 0, cr: amt, sourceType: "journal" });
+    const side = (account, dr) => {
+      const key = `journal:${e.id}:${account}`;
+      const left = unmatched(match, key, amt);
+      if (match.taken.has(key) && !left) return;
+      rows.push({ date: e.date || "", sortKey: tsMillis(e.createdAt), account, particulars, dr: dr ? left : 0, cr: dr ? 0 : left, sourceType: "journal" });
+    };
+    side(e.debitAccount, true);
+    side(e.creditAccount, false);
   });
 
   return rows.sort((a, b) => a.date.localeCompare(b.date) || a.sortKey - b.sortKey);
