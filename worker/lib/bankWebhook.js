@@ -39,6 +39,8 @@ function transactionTime(dateText, emailTime) {
   return new Date(bankTime.getTime() + (emailTime.getTime() % 60000));
 }
 
+const tidy = (text) => String(text || "").replace(/\s+/g, " ").trim();
+
 const isNumber = (value) => value !== null && value !== "" && Number.isFinite(Number(value));
 
 export async function handleBankWebhook(request, env, keySha256 = BANK_KEY_SHA256) {
@@ -76,17 +78,19 @@ export async function handleBankWebhook(request, env, keySha256 = BANK_KEY_SHA25
   };
 
   try {
-    // Already saved? The same minute, type, amount AND resulting balance is the same transaction: a second real one would have left a
-    // different balance. This also covers rows saved before this check existed.
-    const same = await select(env, "bank_transactions", {
-      select: "id",
+    // Already saved? Only when this is the same alert again: the same minute, type, amount, balance and remarks, AND the same email
+    // time. The balance proves nothing by itself: for payments made close together the bank can quote one balance in several alerts
+    // (6 July 2026: two real debits of 25,000 in one minute, both saying 635.01, told apart only by their reference numbers).
+    // Rows saved by the first script carry the email's time as txn_at, later ones the bank's minute with the email's seconds.
+    const alike = await select(env, "bank_transactions", {
+      select: "txn_at,remarks",
       txn_date_text: `eq.${row.txn_date_text}`,
       type: `eq.${row.type}`,
       amount: `eq.${row.amount}`,
       balance: `eq.${row.balance}`,
-      limit: 1,
     });
-    if (same.length) return Response.json({ success: true, store: "supabase", duplicate: true });
+    const times = [Date.parse(row.txn_at), emailTime.getTime()];
+    if (alike.some((r) => times.includes(Date.parse(r.txn_at)) && tidy(r.remarks) === tidy(row.remarks))) return Response.json({ success: true, store: "supabase", duplicate: true });
     await insert(env, "bank_transactions", [row]);
   } catch (err) {
     console.error("Bank webhook:", err.message);

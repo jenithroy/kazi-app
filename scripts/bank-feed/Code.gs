@@ -10,7 +10,7 @@
 //      write it in here.
 //   3. Run processBankEmails once by hand and allow the permissions it asks for.
 //   4. Triggers: processBankEmails, time-driven, every 5 or 10 minutes.
-//   5. After an outage, run importMissedEmails until the log says it has finished. Sending a transaction twice is harmless.
+//   5. After an outage, run importMissedEmails until the log says it has finished. Sending an email twice is harmless.
 //
 // An email counts as dealt with when its ID is noted in the script properties. Whether somebody has opened it makes no difference.
 
