@@ -22,7 +22,6 @@
   // SUPABASE_URL / SUPABASE_ANON_KEY are not secrets — both already ship
   // inside the public SPA bundle (src/supabase.js reads them from
   // VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY, sourced here from .env).
-  // Same precedent as bank-webhook-worker/wrangler.toml's own [vars] block.
   // META_ACCESS_TOKEN, SUPABASE_SERVICE_KEY and ANTHROPIC_API_KEY are real
   // secrets and are deliberately NOT here — set them with:
   //   wrangler secret put META_ACCESS_TOKEN

@@ -328,7 +328,10 @@ export function useBank(profile) {
     let alive = true;
     const load = async () => {
       try {
-        const rows = await fetchAll("bank_transactions", { orderBy: "timestamp", orderDir: "desc", limit: 1 });
+        // only a line from the bank carries a balance (one typed in by hand does not); any real balance passes this filter
+        const rows = await fetchAll("bank_transactions", {
+          filters: [{ field: "balance", op: "gte", value: -999999999999 }], orderBy: "timestamp", orderDir: "desc", limit: 1,
+        });
         if (alive) setState({ loading: false, txn: rows[0] || null });
       } catch (error) {
         console.error("Error fetching bank balance:", error);
@@ -336,7 +339,7 @@ export function useBank(profile) {
       }
     };
     load();
-    // The n8n importer writes these in the background, so keep watching.
+    // The bank feed (worker/lib/bankWebhook.js) writes these in the background, so keep watching.
     const off = subscribe("bank_transactions", load);
     return () => { alive = false; off(); };
   }, [allowed]);

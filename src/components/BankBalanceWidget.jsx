@@ -37,7 +37,7 @@ export default function BankBalanceWidget() {
     }
 
     load();
-    // The n8n importer writes these in the background, so keep watching rather
+    // The bank feed writes these in the background, so keep watching rather
     // than showing a balance that quietly goes stale.
     const unsubscribe = subscribe("bank_transactions", load);
 

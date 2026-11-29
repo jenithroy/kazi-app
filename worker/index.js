@@ -11,6 +11,7 @@ import { REDDIT_CRON, handleRedditSync, runRedditSync } from "./lib/redditLeads.
 import { handleFindEmails, handleFindWebsite, handleTenderSearch, handleWebSearch } from "./lib/emailFinder.js";
 import { handleKaziChat } from "./lib/kazi.js";
 import { handleWebsiteOrders } from "./lib/websiteOrders.js";
+import { handleBankWebhook } from "./lib/bankWebhook.js";
 
 const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024; // Discord webhook file limit (non-boosted server)
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -215,6 +216,11 @@ async function handleMetaAdsAction(request, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // Nabil Bank's alert emails, sent here by a Google Apps Script (worker/lib/bankWebhook.js; it checks its own key).
+    if (url.pathname === "/api/bank-webhook") {
+      return handleBankWebhook(request, env);
+    }
 
     if (request.method === "POST" && url.pathname === "/api/bug-report") {
       try {
