@@ -60,6 +60,7 @@ export function makeEmptyForm(type) {
       applyVAT: true,
       relatedChallan: "", relatedQuotation: "",
       amountPaid: 0,
+      salesReturnAmt: 0, // money sent back to the client, in the invoice's currency: a record only, no total moves
       paymentType: "CASH", // Cash | Bank | Credit — which ledger this sale's payment lands in
       bankName: "Nabil Bank", // which bank ledger, when paymentType is Bank
     };

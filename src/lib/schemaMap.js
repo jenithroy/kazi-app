@@ -721,7 +721,8 @@ export const SCHEMA_MAP = {
       "discountFlatAmt": "discount_flat_amt",
       "linkedOrderId": "linked_order_id",
       "region": "region",
-      "customerId": "customer_id"
+      "customerId": "customer_id",
+      "salesReturnAmt": "sales_return_amt"
     },
     "derived": [
       "items"
@@ -755,6 +756,7 @@ export const SCHEMA_MAP = {
       "region",
       "related_challan",
       "related_quotation",
+      "sales_return_amt",
       "status",
       "subtotal_npr",
       "taxable_amt_npr",
