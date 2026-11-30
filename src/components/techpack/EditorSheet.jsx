@@ -159,7 +159,7 @@ export function SheetMain() {
         <input id={`${uid}-name`} value={pack.name} onChange={type("name")} maxLength={120} placeholder="Military cropped jacket" disabled={ro} aria-required="true" autoComplete="off" />
       </Field>
 
-      <Field label="ID" htmlFor={`${uid}-code`} hint="Optional. No two fabrics, samples or tech packs can share one.">
+      <Field label="ID" htmlFor={`${uid}-code`}>
         <input id={`${uid}-code`} value={pack.code} onChange={type("code")} maxLength={40} placeholder="e.g. TP-001" disabled={ro} autoComplete="off" spellCheck={false} />
       </Field>
       <Field label="Reference" htmlFor={`${uid}-ref`} hint="Their reference or ours.">

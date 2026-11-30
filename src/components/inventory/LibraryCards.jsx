@@ -27,7 +27,7 @@ const initialsOf = (name) => (name ? name.split(/\s+/).map((w) => w[0]).slice(0,
 /** The ID a person gives a fabric or a sample. Optional; the database refuses one that is already used (migration 0077). */
 function IdField({ id, ...input }) {
   return (
-    <Field label="ID" htmlFor={id} wide hint="Optional. No two fabrics, samples or tech packs can share one.">
+    <Field label="ID" htmlFor={id} wide>
       <input id={id} {...input} maxLength={40} autoComplete="off" spellCheck={false} />
     </Field>
   );
@@ -164,10 +164,10 @@ export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
       onClose={onClose}
       main={(
         <>
-          <IdField id="fab-code" value={f.code} onChange={type("code")} placeholder="e.g. FAB-001" disabled={ro} />
           <Field label="Fabric name" htmlFor="fab-name" wide>
             <input id="fab-name" value={f.name} onChange={type("name")} placeholder="e.g. SOS Cotton, 30s Sinker Nepali" maxLength={120} disabled={ro} aria-required="true" />
           </Field>
+          <IdField id="fab-code" value={f.code} onChange={type("code")} placeholder="e.g. FAB-001" disabled={ro} />
           <Field label="Composition" htmlFor="fab-comp" wide>
             <input id="fab-comp" value={f.composition} onChange={type("composition")} placeholder="e.g. 100% Cotton" maxLength={120} disabled={ro} />
           </Field>
@@ -341,10 +341,10 @@ export function SampleCard({ item, canEdit, region, onChanged, onClose }) {
       onClose={onClose}
       main={(
         <>
-          <IdField id="smp-code" value={f.code} onChange={type("code")} placeholder="e.g. SMP-001" disabled={ro} />
           <Field label="Sample name" htmlFor="smp-name" wide>
             <input id="smp-name" value={f.name} onChange={type("name")} placeholder="e.g. Oversized hoodie v2" maxLength={120} disabled={ro} aria-required="true" />
           </Field>
+          <IdField id="smp-code" value={f.code} onChange={type("code")} placeholder="e.g. SMP-001" disabled={ro} />
           <Field label="Product type" htmlFor="smp-type">
             <input id="smp-type" value={f.product_type} onChange={type("product_type")} placeholder="T-shirt, hoodie…" maxLength={80} disabled={ro} />
           </Field>

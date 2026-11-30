@@ -34,7 +34,7 @@ function QtyAmount({ qty, amount, tone, num }) {
   );
 }
 
-export default function LedgerReport({ report, printReport, from, to, onOpenItem, empty }) {
+export default function LedgerReport({ report, printReport, codes, from, to, onOpenItem, empty }) {
   const { currency, num } = useCurrency();
   const amtCcy = currency === "NPR" ? "" : ` (${currency})`;
 
@@ -56,15 +56,25 @@ export default function LedgerReport({ report, printReport, from, to, onOpenItem
   const columns = useMemo(() => [
     {
       id: "desc", label: "Description", grow: true, min: 170, max: 380,
-      render: (r) => (r.kind === "item"
-        ? <span className="dt-two-t"><b>{r.item}</b><span>{r.unit || "—"}</span></span>
-        : <span className="dt-clip">{r.label}</span>),
+      render: (r, { dropped }) => {
+        if (r.kind !== "item") return <span className="dt-clip">{r.label}</span>;
+        const code = dropped.has("code") ? codes.get(r.id) : "";         // a table too narrow for the ID column says it here
+        return <span className="dt-two-t"><b>{r.item}</b><span>{code ? <><span className="dt-id">{code}</span>{" · "}</> : null}{r.unit || "—"}</span></span>;
+      },
+    },
+    {
+      id: "code", label: "ID", width: 104, drop: 2,
+      render: (r) => {
+        if (r.kind !== "item") return null;
+        const code = codes.get(r.id);
+        return code ? <span className="dt-clip dt-id" title={code}>{code}</span> : <span className="dt-dim">—</span>;
+      },
     },
     { id: "open", label: "Opening", width: 92, align: "end", drop: 5, render: (r) => <span className="dt-num dt-dim">{fmtQty(r.openingQty)}</span> },
     { id: "in", label: `In${amtCcy}`, width: 118, align: "end", drop: 4, render: (r) => <QtyAmount qty={r.inQty} amount={r.inAmount} tone={r.inQty ? "good" : "dim"} num={num} /> },
     { id: "out", label: `Out${amtCcy}`, width: 118, align: "end", drop: 3, render: (r) => <QtyAmount qty={r.outQty} amount={r.outAmount} tone={r.outQty ? "bad" : "dim"} num={num} /> },
     { id: "bal", label: `Balance${amtCcy}`, width: 128, align: "end", render: (r) => <QtyAmount qty={r.closingQty} amount={r.closingAmount} tone={r.closingQty < 0 ? "bad" : undefined} num={num} /> },
-  ], [num, amtCcy]);
+  ], [num, amtCcy, codes]);
 
   return (
     <>

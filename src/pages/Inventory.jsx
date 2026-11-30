@@ -211,10 +211,11 @@ function Inventory() {
   );
   // the ledger's lines for the dates on screen (the screen shows the ones that pass the search and the filters; a printout is always every item)
   const ledgerReport = useMemo(() => stockLedgerReportRows(rows, data.movements, ledgerFrom, ledgerTo), [rows, data.movements, ledgerFrom, ledgerTo]);
-  const ledgerFound = useMemo(() => {
-    const codes = new Map(rows.map((r) => [r.id, r.itemId]));
-    return ledgerReport.filter((r) => !q || has(r.item, q) || has(codes.get(r.id), q) || has(r.category, q));
-  }, [ledgerReport, rows, q]);
+  const itemCodes = useMemo(() => new Map(rows.map((r) => [r.id, r.itemId])), [rows]);
+  const ledgerFound = useMemo(
+    () => ledgerReport.filter((r) => !q || has(r.item, q) || has(itemCodes.get(r.id), q) || has(r.category, q)),
+    [ledgerReport, itemCodes, q],
+  );
 
   /* The Filters panel of each tab (components/filters; what each offers is components/inventory/inventoryFilters.js). A hook for every tab
      keeps its choices while another tab is open; only the open tab's is drawn. */
@@ -449,6 +450,7 @@ function Inventory() {
             <LedgerReport
               report={ledgerShown}
               printReport={ledgerReport}
+              codes={itemCodes}
               from={ledgerFrom}
               to={ledgerTo}
               onOpenItem={(id) => setDialog({ kind: "item", mode: "edit", id, section: "moves" })}
