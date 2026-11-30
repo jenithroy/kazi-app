@@ -247,14 +247,14 @@ export function latestStatementLine(bankTxns, upTo) {
  */
 export function matchBankFeed({ bankTxns, purchases, invoices, expenses, entries, payments = [] }) {
   const records = [];
-  const add = (key, account, moneyIn, amount, date, label) => {
+  const add = (key, account, moneyIn, amount, date, label, txnId) => {
     const day = dayNumber(date);
-    if (account && amount > 0 && day != null) records.push({ key, account, moneyIn, amount, day, label });
+    if (account && amount > 0 && (day != null || txnId)) records.push({ key, account, moneyIn, amount, day, label, txnId: txnId || null });
   };
   const bankOf = (r) => (r.paymentType === "Bank" ? r.bankName || "Nabil Bank" : null);
 
   purchases.forEach((p) => add(`purchase:${p.id}`, bankOf(p), false, Number(p.amountNPR || 0), p.date, `Purchase — ${p.expenseItem || p.expenseId}`));
-  expenses.filter((x) => x.status === "Paid").forEach((x) => add(`expense:${x.id}`, bankOf(x), false, Number(x.amountNPR || 0), x.date, `Expense — ${x.category || ""}${x.note ? ": " + x.note : ""}`));
+  expenses.filter((x) => x.status === "Paid").forEach((x) => add(`expense:${x.id}`, bankOf(x), false, Number(x.amountNPR || 0), x.date, `Expense — ${x.category || ""}${x.note ? ": " + x.note : ""}`, x.bankTxnId));
   invoices.filter((i) => i.status === "Paid" || i.status === "Partial").forEach((i) => {
     const key = `invoice:${i.id}`;
     const label = `Sales — ${i.clientName || i.invoiceNumber || ""}`;
@@ -268,17 +268,36 @@ export function matchBankFeed({ bankTxns, purchases, invoices, expenses, entries
   entries.forEach((e) => {
     const amount = Number(e.amountNPR || 0);
     const label = e.description || "Journal entry";
-    add(`journal:${e.id}:${e.debitAccount}`, e.debitAccount, true, amount, e.date, label);
-    add(`journal:${e.id}:${e.creditAccount}`, e.creditAccount, false, amount, e.date, label);
+    add(`journal:${e.id}:${e.debitAccount}`, e.debitAccount, true, amount, e.date, label, e.bankTxnId);
+    add(`journal:${e.id}:${e.creditAccount}`, e.creditAccount, false, amount, e.date, label, e.bankTxnId);
+  });
+
+  const byTxn = new Map();
+  const taken = new Map();
+  const used = new Set();
+  const take = (t, i, r) => {
+    used.add(i);
+    byTxn.set(t.id, r.label);
+    taken.set(r.key, (taken.get(r.key) || 0) + r.amount);
+  };
+
+  // A record made from a bank line says which one (bankTxnId): that pairing is certain, whatever the dates, and the record is
+  // never offered to another line.
+  const lines = new Map(bankTxns.filter(isStatementLine).map((t) => [t.id, t]));
+  records.forEach((r, i) => {
+    const t = r.txnId && lines.get(r.txnId);
+    if (t && !byTxn.has(t.id) && r.account === (t.accountName || "Nabil Bank") && r.moneyIn === isBankCredit(t)) take(t, i, r);
   });
 
   const pairs = [];
-  bankTxns.filter(isStatementLine).forEach((t) => {
+  lines.forEach((t) => {
+    if (byTxn.has(t.id)) return;
     const day = dayNumber(t.date);
     if (day == null) return;
     const account = t.accountName || "Nabil Bank";
     const amount = Number(t.amount ?? t.amountNPR ?? 0);
     records.forEach((r, i) => {
+      if (r.txnId) return;
       const apart = Math.abs(r.day - day);
       if (r.account === account && r.moneyIn === isBankCredit(t) && Math.abs(r.amount - amount) < 0.005 && apart <= BANK_MATCH_DAYS) {
         pairs.push({ t, i, r, apart, day });
@@ -287,14 +306,8 @@ export function matchBankFeed({ bankTxns, purchases, invoices, expenses, entries
   });
   pairs.sort((a, b) => a.apart - b.apart || a.day - b.day || String(a.t.date).localeCompare(String(b.t.date)) || a.i - b.i);
 
-  const byTxn = new Map();
-  const taken = new Map();
-  const used = new Set();
   pairs.forEach(({ t, i, r }) => {
-    if (byTxn.has(t.id) || used.has(i)) return;
-    used.add(i);
-    byTxn.set(t.id, r.label);
-    taken.set(r.key, (taken.get(r.key) || 0) + r.amount);
+    if (!byTxn.has(t.id) && !used.has(i)) take(t, i, r);
   });
   return { byTxn, taken };
 }
@@ -486,13 +499,13 @@ export function dayBookRows({ purchases, invoices, expenses, bankTxns, entries, 
 /* ── Profit and loss, balance sheet ───────────────────────────────── */
 
 /**
- * Income against everything spent. Income is paid invoices (totalNPR, VAT included, as the Dashboard and
+ * Income against everything spent, bank payments still waiting for a reason included. Income is paid invoices (totalNPR, VAT included, as the Dashboard and
  * Billing count it, converted to NPR) plus journal entries credited to an Income account.
  *
  * Payroll: with nothing chosen it is the current calendar year only (the P&L's long-standing rule); with a
  * fiscal year or a From/To range chosen, `payroll` is already that period's rows and all of it counts.
  */
-export function profitAndLoss({ entries, accounts, expenses, purchases, payroll, invoices, periodActive, now = new Date() }) {
+export function profitAndLoss({ entries, accounts, expenses, purchases, payroll, invoices, unexplained = [], periodActive, now = new Date() }) {
   const salesRevenue = invoices
     .filter((i) => i.status === "Paid")
     .reduce((s, i) => s + toNPR(Number(i.totalNPR || 0), i.currency), 0);
@@ -505,8 +518,13 @@ export function profitAndLoss({ entries, accounts, expenses, purchases, payroll,
     .filter((r) => periodActive || Number(r.year) === curYear)
     .reduce((s, r) => s + payrollPay(r), 0);
   const journalExpenses = entries.filter((e) => accounts.find((a) => a.name === e.debitAccount && a.type === "Expense")).reduce((s, e) => s + Number(e.amountNPR || 0), 0);
-  const totalExpenses = expensesTotal + purchasesTotal + payrollTotal + journalExpenses;
-  return { salesRevenue, otherIncome, totalIncome, expensesTotal, purchasesTotal, payrollTotal, journalExpenses, totalExpenses, netProfit: totalIncome - totalExpenses };
+  // money that has left the bank and that nobody has accounted for yet (lib/bankReasons.js)
+  const unexplainedTotal = sumOf(unexplained, (t) => Number(t.amount || 0));
+  const totalExpenses = expensesTotal + purchasesTotal + payrollTotal + journalExpenses + unexplainedTotal;
+  return {
+    salesRevenue, otherIncome, totalIncome, expensesTotal, purchasesTotal, payrollTotal, journalExpenses,
+    unexplainedTotal, unexplainedCount: unexplained.length, totalExpenses, netProfit: totalIncome - totalExpenses,
+  };
 }
 
 /**

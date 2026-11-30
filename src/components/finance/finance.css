@@ -535,3 +535,32 @@ button.fn-stb-row:focus-visible { outline: 2px solid var(--kb-accent); outline-o
 
 /* a quiet strip that is a warning, not good news */
 .ec-strip.is-warn { background: var(--ec-warn-bg); color: var(--ec-warn); }
+
+/* ── Why a payment was made (Bank) ────────────────────────────── */
+
+.fn-needseg.kregion-seg.ec-seg { flex: none; width: auto; }
+.fn-needseg.kregion-seg.ec-seg .kregion-seg-btn { flex: none; padding: 5px 13px; white-space: nowrap; }
+.fn-why-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fn-why-cell > .kb-tag { flex: none; }
+.fn-why-cell > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--kb-ink-2); }
+
+/* in the card (portalled out of `.kb`) */
+.fn-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fn-kind { display: grid; gap: 2px; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--ec-well); color: var(--ink-2); font-family: var(--font); text-align: left; cursor: pointer; }
+.fn-kind b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.fn-kind small { font-size: 11.5px; line-height: 1.35; color: var(--ink-3); }
+.fn-kind.is-on { border-color: var(--mint-deep); box-shadow: inset 0 0 0 1px var(--mint-deep); }
+:root[data-theme="dark"] .fn-kind.is-on { border-color: var(--mint); box-shadow: inset 0 0 0 1px var(--mint); }
+.fn-kind:focus-visible { outline: 2px solid var(--mint-deep); outline-offset: 2px; }
+.fn-kind:disabled { opacity: .5; cursor: not-allowed; }
+.fn-given p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink); overflow-wrap: anywhere; }
+.fn-given small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--ink-3); }
+.fn-given button { margin-top: 10px; }
+.fn-alike ul { display: grid; gap: 8px; margin: 6px 0 8px; padding: 0; list-style: none; }
+.fn-alike li { display: grid; gap: 1px; font-size: 13px; color: var(--ink); }
+.fn-alike li small { font-size: 11.5px; color: var(--ink-3); }
+
+@media (max-width: 768px) {
+  .fn-needseg.kregion-seg.ec-seg { order: -2; width: 100%; }
+  .fn-needseg.kregion-seg.ec-seg .kregion-seg-btn { flex: 1 1 0; padding: 8px 6px; }
+}

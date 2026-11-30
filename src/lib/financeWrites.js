@@ -10,7 +10,7 @@
 import { deleteRow, fetchOne, insertRow, updateRow, upsertRow } from "./db";
 import { deletePublicFile, uploadPublicFile } from "./storage";
 import { postPurchaseStockIn } from "../utils/stockLedger";
-import { currentFiscalYear, fiscalYearForDate } from "../utils/fiscalYear";
+import { currentFiscalYear, fiscalYearForDate, isoDay } from "../utils/fiscalYear";
 import { deletePurchaseWithLinks, nextPurchaseNumber } from "../utils/financeRows";
 import { purchaseGrandTotal, purchaseItemsPayload, purchaseSubtotal, purchaseVatAmount } from "../components/PurchaseRowGroup";
 
@@ -340,6 +340,59 @@ export async function updateBankTxn(id, form, { dateEditable }) {
 export async function removeBankTxn(id) {
   try { await removeChecked("bank_transactions", id); return { ok: true }; }
   catch (err) { console.error(err); return fail(err, "Could not delete. Try again."); }
+}
+
+/* ── Why money left the bank ──────────────────────────────────────── */
+
+// The amount and the date are the bank line's own: nothing the person types can change them (and the database refuses a linked
+// record whose amount differs, migration 0079).
+const NOT_READY = "Not saved: the database update for bank reasons (0079) has not been applied yet.";
+
+const reasonFailed = (err) => {
+  console.error("Failed to save the reason for a bank payment:", err);
+  if (err?.code === "PGRST204" || err?.code === "42703") return { ok: false, message: NOT_READY };
+  if (err?.code === "23505") return { ok: false, message: "Not saved: this bank payment already has a reason." };
+  return fail(err, "Not saved. Check your connection and try again.");
+};
+
+export async function explainBankPayment({ txn, kind, category, reason, profile }) {
+  const note = reason.trim();
+  const who = profile?.name || "Unknown";
+  const amountNPR = Number(txn.amount);
+  const date = isoDay(txn.date) || isoDay(txn.timestamp);
+  const region = txn.region || "nepal";                  // Nabil Bank is the Nepal side's bank
+  try {
+    if (kind === "expense") {
+      await insertRow("finance_expenses", {
+        category, amountNPR, date, note, status: "Paid", paymentType: "Bank", bankName: "Nabil Bank", vatBill: false,
+        region, loggedBy: who, bankTxnId: txn.id,
+      });
+    } else if (kind === "cash") {
+      await insertRow("journal_entries", {
+        date, description: note, debitAccount: "Cash", creditAccount: "Nabil Bank", amountNPR, reference: "Cash from the bank",
+        createdBy: who, region, bankTxnId: txn.id,
+      });
+    } else {
+      // before migration 0079 the view has no such key, and the data layer would report a save that changed nothing
+      if (!("purpose" in txn)) return { ok: false, message: NOT_READY };
+      await updateChecked("bank_transactions", txn.id, { purpose: kind, purposeNote: note, explainedBy: who });
+    }
+    return { ok: true };
+  } catch (err) {
+    return reasonFailed(err);
+  }
+}
+
+/** Take the answer back, so the line asks again. `answer` comes from reasonFor (lib/bankReasons.js). */
+export async function removeBankReason(txn, answer) {
+  try {
+    if (answer.expense) await removeChecked("finance_expenses", answer.expense.id);
+    else if (answer.entry) await removeChecked("journal_entries", answer.entry.id);
+    else await updateChecked("bank_transactions", txn.id, { purpose: null });
+    return { ok: true };
+  } catch (err) {
+    return reasonFailed(err);
+  }
 }
 
 /* ── Opening balance (the ledger) ─────────────────────────────────── */

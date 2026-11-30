@@ -11,7 +11,8 @@ import DateField from "../DateField";
 import { useFin } from "../FinanceContext";
 import { useMoney } from "../parts";
 import useCardForm from "./useCardForm";
-import { addBankTxn, emptyBankTxn, removeBankTxn, updateBankTxn } from "../../../lib/financeWrites";
+import { addBankTxn, emptyBankTxn, removeBankReason, removeBankTxn, updateBankTxn } from "../../../lib/financeWrites";
+import { kindLabel } from "../../../lib/bankReasons";
 import { bankText, isBankCredit } from "../../../lib/finance";
 import { kathmanduDate } from "../../../utils/date";
 import { enterAdvance, focusFirst, thenAdvance } from "../flow";
@@ -26,7 +27,7 @@ function fromTxn(t) {
 }
 
 export default function BankCard({ txn, onClose }) {
-  const { region, canEditTab, reload, show } = useFin();
+  const { region, canEditTab, reload, show, notify, answerOf } = useFin();
   const money = useMoney();
   const uid = useId();
   const root = useRef(null);
@@ -37,6 +38,22 @@ export default function BankCard({ txn, onClose }) {
   const fromStatement = !creating && txn.balance != null;
   const { form, set, reset, dirty } = useCardForm(() => (creating ? emptyBankTxn(kathmanduDate()) : fromTxn(txn)));
   const [saved, setSaved] = useState("");
+
+  // why this payment was made, where somebody has said so here (a line opened from the ledger has the same card)
+  const answer = !creating && answerOf ? answerOf(txn) : null;
+  const given = answer?.state === "given" ? answer : null;
+  const canRemove = given && canEditTab(given.expense ? "expenses" : given.entry ? "journal" : "bank");
+  const [sure, setSure] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  async function removeReason() {
+    if (!sure) { setSure(true); return; }
+    setRemoving(true);
+    const res = await removeBankReason(txn, given);
+    if (res.ok) await reload();
+    else notify(res.message);
+    setRemoving(false);
+    onClose();
+  }
 
   useEffect(() => { focusFirst(root.current?.closest("form"), `#${CSS.escape(`${uid}-amt`)}`); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -74,11 +91,11 @@ export default function BankCard({ txn, onClose }) {
         id={`${uid}-date`} label="Date" value={form.date} onChange={thenAdvance((v) => set({ date: v }))} required
         disabled={!editable || fromStatement} hint={fromStatement ? "From the bank statement, so the date stays as the bank gave it." : undefined}
       />
-      <Field label="Amount" htmlFor={`${uid}-amt`}>
-        <NumberInput id={`${uid}-amt`} unit="NPR" value={form.amount} placeholder="0" disabled={!editable} onChange={(e) => set({ amount: e.target.value })} />
+      <Field label="Amount" htmlFor={`${uid}-amt`} hint={given?.expense || given?.entry ? "A record uses this amount. Remove the reason to change it." : undefined}>
+        <NumberInput id={`${uid}-amt`} unit="NPR" value={form.amount} placeholder="0" disabled={!editable || Boolean(given?.expense || given?.entry)} onChange={(e) => set({ amount: e.target.value })} />
       </Field>
       <Field label="Type" labelId={`${uid}-type`} wide>
-        <Seg label="Type" value={form.type} onChange={(v) => set({ type: v })} options={TYPE} disabled={!editable} />
+        <Seg label="Type" value={form.type} onChange={(v) => set({ type: v })} options={TYPE} disabled={!editable || Boolean(given?.expense || given?.entry)} />
       </Field>
       <Field label="Description" htmlFor={`${uid}-desc`} wide>
         <input id={`${uid}-desc`} type="text" value={form.description} placeholder="e.g. Supplier payment, fabric" disabled={!editable} onChange={(e) => set({ description: e.target.value })} />
@@ -101,6 +118,24 @@ export default function BankCard({ txn, onClose }) {
         ...(fromStatement ? [["Balance after it", money(Number(txn.balance) || 0)]] : []),
         ...(!creating ? [["On", show(txn.date)], ["Time", String(txn.date || "").slice(11) || "—"]] : []),
       ]} />
+      {given && (
+        <div className="ec-block ec-wide fn-given">
+          <span className="ec-cap">Reason</span>
+          <p><b>{kindLabel(given.kind)}</b>{given.text ? ` · ${given.text}` : ""}</p>
+          {given.by ? <small>Added by {given.by}</small> : null}
+          {canRemove && (
+            <button type="button" className="ghost-button ec-danger" onClick={removeReason} disabled={removing}>
+              {removing ? "Removing…" : sure ? (given.expense ? "Press again: the expense is deleted" : given.entry ? "Press again: the journal entry is deleted" : "Press again to remove") : "Remove reason"}
+            </button>
+          )}
+        </div>
+      )}
+      {answer?.state === "matched" && (
+        <div className="ec-block ec-wide fn-given">
+          <span className="ec-cap">Matched with a record in Finance</span>
+          <p>{answer.text}</p>
+        </div>
+      )}
       <p className="ec-note ec-wide">Every bank transaction is filed under Nabil Bank in the ledger: the table does not keep which bank.</p>
     </div>
   );

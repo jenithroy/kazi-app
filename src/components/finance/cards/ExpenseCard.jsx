@@ -40,6 +40,7 @@ export default function ExpenseCard({ expense, bill, onClose }) {
   const mode = useRef("close");
   const creating = !expense;
   const editable = canEditTab("expenses");
+  const fromBank = Boolean(expense?.bankTxnId);          // made from a bank payment: how much and how it was paid are the bank's
 
   const { form, set, reset, dirty } = useCardForm(() => (creating ? { ...emptyExpense(kathmanduDate(), region), paid: false } : fromExpense(expense)));
   const [file, setFile] = useState(null);
@@ -79,17 +80,17 @@ export default function ExpenseCard({ expense, bill, onClose }) {
         <Select id={`${uid}-cat`} label="Category" value={form.category} onChange={thenAdvance((v) => set({ category: v }))} options={known.map((c) => ({ value: c, label: c }))} disabled={!editable} />
       </Field>
       <Field label="Amount" htmlFor={`${uid}-amt`}>
-        <NumberInput id={`${uid}-amt`} unit="NPR" value={form.amountNPR} placeholder="0" disabled={!editable} onChange={(e) => set({ amountNPR: e.target.value })} step="any" min={undefined} />
+        <NumberInput id={`${uid}-amt`} unit="NPR" value={form.amountNPR} placeholder="0" disabled={!editable || fromBank} onChange={(e) => set({ amountNPR: e.target.value })} step="any" min={undefined} />
       </Field>
       <DateField id={`${uid}-date`} label="Date" value={form.date} onChange={thenAdvance((v) => set({ date: v }))} disabled={!editable} required />
-      <Field label="Paid by" labelId={`${uid}-pay`}>
-        <Seg label="Paid by" value={form.paymentType} onChange={(v) => set({ paymentType: v })} options={PAYMENT} disabled={!editable} />
+      <Field label="Paid by" labelId={`${uid}-pay`} hint={fromBank ? "From a bank payment, so the amount and how it was paid stay as the bank has them." : undefined}>
+        <Seg label="Paid by" value={form.paymentType} onChange={(v) => set({ paymentType: v })} options={PAYMENT} disabled={!editable || fromBank} />
       </Field>
       {form.paymentType === "Bank" && (
         <Field label="Bank" htmlFor={`${uid}-bank`}>
           <Select
             id={`${uid}-bank`} label="Bank" value={isOtherBank ? "other" : (form.bankName || "Nabil Bank")}
-            onChange={thenAdvance((v) => set({ bankName: v }))} disabled={!editable} searchable={false}
+            onChange={thenAdvance((v) => set({ bankName: v }))} disabled={!editable || fromBank} searchable={false}
             options={[...BANK_NAMES.map((b) => ({ value: b, label: b })), { value: "other", label: "Another bank" }]}
           />
         </Field>

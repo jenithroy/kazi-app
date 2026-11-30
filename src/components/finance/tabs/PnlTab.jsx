@@ -1,6 +1,7 @@
 /**
  * Profit and loss: what came in against everything that went out, over the period chosen at the top. Every line is built from the
- * other sections (paid invoices, expenses, purchases, payroll, the journal), so none of it is typed here; a line with a record behind
+ * other sections (paid invoices, expenses, purchases, payroll, the journal, and bank payments still waiting for a reason), so none of
+ * it is typed here; a line with a record behind
  * it takes you there. The three bars on the right are the same three numbers, to see them against each other.
  */
 import FinPane from "../FinPane";
@@ -8,17 +9,18 @@ import { FindBar } from "../FilterMenu";
 import { StatBlock } from "../Statement";
 import { Meter } from "../../bento/Bento";
 import { useFin } from "../FinanceContext";
-import { Foot, FootSum, useMoney } from "../parts";
+import { Foot, FootSum, plural, useMoney } from "../parts";
 import { describePeriod } from "../../../lib/period";
 import { financeTabAllowed, sectionVisible } from "../../../utils/permissions";
 
 export default function PnlTab() {
   const f = useFin();
-  const { pl, periodActive, fy, dateRange, dateMode, openTab, goToSource, loading } = f;
+  const { pl, periodActive, fy, dateRange, dateMode, openTab, openPending, goToSource, loading } = f;
   const money = useMoney();
   const loss = pl.netProfit < 0;
   const top = Math.max(pl.totalIncome, pl.totalExpenses, Math.abs(pl.netProfit), 1);
   const pct = (n) => (Math.abs(n) / top) * 100;
+  const seesBank = financeTabAllowed(f.profile, "bank");
   const seesPayroll = sectionVisible(f.profile, "employees") && financeTabAllowed(f.profile, "payroll");
 
   return (
@@ -52,6 +54,10 @@ export default function PnlTab() {
                 ...(seesPayroll ? { go: () => goToSource("/employees?tab=payroll", { tab: "payroll" }), title: "Open payroll" } : {}),
               },
               ...(pl.journalExpenses > 0 ? [{ label: "Journal expenses", sub: "entries to an expense account", value: pl.journalExpenses, go: () => openTab("journal"), title: "Open the journal" }] : []),
+              ...(pl.unexplainedCount > 0 ? [{
+                label: "Not yet explained", sub: `${pl.unexplainedCount} bank ${plural(pl.unexplainedCount, "payment")} waiting for a reason`, value: pl.unexplainedTotal,
+                ...(seesBank ? { go: openPending, title: "Add the reasons" } : {}),
+              }] : []),
             ]}
           />
           <div className={`fn-stm-net${loss ? " is-loss" : ""}`}>

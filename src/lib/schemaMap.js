@@ -86,7 +86,11 @@ export const SCHEMA_MAP = {
       "description": "description",
       "remarks": "remarks",
       "createdAt": "created_at",
-      "region": "region"
+      "region": "region",
+      "purpose": "purpose",
+      "purposeNote": "purpose_note",
+      "explainedBy": "explained_by",
+      "explainedAt": "explained_at"
     },
     "derived": [
       "date"
@@ -96,7 +100,11 @@ export const SCHEMA_MAP = {
       "balance",
       "created_at",
       "description",
+      "explained_at",
+      "explained_by",
       "id",
+      "purpose",
+      "purpose_note",
       "region",
       "remarks",
       "txn_at",
@@ -495,12 +503,14 @@ export const SCHEMA_MAP = {
       "bankName": "bank_name",
       "loggedBy": "logged_by",
       "createdAt": "created_at",
-      "region": "region"
+      "region": "region",
+      "bankTxnId": "bank_txn_id"
     },
     "derived": [],
     "columns": [
       "amount_npr",
       "bank_name",
+      "bank_txn_id",
       "category",
       "created_at",
       "expense_date",
@@ -782,11 +792,13 @@ export const SCHEMA_MAP = {
       "createdBy": "created_by",
       "createdAt": "created_at",
       "region": "region",
-      "partyName": "party_name"
+      "partyName": "party_name",
+      "bankTxnId": "bank_txn_id"
     },
     "derived": [],
     "columns": [
       "amount_npr",
+      "bank_txn_id",
       "created_at",
       "created_by",
       "credit_account",
