@@ -78,7 +78,7 @@ import { BalanceSheetView } from './balance-sheet-view';
 import { BankTxSheet, type BankTxDraft } from './bank-tx-sheet';
 import { BankView } from './bank-view';
 import { DayBookView } from './day-book-view';
-import { ExpensesView, type ExpensesFilter } from './expenses-view';
+import { ExpensesView } from './expenses-view';
 import { JournalSheet, isAdvanceAccount, type JournalDraft } from './journal-sheet';
 import { JournalView } from './journal-view';
 import { KpiStrip } from './kpi-strip';
@@ -243,7 +243,6 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const scrollRef = useScrollTop(`${drill ?? 'hub'}:${tab}`);
   const [yearId, setYearId] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<LedgerFilter>('all');
-  const [expensesFilter, setExpensesFilter] = useState<ExpensesFilter>('all');
   const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState<ExpenseDraft>(emptyExpenseDraft());
   const [vatSheet, setVatSheet] = useState<VatSheet>({ mode: null, bill: null });
@@ -930,8 +929,6 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         ) : tab === 'expenses' ? (
           <ExpensesView
             expenses={expenses}
-            filter={expensesFilter}
-            onFilterChange={setExpensesFilter}
             canEdit={canEdit}
             onTogglePaid={togglePaid}
             onDelete={removeExpense}

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { DualDate } from '@/components/ui/dual-date';
@@ -9,12 +10,11 @@ import { fontFamily, tabularNums } from '@/theme';
 import { expenseCategory } from '@/data/finance/mock';
 import type { Expense } from '@/data/finance/types';
 
-export type ExpensesFilter = 'all' | 'unpaid' | 'has-vat' | 'no-vat';
+import { AmountRange, BookChips, ChipScroll } from './book-filters';
 
 export interface ExpensesViewProps {
+  /** This region's expenses. */
   expenses: Expense[];
-  filter: ExpensesFilter;
-  onFilterChange: (f: ExpensesFilter) => void;
   canEdit: boolean;
   onTogglePaid: (e: Expense) => void;
   onDelete: (e: Expense) => void;
@@ -24,62 +24,130 @@ export interface ExpensesViewProps {
   onAttachBill: (e: Expense) => void;
 }
 
-export function ExpensesView({
-  expenses,
-  filter,
-  onFilterChange,
-  canEdit,
-  onTogglePaid,
-  onDelete,
-  onViewBill,
-  onAttachBill,
-}: ExpensesViewProps) {
-  const theme = useTheme();
+const ANY = '__any__';
+const NONE = '__none__';
+const PAYMENT_ITEMS = [
+  { value: 'all', label: 'All' },
+  { value: 'unpaid', label: 'Not paid' },
+  { value: 'paid', label: 'Paid' },
+] as const;
+const VAT_ITEMS = [
+  { value: 'any', label: 'Any' },
+  { value: 'yes', label: 'Has a VAT bill' },
+  { value: 'no', label: 'No VAT bill' },
+] as const;
 
-  const rows = expenses.filter((e) => {
-    if (filter === 'unpaid') return e.status === 'Unpaid';
-    if (filter === 'has-vat') return e.vatBill;
-    if (filter === 'no-vat') return !e.vatBill;
-    return true;
-  });
+/** How an expense was paid, as the website names it: the bank's name, Credit (on account), or Cash. */
+export const paidWith = (e: Expense): string => (e.source === 'Bank' ? e.bankName || 'Bank' : e.source === 'Payable' ? 'Credit' : 'Cash');
+/** The category as the website stores it (free text), or the app's own label when there is none. */
+const categoryOf = (e: Expense): string => (e.categoryLabel || expenseCategory(e.category).label).trim();
+const loggerOf = (e: Expense): string => (e.loggedBy || '').trim();
+const has = (hay: unknown, q: string): boolean => String(hay ?? '').toLowerCase().includes(q);
+const uniqueSorted = (values: string[]): string[] => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+
+/**
+ * The Expenses list, as the website has it: newest first, one line each with its category, what it was for, how it was paid, whether it
+ * has a VAT bill, who logged it and the amount. Search, then the filters: payment (not paid or paid), category, paid with, VAT bill, who
+ * logged it and an amount range. The total is for the expenses that pass.
+ */
+export function ExpensesView({ expenses, canEdit, onTogglePaid, onDelete, onViewBill, onAttachBill }: ExpensesViewProps) {
+  const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const [payment, setPayment] = useState<'all' | 'unpaid' | 'paid'>('all');
+  const [category, setCategory] = useState(ANY);
+  const [via, setVia] = useState(ANY);
+  const [vat, setVat] = useState<'any' | 'yes' | 'no'>('any');
+  const [by, setBy] = useState(ANY);
+  const [min, setMin] = useState('');
+  const [max, setMax] = useState('');
+
+  const q = query.trim().toLowerCase();
+  const lo = min.trim() === '' ? null : Number(min);
+  const hi = max.trim() === '' ? null : Number(max);
+
+  const categories = useMemo(() => uniqueSorted(expenses.map(categoryOf).filter(Boolean)), [expenses]);
+  const someNoCategory = expenses.some((e) => !categoryOf(e));
+  const ways = useMemo(() => uniqueSorted(expenses.map(paidWith)), [expenses]);
+  const loggers = useMemo(() => uniqueSorted(expenses.map(loggerOf).filter(Boolean)), [expenses]);
+  const someNoLogger = expenses.some((e) => !loggerOf(e));
+
+  const rows = useMemo(() => {
+    const kept = expenses.filter((e) => {
+      if (q && !has(categoryOf(e), q) && !has(e.note, q) && !has(loggerOf(e), q) && !has(paidWith(e), q) && !has(e.amountNPR, q)) return false;
+      if (payment === 'unpaid' && e.status === 'Paid') return false;
+      if (payment === 'paid' && e.status !== 'Paid') return false;
+      if (category !== ANY && (category === NONE ? categoryOf(e) !== '' : categoryOf(e) !== category)) return false;
+      if (via !== ANY && paidWith(e) !== via) return false;
+      if (vat === 'yes' && !e.vatBill) return false;
+      if (vat === 'no' && e.vatBill) return false;
+      if (by !== ANY && (by === NONE ? loggerOf(e) !== '' : loggerOf(e) !== by)) return false;
+      if (lo !== null && e.amountNPR < lo) return false;
+      if (hi !== null && e.amountNPR > hi) return false;
+      return true;
+    });
+    // Newest first, as the website sorts the Expenses by date.
+    return kept.sort((a, b) => b.date.localeCompare(a.date));
+  }, [expenses, q, payment, category, via, vat, by, lo, hi]);
 
   const total = rows.reduce((n, e) => n + e.amountNPR, 0);
-  const unpaid = expenses.filter((e) => e.status === 'Unpaid').length;
-
-  const filters: { id: ExpensesFilter; label: string; count: number }[] = [
-    { id: 'all', label: 'All', count: expenses.length },
-    { id: 'unpaid', label: 'Unpaid', count: unpaid },
-    { id: 'has-vat', label: 'VAT bill', count: expenses.filter((e) => e.vatBill).length },
-    { id: 'no-vat', label: 'No bill', count: expenses.filter((e) => !e.vatBill).length },
-  ];
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.chipsRow}>
-        {filters.map((f) => {
-          const on = filter === f.id;
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => onFilterChange(f.id)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-            </Pressable>
-          );
-        })}
+      <View style={[styles.search, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <TextInput
+          accessibilityLabel="Search expenses by category, note, who logged it, how it was paid or amount"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search expenses"
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.searchInput, { color: theme.textPrimary }]}
+        />
+      </View>
+
+      <View style={[styles.filters, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <BookChips items={PAYMENT_ITEMS} value={payment} onChange={setPayment} />
+        <Label text="Category" />
+        <ChipScroll
+          items={[
+            { value: ANY, label: 'Any category' },
+            ...(someNoCategory ? [{ value: NONE, label: 'No category' }] : []),
+            ...categories.map((name) => ({ value: name, label: name })),
+          ]}
+          value={category}
+          onChange={setCategory}
+        />
+        <Label text="Paid with" />
+        <ChipScroll
+          items={[{ value: ANY, label: 'Any way of paying' }, ...ways.map((name) => ({ value: name, label: name }))]}
+          value={via}
+          onChange={setVia}
+        />
+        <BookChips items={VAT_ITEMS} value={vat} onChange={setVat} />
+        <Label text="Logged by" />
+        <ChipScroll
+          items={[
+            { value: ANY, label: 'Anyone' },
+            ...(someNoLogger ? [{ value: NONE, label: 'Not recorded' }] : []),
+            ...loggers.map((name) => ({ value: name, label: name })),
+          ]}
+          value={by}
+          onChange={setBy}
+        />
+        <AmountRange min={min} max={max} onMin={setMin} onMax={setMax} />
       </View>
 
       <View style={styles.totalRow}>
         <Text style={[styles.totalLabel, { color: theme.textSecondary }]}>
           {rows.length} {rows.length === 1 ? 'expense' : 'expenses'}
+          {rows.length !== expenses.length ? ` of ${expenses.length}` : ''}
         </Text>
         <Money npr={total} compact inline size={12} />
       </View>
 
-      {rows.length === 0 ? (
+      {expenses.length === 0 ? (
         <EmptyState icon="shopping-bag" title="Nothing here" message="Clear the filter to see every expense this month." />
+      ) : rows.length === 0 ? (
+        <Text style={[styles.none, { color: theme.textSecondary }]}>Nothing matches that.</Text>
       ) : (
         rows.map((e, i) => {
           const cat = expenseCategory(e.category);
@@ -109,7 +177,8 @@ export function ExpensesView({
                       </Text>
                     </Pressable>
                     <Text style={[styles.loggedBy, tabularNums, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {e.loggedBy}
+                      {paidWith(e)}
+                      {loggerOf(e) ? ` · ${loggerOf(e)}` : ''}
                     </Text>
                   </View>
                 </View>
@@ -120,7 +189,9 @@ export function ExpensesView({
                     onPress={canEdit ? () => onTogglePaid(e) : undefined}
                     style={[styles.statusPill, { backgroundColor: paid ? theme.accentWash : theme.dangerWash }]}
                   >
-                    <Text style={[styles.statusPillText, { color: paid ? theme.accentWashText : theme.dangerWashText }]}>{e.status}</Text>
+                    <Text style={[styles.statusPillText, { color: paid ? theme.accentWashText : theme.dangerWashText }]}>
+                      {paid ? 'Paid' : 'Not paid'}
+                    </Text>
                   </Pressable>
                 </View>
               </Pressable>
@@ -136,14 +207,20 @@ export function ExpensesView({
   );
 }
 
+function Label({ text }: { text: string }) {
+  const theme = useTheme();
+  return <Text style={[styles.label, { color: theme.textSecondary }]}>{text}</Text>;
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
-  chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  chipCount: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  search: { borderRadius: 14, borderWidth: 1, paddingHorizontal: 13, height: 42, justifyContent: 'center' },
+  searchInput: { fontSize: 13.5, padding: 0 },
+  filters: { borderRadius: 16, borderWidth: 1, padding: 13, gap: 8 },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: 4 },
   totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2 },
   totalLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  none: { fontSize: 12.5, textAlign: 'center', paddingVertical: 14 },
   row: { flexDirection: 'row', gap: 12, borderRadius: 16, padding: 13 },
   tag: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   tagText: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.04 * 10.5 },
