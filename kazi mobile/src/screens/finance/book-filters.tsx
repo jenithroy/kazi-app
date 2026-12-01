@@ -1,39 +1,66 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily } from '@/theme';
 
-/** One choice among a few: a row of chips, the chosen one filled. Used by the book filters, which read the same as the website's. */
+type Choice<T extends string> = { value: T; label: string };
+
+/** One chip, filled when it is the chosen one. */
+function Chip<T extends string>({ item, on, onPress }: { item: Choice<T>; on: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border },
+      ]}
+    >
+      <Text style={[styles.chipText, { color: on ? theme.selectedText : theme.textSecondary }]}>{item.label}</Text>
+    </Pressable>
+  );
+}
+
+/** One choice among a few: a row of chips that wraps. Used by the book filters, which read the same as the website's. */
 export function BookChips<T extends string>({
   items,
   value,
   onChange,
 }: {
-  items: readonly { value: T; label: string }[];
+  items: readonly Choice<T>[];
   value: T;
   onChange: (v: T) => void;
 }) {
-  const theme = useTheme();
   return (
     <View style={styles.chipRow}>
-      {items.map((item) => {
-        const on = item.value === value;
-        return (
-          <Pressable
-            key={item.value}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            onPress={() => onChange(item.value)}
-            style={[
-              styles.chip,
-              { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border },
-            ]}
-          >
-            <Text style={[styles.chipText, { color: on ? theme.selectedText : theme.textSecondary }]}>{item.label}</Text>
-          </Pressable>
-        );
-      })}
+      {items.map((item) => (
+        <Chip key={item.value} item={item} on={item.value === value} onPress={() => onChange(item.value)} />
+      ))}
     </View>
+  );
+}
+
+/**
+ * One choice among many (accounts, people), in a single row that scrolls sideways so a long list stays one line tall: the website
+ * offers these in a drop-down.
+ */
+export function ChipScroll<T extends string>({
+  items,
+  value,
+  onChange,
+}: {
+  items: readonly Choice<T>[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollRow}>
+      {items.map((item) => (
+        <Chip key={item.value} item={item} on={item.value === value} onPress={() => onChange(item.value)} />
+      ))}
+    </ScrollView>
   );
 }
 
@@ -75,6 +102,7 @@ export function AmountRange({
 
 const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  scrollRow: { flexDirection: 'row', gap: 7, paddingRight: 4 },
   chip: { height: 30, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontFamily: fontFamily.semibold, fontSize: 12 },
   rangeRow: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' },

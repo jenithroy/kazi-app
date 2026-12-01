@@ -141,6 +141,7 @@ function mapJournalDoc(id: string, d: DocData): JournalEntry | null {
     region: str(d.region).trim() || null,
     bankTxnId: str(d.bankTxnId).trim() || null,
     createdAt: str(d.createdAt).trim() || null,
+    partyName: str(d.partyName).trim() || undefined,
   };
 }
 
