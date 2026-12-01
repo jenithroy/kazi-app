@@ -51,7 +51,6 @@ import {
   TABS, TAB_SHORTCUTS, asOfDateOf, balanceSheet, bankAccountNamesFrom, cashBankLedger, dayBookRows, expenseStats, journalTotals,
   matchBankFeed, profitAndLoss, summarise, tabLabel,
 } from "../lib/finance";
-import { needsReason, reasonFor } from "../lib/bankReasons";
 
 const GROUPS = [
   { label: "Money in and out", tabs: ["expenses", "purchases", "vat bills", "bank"] },
@@ -228,22 +227,9 @@ export default function Finance() {
     () => dayBookRows({ purchases, invoices, expenses, bankTxns, entries, match: bankMatch }),
     [purchases, invoices, expenses, bankTxns, entries, bankMatch, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
   );
-  /* Why money left the bank (lib/bankReasons.js). Whether a line is accounted for is asked of every record, both sides of the
-     business included, so a payment explained on one side does not ask again on the other. */
-  const allMatch = useMemo(
-    () => matchBankFeed({ bankTxns: data.bankTxns, purchases: data.purchases, invoices: data.invoices, expenses: data.expenses, entries: data.entries, payments: data.payments }),
-    [data.bankTxns, data.purchases, data.invoices, data.expenses, data.entries, data.payments, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const pending = useMemo(() => bankTxns.filter((t) => needsReason(t, allMatch, region)), [bankTxns, allMatch, region]);
-  const answerOf = useCallback(
-    (t) => reasonFor(t, { match: allMatch, expenses: data.expenses, entries: data.entries, region }),
-    [allMatch, data.expenses, data.entries, region],
-  );
-  const [bankView, setBankView] = useState("all");          // Bank: every line, or only those asking for a reason
-  const openPending = useCallback(() => { setBankView("need"); setActiveTab("bank"); }, []);
   const pl = useMemo(
-    () => profitAndLoss({ entries, accounts, expenses, purchases, payroll, invoices, unexplained: pending, periodActive }),
-    [entries, accounts, expenses, purchases, payroll, invoices, pending, periodActive, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
+    () => profitAndLoss({ entries, accounts, expenses, purchases, payroll, invoices, periodActive }),
+    [entries, accounts, expenses, purchases, payroll, invoices, periodActive, ratesVersion],   // eslint-disable-line react-hooks/exhaustive-deps
   );
   const bs = useMemo(() => balanceSheet({ accounts, ledgerAsOf }), [accounts, ledgerAsOf]);
 
@@ -270,7 +256,6 @@ export default function Finance() {
     inventoryItems, labourRate: data.labourRate, allExpenses: data.expenses, allPurchases: data.purchases,
     bankNames, cashBank, dayBook, ledger, ledgerAsOf, pl, bs, summary,
     openTab: setActiveTab,
-    pending, answerOf, allMatch, bankView, setBankView, openPending,
     filterYears: yearsHere,                      // the fiscal years the Filters menu offers: the ones this tab's records fall in
     untagged: countUntagged([...data.expenses, ...data.purchases, ...data.entries]),
   };

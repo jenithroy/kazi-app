@@ -58,9 +58,7 @@ export default function FinanceTiles({ loading, summary, pl, exp, purchaseCount,
         can={tab("pl")} onOpen={() => onTab("p&l")} label="Open profit and loss" loading={loading} className="fn-t"
       >
         <Figure tone={loss ? "bad" : undefined}><Fig n={Math.abs(net)} /></Figure>
-        <Sub>
-          {pl.unexplainedTotal > 0 ? <>Includes <b><Money npr={pl.unexplainedTotal} compact /></b> not yet explained</> : "Income less everything spent"}
-        </Sub>
+        <Sub>Income less everything spent</Sub>
       </Tile>
     </>
   );

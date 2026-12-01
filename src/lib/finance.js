@@ -499,13 +499,13 @@ export function dayBookRows({ purchases, invoices, expenses, bankTxns, entries, 
 /* ── Profit and loss, balance sheet ───────────────────────────────── */
 
 /**
- * Income against everything spent, bank payments still waiting for a reason included. Income is paid invoices (totalNPR, VAT included, as the Dashboard and
+ * Income against everything spent. Income is paid invoices (totalNPR, VAT included, as the Dashboard and
  * Billing count it, converted to NPR) plus journal entries credited to an Income account.
  *
  * Payroll: with nothing chosen it is the current calendar year only (the P&L's long-standing rule); with a
  * fiscal year or a From/To range chosen, `payroll` is already that period's rows and all of it counts.
  */
-export function profitAndLoss({ entries, accounts, expenses, purchases, payroll, invoices, unexplained = [], periodActive, now = new Date() }) {
+export function profitAndLoss({ entries, accounts, expenses, purchases, payroll, invoices, periodActive, now = new Date() }) {
   const salesRevenue = invoices
     .filter((i) => i.status === "Paid")
     .reduce((s, i) => s + toNPR(Number(i.totalNPR || 0), i.currency), 0);
@@ -518,13 +518,8 @@ export function profitAndLoss({ entries, accounts, expenses, purchases, payroll,
     .filter((r) => periodActive || Number(r.year) === curYear)
     .reduce((s, r) => s + payrollPay(r), 0);
   const journalExpenses = entries.filter((e) => accounts.find((a) => a.name === e.debitAccount && a.type === "Expense")).reduce((s, e) => s + Number(e.amountNPR || 0), 0);
-  // money that has left the bank and that nobody has accounted for yet (lib/bankReasons.js)
-  const unexplainedTotal = sumOf(unexplained, (t) => Number(t.amount || 0));
-  const totalExpenses = expensesTotal + purchasesTotal + payrollTotal + journalExpenses + unexplainedTotal;
-  return {
-    salesRevenue, otherIncome, totalIncome, expensesTotal, purchasesTotal, payrollTotal, journalExpenses,
-    unexplainedTotal, unexplainedCount: unexplained.length, totalExpenses, netProfit: totalIncome - totalExpenses,
-  };
+  const totalExpenses = expensesTotal + purchasesTotal + payrollTotal + journalExpenses;
+  return { salesRevenue, otherIncome, totalIncome, expensesTotal, purchasesTotal, payrollTotal, journalExpenses, totalExpenses, netProfit: totalIncome - totalExpenses };
 }
 
 /**

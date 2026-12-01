@@ -71,14 +71,6 @@
 .fe-row .ksel--pill.fe-pick.is-bad { border-color: var(--kb-bad); }
 .fe-row .ksel--pill.fe-pick:disabled { opacity: .55; }
 
-/* ── A short choice split in parts (Out | In) ───────────────────── */
-
-.fe-row .kregion-seg.fe-seg { width: 100%; height: 30px; box-sizing: border-box; padding: 2px; gap: 0; background: var(--fe-fill); border: 1px solid var(--kb-line-hi); }
-.fe-row .fe-seg .kregion-seg-btn { flex: 1 1 0; justify-content: center; min-height: 0; padding: 0 6px; font-size: 12px; color: var(--kb-ink-2); }
-.fe-row .fe-seg .kregion-seg-btn:hover:not(.is-on) { color: var(--kb-ink); }
-.fe-row .fe-seg .kregion-seg-btn.is-on { background: var(--kb-surface); color: var(--kb-accent); box-shadow: var(--kb-shadow); }
-.fe-row .fe-seg .kregion-seg-btn:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
-
 /* ── A tick, a paperclip, the full form ─────────────────────────── */
 
 .fe-chk {
