@@ -55,6 +55,7 @@ function App() {
         <Route path="/production"  element={<RequireSection section="production"><Production /></RequireSection>} />
         {/* Inventory and Product Library are one merged screen, so either opens it. */}
         <Route path="/inventory"   element={<RequireSection anyOf={["inventory", "library"]}><Inventory /></RequireSection>} />
+        <Route path="/materials"   element={<RequireSection anyOf={["inventory", "library"]}><Inventory materialsOnly /></RequireSection>} />
         {/* The Digitizer keeps nothing in the database; it follows the pages it serves. */}
         <Route path="/digitizer"   element={<RequireSection anyOf={["production", "inventory", "library"]}><Digitizer /></RequireSection>} />
         <Route path="/sales"       element={<RequireSection section="sales"><Sales /></RequireSection>} />

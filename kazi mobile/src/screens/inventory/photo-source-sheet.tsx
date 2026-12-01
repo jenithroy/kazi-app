@@ -23,7 +23,7 @@ export function PhotoSourceSheet({ visible, title, onClose, onPick }: PhotoSourc
   const theme = useTheme();
 
   const options: { source: LibraryPickSource; icon: IconName; label: string; detail: string }[] = [
-    { source: 'camera', icon: 'camera', label: 'Take a photo', detail: 'Opens the camera' },
+    { source: 'camera', icon: 'camera', label: 'Take a photo', detail: 'Opens the camera, then crop' },
     { source: 'photo', icon: 'image', label: 'Choose a photo', detail: 'From your library' },
   ];
 

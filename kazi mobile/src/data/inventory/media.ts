@@ -8,7 +8,9 @@
  * migration `0108_product_media_write.sql`; until that landed the bucket had no
  * policy at all and every authenticated upload was refused.
  *
- * Picking and compressing is chat's, unchanged: an 8 MP camera original is
+ * A photo taken with the camera is cropped before it is kept (the OS crop
+ * editor). A library photo is not: the person has already framed it on the
+ * phone. Picking and compressing is chat's, unchanged: an 8 MP camera original is
  * ~5 MB and a swatch is looked at on a phone, so the same 1920px / JPEG-75 pass
  * applies here. Only the destination differs.
  *
@@ -53,7 +55,7 @@ export async function pickLibraryImage(
   folder: LibraryFolder,
   tag: string,
 ): Promise<string | null> {
-  const picked = await pickAttachment(source);
+  const picked = await pickAttachment(source, { crop: source === 'camera' });
   if (!picked) return null;
 
   // No Supabase (local dev with no `.env`): the local file URI renders in an

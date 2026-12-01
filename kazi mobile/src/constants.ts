@@ -80,7 +80,8 @@ export const MORE_MODULES: ModuleEntry[] = [
   // A preview of the board that is coming: it shows nobody's data, so like the website's page it is open to everyone.
   { id: 'leaderboard', label: 'Leaderboard', route: '/leaderboard', icon: 'award', blurb: 'Hours worked this month', group: 'workspace', access: 'everyone' },
   { id: 'order-management', label: 'Production', route: '/module/production', icon: 'tool', blurb: 'Pipeline from order to dispatch', group: 'operations' },
-  { id: 'inventory', label: 'Inventory & library', route: '/module/inventory', icon: 'package', blurb: 'Stock, fabrics and tech packs', group: 'operations' },
+  { id: 'inventory', label: 'Inventory & library', route: '/module/inventory', icon: 'package', blurb: 'Stock, processes and tech packs', group: 'operations' },
+  { id: 'materials', label: 'Materials & fabric', route: '/materials', icon: 'layers', blurb: 'Fabric and trim library', group: 'operations', access: ['inventory'] },
   // Runs entirely on the phone and keeps nothing in the database, so it follows the pages it serves.
   { id: 'digitizer', label: 'Embroidery digitizer', route: '/digitizer', icon: 'pen-tool', blurb: 'A logo or text into a stitch file', group: 'operations', access: DIGITIZER_ACCESS },
   { id: 'sales', label: 'Sales', route: '/sales', icon: 'trending-up', blurb: 'Pipeline overview', group: 'finance' },

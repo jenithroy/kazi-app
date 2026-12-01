@@ -57,6 +57,14 @@ const JPEG_QUALITY = 0.75;
 
 export type PickSource = 'photo' | 'camera' | 'video' | 'file';
 
+export interface PickOptions {
+  /**
+   * Let the person crop a photo before it is kept. The OS editor opens straight after a camera shot. Chat leaves this
+   * off: a message's picture is sent as it was taken.
+   */
+  crop?: boolean;
+}
+
 /** Thrown for anything the person can fix — a file too big, a permission not granted. */
 export class AttachmentError extends Error {}
 
@@ -139,7 +147,7 @@ async function requirePermission(granted: boolean, what: string): Promise<void> 
   if (!granted) throw new AttachmentError(`Kazi needs permission to use your ${what}. You can grant it in Settings.`);
 }
 
-async function pickImageOrVideo(source: PickSource): Promise<PendingAttachment | null> {
+async function pickImageOrVideo(source: PickSource, pick: PickOptions = {}): Promise<PendingAttachment | null> {
   const wantsVideo = source === 'video';
 
   if (source === 'camera') {
@@ -152,6 +160,8 @@ async function pickImageOrVideo(source: PickSource): Promise<PendingAttachment |
 
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: wantsVideo ? ['videos'] : ['images'],
+    // Crop is for stills only. On iOS the crop frame is always square; on Android it is free unless an aspect is set.
+    allowsEditing: pick.crop === true && !wantsVideo,
     // The picker's own quality is a first pass; `compressImage` does the real
     // work for photos, and for video this IS the compression.
     quality: wantsVideo ? 0.7 : 1,
@@ -218,8 +228,8 @@ async function pickDocument(): Promise<PendingAttachment | null> {
 }
 
 /** Open the right OS picker. Returns null when the person backs out. */
-export function pickAttachment(source: PickSource): Promise<PendingAttachment | null> {
-  return source === 'file' ? pickDocument() : pickImageOrVideo(source);
+export function pickAttachment(source: PickSource, pick: PickOptions = {}): Promise<PendingAttachment | null> {
+  return source === 'file' ? pickDocument() : pickImageOrVideo(source, pick);
 }
 
 /**

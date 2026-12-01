@@ -85,7 +85,11 @@ import { TechPacksView, techPackSizes } from './tech-packs-view';
  */
 type InventoryTabId = 'fabrics' | 'processes' | 'tech-packs' | 'stock' | 'costs';
 
-const HOME_TAB: InventoryTabId = 'fabrics';
+/**
+ * `materials` is the fabric and trim library on its own page (More → Materials & fabric). `inventory` is the rest of the
+ * module: stock, its costs, processes and tech packs.
+ */
+export type InventoryMode = 'inventory' | 'materials';
 
 const SEARCH_PLACEHOLDER: Record<InventoryTabId, string> = {
   fabrics: 'Search fabric, trim or composition…',
@@ -122,7 +126,9 @@ function imageAttachment(url: string, name: string): Attachment {
   return { kind: 'image', path: url, name, mime: 'image/*', size: 0, url };
 }
 
-export function Inventory() {
+export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {}) {
+  const materialsOnly = mode === 'materials';
+  const homeTab: InventoryTabId = materialsOnly ? 'fabrics' : 'stock';
   const theme = useTheme();
   const toast = useToast();
   const { can } = useAuth();
@@ -158,9 +164,12 @@ export function Inventory() {
   const saveTechPack = useSaveTechPack();
   const deleteTechPack = useDeleteTechPack();
 
-  const { showBack, bottomInset } = useModulePresentation('inventory');
+  const presentation = useModulePresentation('inventory');
+  // The materials page is always pushed from More, so it always has a back chevron, whichever bar its owner has.
+  const showBack = materialsOnly || presentation.showBack;
+  const bottomInset = presentation.bottomInset;
 
-  const [tab, setTab] = useState<InventoryTabId>(HOME_TAB);
+  const [tab, setTab] = useState<InventoryTabId>(homeTab);
   const scrollRef = useScrollTop(tab);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StockFilter>('all');
@@ -209,8 +218,8 @@ export function Inventory() {
       setSelectedId(null);
       return true;
     }
-    if (tab !== HOME_TAB) {
-      setTab(HOME_TAB);
+    if (tab !== homeTab) {
+      setTab(homeTab);
       setQuery('');
       return true;
     }
@@ -317,13 +326,15 @@ export function Inventory() {
   const flash = (message: string) => toast.show({ message, tone: 'ok' });
   const complain = (err: unknown) => toast.show({ message: messageOf(err), tone: 'bad' });
 
-  const tabs: TabDef<InventoryTabId>[] = [
-    { id: 'fabrics', label: 'Fabrics & trims', group: 'Library', count: fabrics.length },
-    { id: 'processes', label: 'Processes', group: 'Library', count: processes.length },
-    { id: 'tech-packs', label: 'Tech packs', group: 'Library', count: techPacks.length },
-    { id: 'stock', label: 'Stock', group: 'On hand', count: stock.length },
-    { id: 'costs', label: 'Items cost', group: 'On hand', count: itemCosts.length },
-  ];
+  const fabricTab: TabDef<InventoryTabId> = { id: 'fabrics', label: 'Materials & fabric', group: 'Library', count: fabrics.length };
+  const tabs: TabDef<InventoryTabId>[] = materialsOnly
+    ? [fabricTab]
+    : [
+        { id: 'processes', label: 'Processes', group: 'Library', count: processes.length },
+        { id: 'tech-packs', label: 'Tech packs', group: 'Library', count: techPacks.length },
+        { id: 'stock', label: 'Stock', group: 'On hand', count: stock.length },
+        { id: 'costs', label: 'Items cost', group: 'On hand', count: itemCosts.length },
+      ];
 
   const goTab = (id: InventoryTabId) => {
     setTab(id);
@@ -628,16 +639,22 @@ export function Inventory() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         showBack={showBack}
-        title="Inventory"
-        subtitle={`${fabrics.length} fabrics · ${techPacks.length} tech packs · ${stock.length} items`}
+        title={materialsOnly ? 'Materials & fabric' : 'Inventory'}
+        subtitle={
+          materialsOnly
+            ? `${fabrics.length} ${fabrics.length === 1 ? 'fabric or trim' : 'fabrics and trims'}`
+            : `${techPacks.length} tech packs · ${stock.length} items`
+        }
       />
 
       {/* Air between the header and the pills. Finance has its KPI strip in
           this gap; Inventory has nothing, and without it the first pill reads
           as part of the title block. */}
-      <View style={styles.tabSpacer}>
-        <TabStrip tabs={tabs} active={tab} onChange={goTab} />
-      </View>
+      {materialsOnly ? null : (
+        <View style={styles.tabSpacer}>
+          <TabStrip tabs={tabs} active={tab} onChange={goTab} />
+        </View>
+      )}
 
       <ScrollView
         ref={scrollRef}

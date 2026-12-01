@@ -75,7 +75,7 @@ const TAB_NOUN = { stock: "item", cost: "cost item", ledger: "item", fabrics: "f
 
 const has = (hay, q) => String(hay || "").toLowerCase().includes(q);
 
-function Inventory() {
+function Inventory({ materialsOnly = false }) {
   const { profile } = useAuth();
   const { region, label: regionLabel } = useRegion();
   const { money } = useCurrency();
@@ -85,17 +85,19 @@ function Inventory() {
   const canEdit = sectionCanEdit(profile, "inventory") || sectionCanEdit(profile, "library") || isNepalStaff;
   const showPage = sectionVisible(profile, "inventory") || sectionVisible(profile, "library");
 
-  const tabList = useMemo(() => (showPage ? [
+  // Materials & fabric is its own page (/materials): the same fabric library, with no other tabs. Inventory keeps the rest.
+  const tabList = useMemo(() => (showPage ? (materialsOnly ? [
+    { id: "fabrics", label: "Materials & fabric" },
+  ] : [
     { id: "stock", label: "Stock" },
     { id: "cost", label: "Items cost" },
     { id: "ledger", label: "Stock ledger" },
     { gap: true },
-    { id: "fabrics", label: "Materials & fabrics" },
     { id: "processes", label: "Processes" },
     { id: "patterns", label: "Tech packs" },
     { id: "samples", label: "Samples" },
-  ] : []), [showPage]);
-  const [tab, setTab] = useState("stock");
+  ]) : []), [showPage, materialsOnly]);
+  const [tab, setTab] = useState(materialsOnly ? "fabrics" : "stock");
   const [query, setQuery] = useState("");
   const [ledgerFrom, setLedgerFrom] = useState(() => kathmanduDate().slice(0, 8) + "01");
   const [ledgerTo, setLedgerTo] = useState(() => kathmanduDate());
@@ -387,7 +389,7 @@ function Inventory() {
   if (!showPage) {
     return (
       <BentoPage className="inv-page">
-        <header className="kb-head"><div className="kb-head-l"><h1>Inventory & library</h1></div></header>
+        <header className="kb-head"><div className="kb-head-l"><h1>{materialsOnly ? "Materials & fabric" : "Inventory & library"}</h1></div></header>
         <EmptyNote icon={<Icons.Inventory size={22} sw={1.5} />}>Inventory is not part of your position.</EmptyNote>
       </BentoPage>
     );
@@ -397,7 +399,7 @@ function Inventory() {
     <BentoPage className="inv-page">
       <header className="kb-head">
         <div className="kb-head-l">
-          <h1>Inventory & library</h1>
+          <h1>{materialsOnly ? "Materials & fabric" : "Inventory & library"}</h1>
           <p className="kb-head-sub">{sub}</p>
         </div>
         <div className="kb-head-r">
@@ -422,9 +424,11 @@ function Inventory() {
       )}
 
       <div className="inv-bar">
-        <div className="inv-tabs" data-tour="inventory-tabs">
-          <PageTabs label="Inventory sections" tabs={tabs} value={tab} onChange={handleTabChange} />
-        </div>
+        {materialsOnly ? null : (
+          <div className="inv-tabs" data-tour="inventory-tabs">
+            <PageTabs label="Inventory sections" tabs={tabs} value={tab} onChange={handleTabChange} />
+          </div>
+        )}
         <div className="inv-find fn-barrow">
           <FindBar
             filters={tf}
