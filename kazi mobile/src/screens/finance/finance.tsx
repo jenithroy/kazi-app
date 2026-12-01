@@ -53,12 +53,13 @@ import {
   useUpsertOrderCosts,
   useVatBills,
   useBooksPayments,
+  useProductionOutput,
 } from '@/data/finance/hooks';
 import { buildBooks } from '@/data/finance/book-rows';
 import { buildFiscalYearEntries, groupByBSMonth, summariseFiscalYears, totalFiscalYear } from '@/data/finance/fiscal-years';
 import type { DayBookRowW, LedgerRowW } from '@/data/finance/website-books';
-import { LAST_MONTH_UNITS_PASSED, expenseCategory } from '@/data/finance/mock';
-import { autoLabourRate, buildOrderPnl, summariseOrderPnl, type OrderPnlRow } from '@/data/finance/order-pnl';
+import { expenseCategory } from '@/data/finance/mock';
+import { buildOrderPnl, labourRatePerUnit, summariseOrderPnl, type OrderPnlRow } from '@/data/finance/order-pnl';
 import { billingSummary, filterByRegion, localDay, payableExpenses, payrollTile, profitAndLoss } from '@/data/finance/website-rules';
 import { RegionSwitch } from '@/components/ui/region-switch';
 import { useRegion } from '@/lib/region-store';
@@ -191,6 +192,8 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   // Only the fiscal-year drill reads payroll, so it stays out of the screen gate
   // below — the tabs that are always on show must not wait on it.
   const { data: rawPayroll } = usePayroll();
+  // The output the automatic labour rate is worked out from.
+  const { data: rawProduction } = useProductionOutput();
   // The Nepal / UK switch: every figure and list on this screen follows the region chosen. Nepal is the website's default.
   const region = useRegion();
   const expenses = useMemo(() => filterByRegion(rawExpenses ?? [], region), [rawExpenses, region]);
@@ -306,8 +309,8 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const pnl = website.pnl;
 
   const labourRate = useMemo(
-    () => autoLabourRate(employees ?? [], MONTHS[1], LAST_MONTH_UNITS_PASSED),
-    [employees],
+    () => labourRatePerUnit({ payroll: rawPayroll ?? [], employees: employees ?? [], production: rawProduction ?? [] }),
+    [rawPayroll, employees, rawProduction],
   );
   const costsByOrder = useMemo(
     () => Object.fromEntries((orderCosts ?? []).map((c) => [c.orderId, c])),

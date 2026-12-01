@@ -16,6 +16,7 @@ import { readCollection, type DocData } from '@/lib/supabase/read';
 
 import { CATEGORIES } from './mock';
 import { bankText, isBankCredit } from './website-books';
+import type { ProductionDay } from './types';
 
 import type {
   Account,
@@ -208,6 +209,15 @@ function mapBooksPayment(id: string, d: DocData): BooksPayment | null {
 /** Every payment row, for matching bank lines to the invoices they settle (the website reads all of them). */
 export async function fetchPaymentsForBooks(): Promise<BooksPayment[]> {
   return readCollection('payments', mapBooksPayment);
+}
+
+function mapProductionDay(_id: string, d: DocData): ProductionDay | null {
+  return { date: str(d.date).trim(), passed: num(d.passed) };
+}
+
+/** Every production batch's output, for last month's pieces that passed QC (the labour rate). */
+export async function fetchProductionOutput(): Promise<ProductionDay[]> {
+  return readCollection('production', mapProductionDay);
 }
 
 export async function fetchBankTransactions(): Promise<BankTransaction[]> {

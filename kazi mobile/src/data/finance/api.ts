@@ -12,6 +12,7 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { liveRead } from '@/lib/supabase/read';
 import { liveWrite } from '@/lib/supabase/write';
 
+import type { ProductionDay } from './types';
 import * as live from './supabase';
 import * as writeLive from './supabase-write';
 import * as mock from './mock-api';
@@ -38,6 +39,11 @@ export const fetchExpenses = isSupabaseConfigured
 export const fetchAccounts = isSupabaseConfigured
   ? liveRead('finance/accounts', live.fetchAccounts)
   : mock.fetchAccounts;
+
+// Production output is read for the automatic labour rate. Mock mode has no monthly output, so the rate is not set there.
+export const fetchProductionOutput: () => Promise<ProductionDay[]> = isSupabaseConfigured
+  ? liveRead('finance/production', live.fetchProductionOutput)
+  : async () => [];
 
 // Payments are read for matching bank lines to invoices. The mock chart has none, so mock mode matches nothing.
 export const fetchPaymentsForBooks: () => Promise<live.BooksPayment[]> = isSupabaseConfigured

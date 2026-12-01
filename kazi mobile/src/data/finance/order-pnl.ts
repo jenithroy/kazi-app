@@ -9,23 +9,46 @@
  * figure, so `unitsPassed` is passed in (seeded — `LAST_MONTH_UNITS_PASSED`).
  */
 
-import type { Employee, PayMonth } from '../employees-hr/types';
-import { pay } from '../employees-hr/utils';
+import type { Employee } from '../employees-hr/types';
 import type { Order } from '../sales/types';
-import { PRODUCTION_DEPTS } from './mock';
-import type { OrderCosts } from './types';
+import type { OrderCosts, PayrollRun, ProductionDay } from './types';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 /**
- * NPR per unit = last month's production-worker gross payroll ÷ units passed QC
- * last month. Returns `null` when either input is missing, so the tab simply
- * shows no auto rate rather than a bogus zero.
+ * NPR per unit: last month's payroll over last month's pieces that passed QC (the website's labourRatePerUnit). The payroll is last
+ * month's finance payroll records, the production workers' only when any are tagged; the pieces are the production batches dated last
+ * month. Returns `null` when either is missing, so the tab shows no automatic rate rather than a bogus zero. It is company-wide, so the
+ * unfiltered lists are used, as the website does.
  */
-export function autoLabourRate(employees: Employee[], lastMonth: PayMonth, unitsPassed: number): number | null {
-  const payroll = employees
-    .filter((e) => e.active && PRODUCTION_DEPTS.includes(e.dept))
-    .reduce((n, e) => n + pay(e, lastMonth).gross, 0);
-  if (payroll <= 0 || unitsPassed <= 0) return null;
-  return payroll / unitsPassed;
+export function labourRatePerUnit({
+  payroll,
+  employees,
+  production,
+  now = new Date(),
+}: {
+  payroll: readonly PayrollRun[];
+  employees: readonly Employee[];
+  production: readonly ProductionDay[];
+  now?: Date;
+}): number | null {
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  // "YYYY-MM" from the local parts: toISOString() is UTC, which in Nepal turns the 1st's midnight into the month before.
+  const lastMonthKey = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, '0')}`;
+  const lastMonthName = MONTH_NAMES[lastMonth.getMonth()];
+  const lastMonthYear = lastMonth.getFullYear();
+  const productionWorkers = new Set(employees.filter((e) => e.productionWorker).map((e) => (e.name || '').toLowerCase()));
+  const lastMonthPayroll = payroll
+    .filter((r) => r.month === lastMonthName && Number(r.year) === lastMonthYear)
+    .filter((r) => productionWorkers.size === 0 || productionWorkers.has((r.staffName || '').toLowerCase()))
+    .reduce((s, r) => s + Number(r.grossNPR || r.netNPR || 0), 0);
+  const lastMonthUnits = production
+    .filter((b) => (b.date || '').slice(0, 7) === lastMonthKey)
+    .reduce((s, b) => s + Number(b.passed || 0), 0);
+  return lastMonthPayroll > 0 && lastMonthUnits > 0 ? lastMonthPayroll / lastMonthUnits : null;
 }
 
 export interface OrderPnlRow {

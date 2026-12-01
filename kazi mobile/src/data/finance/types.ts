@@ -231,3 +231,9 @@ export interface PayrollRun {
   /** The website's region tag ('nepal' or 'uk'); null for an untagged row, which the website shows under both regions. */
   region?: string | null;
 }
+
+/** One production batch's output for the labour rate: the pieces that passed QC, by the batch's date. */
+export interface ProductionDay {
+  date: string;
+  passed: number;
+}

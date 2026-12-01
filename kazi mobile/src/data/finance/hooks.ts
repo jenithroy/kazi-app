@@ -211,6 +211,11 @@ export function useUndoJournalEntries() {
 
 // ---- Bank transactions ----
 
+/** Every production batch's output, for the automatic labour rate. */
+export function useProductionOutput() {
+  return useQuery({ queryKey: ['finance', 'production-output'], queryFn: api.fetchProductionOutput });
+}
+
 /** Every payment row, read the way the books match them to bank lines. */
 export function useBooksPayments() {
   return useQuery({ queryKey: ['finance', 'books-payments'], queryFn: api.fetchPaymentsForBooks });
