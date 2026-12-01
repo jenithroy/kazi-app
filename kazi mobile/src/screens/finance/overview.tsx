@@ -37,7 +37,7 @@ export function Overview({ expenses, totals, netProfit, onBrowseYears }: Overvie
             </Text>
           </View>
           <View style={[styles.gap5, styles.alignEnd]}>
-            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Still owed</Text>
+            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Credit outstanding</Text>
             <Text style={[styles.netValue, tabularNums, { color: theme.onHero.text }]}>
               {lakh(totals.receivable.total)}
             </Text>
@@ -57,7 +57,7 @@ export function Overview({ expenses, totals, netProfit, onBrowseYears }: Overvie
           </Text>
         </Card>
         <Card elevation="raised" style={styles.pairCard}>
-          <Text style={[styles.pairLabel, { color: theme.textSecondary }]}>Still owed</Text>
+          <Text style={[styles.pairLabel, { color: theme.textSecondary }]}>Credit outstanding</Text>
           <Text style={[styles.pairValue, tabularNums, { color: theme.textPrimary }]}>{lakh(totals.receivable.total)}</Text>
           {totals.receivable.overdue > 0 ? (
             <View style={[styles.pairPill, { backgroundColor: theme.dangerWash }]}>

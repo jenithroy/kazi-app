@@ -80,6 +80,8 @@ export interface Invoice {
   storedStatus?: string;
   storedDate?: string;
   storedDueDate?: string;
+  storedAmountPaid?: number;
+  storedVatNPR?: number;
   /** The website's region tag ('nepal' or 'uk'); null when untagged. */
   region?: string | null;
   relatedChallan?: string;

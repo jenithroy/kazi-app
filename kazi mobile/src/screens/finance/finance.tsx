@@ -59,7 +59,7 @@ import { accountLedger, accountSummaries, cashBankNames, type LedgerRow } from '
 import { LAST_MONTH_UNITS_PASSED, expenseCategory } from '@/data/finance/mock';
 import { autoLabourRate, buildOrderPnl, summariseOrderPnl, type OrderPnlRow } from '@/data/finance/order-pnl';
 import { buildBalanceSheet } from '@/data/finance/pnl';
-import { filterByRegion, localDay, payableExpenses, payrollTile, profitAndLoss, receivables } from '@/data/finance/website-rules';
+import { billingSummary, filterByRegion, localDay, payableExpenses, payrollTile, profitAndLoss } from '@/data/finance/website-rules';
 import { RegionSwitch } from '@/components/ui/region-switch';
 import { useRegion } from '@/lib/region-store';
 import { lakh } from '@/data/finance/utils';
@@ -288,7 +288,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     return {
       pnl: profitAndLoss({ invoices, entries: journal, accounts: accounts ?? [], expenses, purchases, payroll, now }),
       payrollTile: payrollTile(payroll, now),
-      receivables: receivables(invoices, localDay(now)),
+      billing: billingSummary(invoices, localDay(now)),
       payable: payableExpenses(expenses),
     };
   }, [invoices, journal, accounts, expenses, purchases, payroll]);
@@ -330,9 +330,9 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const overviewTotals = useMemo(() => {
     // Mobile recomputes totals from line items, so a settled invoice can keep a
     // sub-rupee balance; anything under 1 NPR is paid, not outstanding.
-    const r = website.receivables;
+    const b = website.billing;
     return {
-      receivable: { total: r.outstandingNPR, overdue: r.overdueNPR, invoices: r.owingInvoices, customers: r.owingCustomers },
+      receivable: { total: b.creditOutstanding, overdue: b.overdueNPR, invoices: b.creditDueCount, customers: b.creditDueCustomers },
       payable: { total: website.payable.npr, bills: website.payable.count },
       fiscalYears: fiscalYears.length,
     };

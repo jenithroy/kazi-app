@@ -1,3 +1,5 @@
+import { filterByRegion } from '@/data/finance/website-rules';
+import { useRegion } from '@/lib/region-store';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -54,7 +56,10 @@ export function PurchasesPane({
   const canEdit = can('purchases');
   const loggedBy = profile?.name ?? 'You';
 
-  const { data: entries } = useEntries();
+  const { data: rawEntries } = useEntries();
+  // The Nepal / UK switch: the Purchases figures are one region's, as on the website.
+  const region = useRegion();
+  const entries = useMemo(() => filterByRegion(rawEntries ?? [], region), [rawEntries, region]);
   const { data: stock } = useStock();
   const addEntry = useAddEntry();
   const updateEntry = useUpdateEntry();
@@ -111,7 +116,8 @@ export function PurchasesPane({
   }, [list, filter, search]);
 
   const monthTotal = list.reduce((n, e) => n + e.amountNPR, 0);
-  const unpaidTotal = list.filter((e) => e.status !== 'paid').reduce((n, e) => n + e.amountNPR, 0);
+  // The website's "VAT paid": the VAT on the purchases that have a VAT bill.
+  const vatPaidTotal = list.filter((e) => e.vatBill === true).reduce((n, e) => n + (e.vatAmountNPR || 0), 0);
   const cashTotal = list.filter((e) => e.paymentType === 'Cash').reduce((n, e) => n + e.amountNPR, 0);
 
   const filters: { id: PurchaseFilter; label: string; count: number }[] = [
@@ -207,7 +213,7 @@ export function PurchasesPane({
     <View style={styles.wrap}>
       <ListSummary
         monthTotal={monthTotal}
-        unpaidTotal={unpaidTotal}
+        vatPaidTotal={vatPaidTotal}
         cashShare={`${monthTotal ? Math.round((cashTotal / monthTotal) * 100) : 0}%`}
         filters={filters}
         activeFilter={filter}

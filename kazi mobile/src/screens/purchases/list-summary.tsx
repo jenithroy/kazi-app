@@ -11,8 +11,8 @@ import type { PurchaseFilter } from '@/data/purchases/types';
 export interface ListSummaryProps {
   /** NPR. */
   monthTotal: number;
-  /** NPR. */
-  unpaidTotal: number;
+  /** NPR: the VAT on the purchases that have a VAT bill (the website's "VAT paid"). */
+  vatPaidTotal: number;
   cashShare: string;
   filters: { id: PurchaseFilter; label: string; count: number }[];
   activeFilter: PurchaseFilter;
@@ -27,7 +27,7 @@ export interface ListSummaryProps {
 
 export function ListSummary({
   monthTotal,
-  unpaidTotal,
+  vatPaidTotal,
   cashShare,
   filters,
   activeFilter,
@@ -44,13 +44,13 @@ export function ListSummary({
       {showSummary ? (
         <Card elevation="hero" style={styles.summaryCard}>
           <View style={styles.gap5}>
-            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Spend this month</Text>
+            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Spent on purchases</Text>
             <Money npr={monthTotal} compact hero size={28} primaryStyle={styles.monthValue} />
           </View>
           <View style={styles.statsRow}>
             <View style={styles.statCell}>
-              <Money npr={unpaidTotal} compact hero size={16} align="right" primaryStyle={{ color: theme.onHero.dangerWashText }} />
-              <Text style={[styles.statLabel, { color: theme.onHero.textMuted }]}>Unpaid</Text>
+              <Money npr={vatPaidTotal} compact hero size={16} align="right" />
+              <Text style={[styles.statLabel, { color: theme.onHero.textMuted }]}>VAT paid</Text>
             </View>
             <View style={styles.statCell}>
               <Text style={[styles.statValue, tabularNums, { color: theme.onHero.accent }]}>{cashShare}</Text>

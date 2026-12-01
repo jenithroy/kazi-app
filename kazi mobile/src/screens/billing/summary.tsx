@@ -26,7 +26,7 @@ export function Summary({ outstandingTotal, openCount, fxExposure, collectedMont
           {/* Amounts are shown in full — the figure shrinks to fit rather than
               truncating to "रु 4,21…", which is unreadable on an ERP screen. */}
           <View style={[styles.gap6, styles.heroMain]}>
-            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Outstanding</Text>
+            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Credit outstanding</Text>
             <Text
               style={[styles.heroValue, tabularNums, { color: theme.onHero.text }]}
               numberOfLines={1}
@@ -37,7 +37,7 @@ export function Summary({ outstandingTotal, openCount, fxExposure, collectedMont
             </Text>
           </View>
           <View style={[styles.gap5, styles.alignEnd]}>
-            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Open invoices</Text>
+            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Credit due</Text>
             <Text style={[styles.heroSubValue, tabularNums, { color: theme.onHero.text }]}>{openCount}</Text>
           </View>
         </View>
@@ -47,7 +47,7 @@ export function Summary({ outstandingTotal, openCount, fxExposure, collectedMont
 
       <View style={styles.metricsRow}>
         <Card elevation="raised" style={styles.metricCard}>
-          <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>Collected · Aug</Text>
+          <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>Collected</Text>
           <Text
             style={[styles.metricValue, tabularNums, { color: theme.textPrimary }]}
             numberOfLines={1}
@@ -64,7 +64,7 @@ export function Summary({ outstandingTotal, openCount, fxExposure, collectedMont
           </Text>
         </Card>
         <Card elevation="raised" style={styles.metricCard}>
-          <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>VAT invoiced</Text>
+          <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>VAT collected</Text>
           <Text
             style={[styles.metricValue, tabularNums, { color: theme.textPrimary }]}
             numberOfLines={1}

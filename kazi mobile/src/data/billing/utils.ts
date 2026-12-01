@@ -90,7 +90,16 @@ export function vat(v: Invoice): number {
   return appliesVAT(v) ? (taxable(v) * VAT_RATE) / 100 : 0;
 }
 
+/**
+ * Invoices read from the database carry the website's stored total, amount paid and status. The website adds those up, so the phone
+ * reads them too. An invoice made on the phone without them still works out its own figures from its lines and payments.
+ */
+export function hasStored(v: Invoice): boolean {
+  return v.storedStatus !== undefined;
+}
+
 export function total(v: Invoice): number {
+  if (hasStored(v)) return v.storedTotalNPR ?? 0;
   return taxable(v) + vat(v);
 }
 
@@ -103,6 +112,7 @@ export function creditOf(v: Pick<Invoice, 'cur' | 'rate'>, p: Payment): number {
 
 /** Every payment converted into the invoice's own currency, at the rate it was recorded. */
 export function paid(v: Invoice): number {
+  if (hasStored(v)) return v.storedAmountPaid ?? 0;
   return v.payments.reduce((n, p) => n + creditOf(v, p), 0);
 }
 
@@ -122,12 +132,16 @@ function todayISO(): string {
 /** Past its due date with money still owed. Uses `dueISO` when present, else the seed `dueDays`. */
 export function isOverdue(v: Invoice): boolean {
   if (v.cancelled || balance(v) < 0.5) return false;
+  if (hasStored(v)) return !!v.storedDueDate && v.storedDueDate < todayISO();
   return v.dueISO ? v.dueISO < todayISO() : v.dueDays < 0;
 }
 
 /** Full IRD status model (item 14): `Draft`/`Sent` are user-set, the rest derived from payments + due date. */
+const FULL_STATUSES: InvoiceStatusFull[] = ['Draft', 'Sent', 'Partial', 'Paid', 'Overdue', 'Cancelled'];
+
 export function statusFull(v: Invoice): InvoiceStatusFull {
   if (v.cancelled) return 'Cancelled';
+  if (hasStored(v)) return FULL_STATUSES.includes(v.storedStatus as InvoiceStatusFull) ? (v.storedStatus as InvoiceStatusFull) : 'Sent';
   if (total(v) > 0 && balance(v) < 0.5) return 'Paid';
   if (v.explicitStatus === 'Draft' && paid(v) < 0.5) return 'Draft';
   if (paid(v) > 0.5) return 'Partial';

@@ -151,6 +151,8 @@ function mapInvoiceDoc(id: string, d: DocData): Invoice | null {
     storedStatus: status,
     storedDate: str(d.date).trim(),
     storedDueDate: str(d.dueDate).trim(),
+    storedAmountPaid: amountPaid,
+    storedVatNPR: num(d.vatAmountNPR),
     region: str(d.region).trim() || null,
     relatedChallan: str(d.relatedChallan).trim() || undefined,
     relatedQuotation: str(d.relatedQuotation).trim() || undefined,

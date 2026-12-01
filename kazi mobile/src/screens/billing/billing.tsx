@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+
+import { billingSummary, filterByRegion, localDay } from '@/data/finance/website-rules';
+import { useRegion } from '@/lib/region-store';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
@@ -104,7 +107,12 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
   const createdBy = profile?.name ?? 'You';
 
   const invoicesQuery = useInvoices();
-  const { data: invoices } = invoicesQuery;
+  const { data: rawInvoices } = invoicesQuery;
+  // The Nepal / UK switch: the Billing page reads one region's invoices, as on the website.
+  const region = useRegion();
+  const invoices = useMemo(() => filterByRegion(rawInvoices ?? [], region), [rawInvoices, region]);
+  // The top row, worked out the website's way from the stored figures (src/data/finance/website-rules.ts).
+  const bs = useMemo(() => billingSummary(invoices, localDay(new Date())), [invoices]);
   const openChallansQuery = useOpenChallans();
   const { data: openChallans } = openChallansQuery;
   const challansQuery = useChallans();
@@ -373,7 +381,7 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
 
   const selected = invoices.find((v) => v.id === selectedId) ?? null;
   const live = invoices.filter((v) => !v.cancelled);
-  const outstandingNpr = live.reduce((n, v) => n + nprOf(v, balance(v)), 0);
+  const outstandingNpr = bs.creditOutstanding;
   const openList = live.filter((v) => balance(v) > 0.5);
 
   const expo: Partial<Record<string, number>> = {};
@@ -386,16 +394,13 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
         .join(' · ')} unconverted`
     : 'All balances in NPR';
 
-  const collected = invoices.reduce((n, v) => n + v.payments.reduce((m, p) => m + (p.cur === 'NPR' ? p.amt : p.amt * p.rate), 0), 0);
+  const collected = bs.collected;
   // VAT across the live (non-cancelled) invoices, in NPR: the headline is what
   // has been invoiced, and the collected figure allocates each invoice’s VAT in
   // proportion to how much of it has actually been paid.
   const vatInvoices = live.filter((v) => appliesVAT(v));
-  const vatNpr = vatInvoices.reduce((n, v) => n + nprOf(v, vat(v)), 0);
-  const vatCollectedNpr = vatInvoices.reduce((n, v) => {
-    const t = total(v);
-    return n + nprOf(v, vat(v) * (t > 0 ? Math.min(1, paid(v) / t) : 0));
-  }, 0);
+  const vatNpr = bs.vatInvoiced;
+  const vatCollectedNpr = bs.vatCollected;
 
   // The book only ever uses three: every invoice is a Draft, part-paid, or
   // settled. `statusFull` can still derive Sent/Overdue/Cancelled for an odd
@@ -791,7 +796,7 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
     <ViewSwap viewKey="list" order={BILLING_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Billing"
-        subtitle={`Booked FX · £1 = ${SYM.NPR}${RATES.GBP.toLocaleString()}`}
+        subtitle={`${region === 'uk' ? 'UK' : 'Nepal'} · All time`}
         showBack={showBack}
         rightSlot={
           <View style={styles.headerRight}>
@@ -834,14 +839,14 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
         <>
         <Summary
           outstandingTotal={npr(outstandingNpr)}
-          openCount={openList.length}
+          openCount={bs.creditDueCount}
           fxExposure={fxExposure}
           collectedMonth={npr(collected)}
-          collectedPct={Math.min(100, (collected / (collected + outstandingNpr || 1)) * 100)}
-          collectedMeta={`${((collected / (collected + outstandingNpr || 1)) * 100).toFixed(0)}% of billed`}
+          collectedPct={Math.min(100, (collected / (bs.invoiced || 1)) * 100)}
+          collectedMeta={`${((collected / (bs.invoiced || 1)) * 100).toFixed(0)}% of invoiced`}
           vatTotal={npr(vatNpr)}
           vatPct={Math.min(100, (vatCollectedNpr / (vatNpr || 1)) * 100)}
-          vatMeta={vatInvoices.length ? `${npr(vatCollectedNpr)} collected` : 'no VAT invoices'}
+          vatMeta={vatInvoices.length ? `${((vatCollectedNpr / (vatNpr || 1)) * 100).toFixed(0)}% of VAT invoiced` : 'no VAT invoices'}
         />
 
         <FilterChips chips={filters} active={filter} onChange={setFilter} query={query} onQueryChange={setQuery} searchPlaceholder="Search client, number, SO or status" />

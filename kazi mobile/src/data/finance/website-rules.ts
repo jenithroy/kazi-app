@@ -215,3 +215,59 @@ export function payableExpenses(expenses: readonly Expense[]): { count: number; 
   const unpaid = expenses.filter((e) => e.status !== 'Paid');
   return { count: unpaid.length, npr: sum(unpaid, (e) => e.amountNPR) };
 }
+
+// ---- the Billing page's top row (website: src/lib/billing.js `summarise`, `creditDue`, `isOverdue`)
+
+/** Statuses that have been paid, delivered or accepted: nothing is still owed on them. */
+const SETTLED = new Set(['Paid', 'Delivered', 'Accepted', 'Rejected']);
+
+/** What is still owed on an invoice in NPR: its total less what has been paid, never below zero. */
+const creditOf = (i: Invoice): number => Math.max(0, storedTotal(i) - (i.storedAmountPaid ?? 0));
+
+export interface BillingSummary {
+  /** "Invoiced": every live invoice's total. */
+  invoiced: number;
+  /** "Collected": the totals of paid invoices, plus what has been paid on part-paid ones. */
+  collected: number;
+  /** "Credit outstanding": what is still owed on every invoice that is not settled, drafts included. */
+  creditOutstanding: number;
+  /** Live invoices that still owe money (the website's "Credit due" filter), and the customers they belong to. */
+  creditDueCount: number;
+  creditDueCustomers: number;
+  /** "Overdue": what is owed on invoices whose due day has passed. */
+  overdueNPR: number;
+  overdueCount: number;
+  /** VAT on live invoices, and the VAT collected: all of it on paid invoices, its share on part-paid ones. */
+  vatInvoiced: number;
+  vatCollected: number;
+  liveCount: number;
+}
+
+export function billingSummary(invoices: readonly Invoice[], today: string): BillingSummary {
+  const live = invoices.filter((i) => i.storedStatus !== 'Cancelled');
+  const paidLike = (i: Invoice) => SETTLED.has(i.storedStatus ?? '') && i.storedStatus !== 'Rejected';
+  const creditDue = live.filter((i) => creditOf(i) > 0.005);
+  const overdue = live.filter((i) => creditOf(i) > 0.5 && !!i.storedDueDate && i.storedDueDate < today);
+  const partial = live.filter((i) => i.storedStatus === 'Partial');
+  const vatCollected = sum(
+    live.filter((i) => i.storedStatus === 'Paid' || i.storedStatus === 'Partial'),
+    (i) => {
+      const vatNpr = i.storedVatNPR ?? 0;
+      if (i.storedStatus === 'Paid') return vatNpr;
+      const t = storedTotal(i);
+      return vatNpr * (t > 0 ? (i.storedAmountPaid ?? 0) / t : 0);
+    },
+  );
+  return {
+    invoiced: sum(live, storedTotal),
+    collected: sum(live.filter(paidLike), storedTotal) + sum(partial, (i) => i.storedAmountPaid ?? 0),
+    creditOutstanding: sum(live.filter((i) => !SETTLED.has(i.storedStatus ?? '')), creditOf),
+    creditDueCount: creditDue.length,
+    creditDueCustomers: new Set(creditDue.map((i) => (i.clientName ?? '').trim().toLowerCase())).size,
+    overdueNPR: sum(overdue, creditOf),
+    overdueCount: overdue.length,
+    vatInvoiced: sum(live, (i) => i.storedVatNPR ?? 0),
+    vatCollected,
+    liveCount: live.length,
+  };
+}
