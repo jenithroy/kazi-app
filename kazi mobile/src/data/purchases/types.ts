@@ -89,6 +89,9 @@ export interface PurchaseLine {
 }
 
 export interface PurchaseEntry {
+  /** The item label the website shows on a purchase (`expenseItem`). */
+  expenseItem?: string | null;
+  createdAt?: string | null;
   id: string;
   /** `EXP0NN` — gap-free sequence shared with Finance's Purchases tab. */
   expenseId: string;

@@ -18,6 +18,8 @@ import { getActor } from '@/data/notifications/actor';
 
 import { expenseCategory } from './mock';
 
+import { currentRegion } from '@/lib/region-store';
+
 import type { BankTransaction, Expense, JournalEntry, OrderCosts, VatBill } from './types';
 
 const EXPENSES = 'finance_expenses';
@@ -41,12 +43,22 @@ function expenseToLive(e: Partial<Expense>): Record<string, unknown> {
   if (e.date !== undefined) out.date = e.date;
   if (e.note !== undefined || e.name !== undefined) out.note = e.note || e.name || '';
   if (e.vatBill !== undefined) out.vatBill = e.vatBill;
-  if (e.status !== undefined) out.status = e.status;
+  // The website's form: a null status is unpaid, 'Paid' is paid (`financeWrites.addExpense`).
+  if (e.status !== undefined) out.status = e.status === 'Paid' ? 'Paid' : null;
+  // Paid from cash, from a bank, or on account: the website's payment type, and the bank for a bank payment.
+  if (e.source !== undefined) {
+    out.paymentType = e.source === 'Bank' ? 'Bank' : e.source === 'Payable' ? 'Credit' : 'CASH';
+    out.bankName = e.source === 'Bank' ? e.bankName || 'Nabil Bank' : null;
+  } else if (e.bankName !== undefined) {
+    out.bankName = e.bankName;
+  }
+  if (e.region !== undefined) out.region = e.region;
   return out;
 }
 
 export async function addExpense(expense: Expense): Promise<void> {
-  await createDocument(EXPENSES, { ...expenseToLive(expense), loggedBy: getActor()?.name ?? 'kazi-mobile' });
+  // A new expense is tagged with the region on screen, as the website tags the rows it writes.
+  await createDocument(EXPENSES, { ...expenseToLive({ ...expense, region: expense.region ?? currentRegion() }), loggedBy: getActor()?.name ?? 'kazi-mobile' });
 }
 
 export async function updateExpense(id: string, updates: Partial<Expense>): Promise<void> {
@@ -99,12 +111,18 @@ function bankToLive(t: Partial<BankTransaction>): Record<string, unknown> {
   if (t.date !== undefined) out.date = t.date;
   if (t.direction !== undefined) out.type = t.direction;
   if (t.amountNPR !== undefined) out.amount = t.amountNPR;
-  if (t.description !== undefined) out.remarks = t.description;
+  // The website shows the description first and the remarks when there is none: both are written, so an edit shows wherever it is read.
+  if (t.description !== undefined) {
+    out.remarks = t.description;
+    out.description = t.description;
+  }
+  if (t.region !== undefined) out.region = t.region;
   return out;
 }
 
 export async function addBankTransaction(tx: BankTransaction): Promise<void> {
-  await createDocument(BANK, bankToLive(tx));
+  // A new bank line is tagged with the region on screen, as the website tags the rows it writes.
+  await createDocument(BANK, bankToLive({ ...tx, region: tx.region ?? currentRegion() }));
 }
 
 export async function updateBankTransaction(id: string, updates: Partial<BankTransaction>): Promise<void> {

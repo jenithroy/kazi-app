@@ -6,7 +6,7 @@ import { SegmentedProportionBar } from '@/components/ui/segmented-proportion-bar
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
 import type { PurchaseEntry } from '@/data/purchases/types';
-import type { ProfitAndLoss } from '@/data/finance/pnl';
+import type { WebsitePnl as ProfitAndLoss } from '@/data/finance/website-rules';
 import { money, moneyDigits, useMoneySignature } from '@/lib/money';
 
 export interface PnlViewProps {

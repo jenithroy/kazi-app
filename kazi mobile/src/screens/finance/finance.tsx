@@ -52,13 +52,13 @@ import {
   useUpdateJournalEntry,
   useUpsertOrderCosts,
   useVatBills,
+  useBooksPayments,
 } from '@/data/finance/hooks';
-import { buildDayBook, groupDayBook } from '@/data/finance/day-book';
+import { buildBooks } from '@/data/finance/book-rows';
 import { buildFiscalYearEntries, groupByBSMonth, summariseFiscalYears, totalFiscalYear } from '@/data/finance/fiscal-years';
-import { accountLedger, accountSummaries, cashBankNames, type LedgerRow } from '@/data/finance/ledger';
+import type { DayBookRowW, LedgerRowW } from '@/data/finance/website-books';
 import { LAST_MONTH_UNITS_PASSED, expenseCategory } from '@/data/finance/mock';
 import { autoLabourRate, buildOrderPnl, summariseOrderPnl, type OrderPnlRow } from '@/data/finance/order-pnl';
-import { buildBalanceSheet } from '@/data/finance/pnl';
 import { billingSummary, filterByRegion, localDay, payableExpenses, payrollTile, profitAndLoss } from '@/data/finance/website-rules';
 import { RegionSwitch } from '@/components/ui/region-switch';
 import { useRegion } from '@/lib/region-store';
@@ -100,7 +100,8 @@ type OpeningSheet = { open: boolean; account: string; current: number };
 const today = () => new Date().toISOString().slice(0, 10);
 
 function emptyExpenseDraft(): ExpenseDraft {
-  return { amount: '', categoryId: 'utilities', note: '', source: 'Bank', date: today(), hasReceipt: false };
+  // The website's defaults: paid from cash, Nabil Bank if it is a bank payment, and not paid until someone says it is.
+  return { amount: '', categoryId: 'utilities', note: '', source: 'Cash', bankName: 'Nabil Bank', paid: false, date: today(), hasReceipt: false };
 }
 function emptyBillDraft(expenseId = ''): VatBillDraft {
   return { expenseId, fileName: '', kind: 'image', date: today() };
@@ -175,7 +176,8 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const journalQuery = useJournalEntries();
   const { data: rawJournal } = journalQuery;
   const bankTransactionsQuery = useBankTransactions();
-  const { data: bankTransactions } = bankTransactionsQuery;
+  const { data: rawBankTransactions } = bankTransactionsQuery;
+  const { data: rawBooksPayments } = useBooksPayments();
   const purchasesQuery = usePurchaseEntries();
   const { data: rawPurchases } = purchasesQuery;
   const invoicesQuery = useInvoices();
@@ -196,6 +198,8 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const journal = useMemo(() => filterByRegion(rawJournal ?? [], region), [rawJournal, region]);
   const invoices = useMemo(() => filterByRegion(rawInvoices ?? [], region), [rawInvoices, region]);
   const payroll = useMemo(() => filterByRegion(rawPayroll ?? [], region), [rawPayroll, region]);
+  // Bank lines follow the region too: the website's books and Bank tab read only this region's lines.
+  const bankTransactions = useMemo(() => filterByRegion(rawBankTransactions ?? [], region), [rawBankTransactions, region]);
 
   const addExpense = useAddExpense();
   const updateExpense = useUpdateExpense();
@@ -239,7 +243,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const [journalSheetOpen, setJournalSheetOpen] = useState(false);
   const [journalDraft, setJournalDraft] = useState<JournalDraft>(emptyJournalDraft());
   const [openingSheet, setOpeningSheet] = useState<OpeningSheet>({ open: false, account: '', current: 0 });
-  const [ledgerAccount, setLedgerAccount] = useState('all');
+  const [ledgerAccount, setLedgerAccount] = useState('Cash');
   const [ledgerDraft, setLedgerDraft] = useState<LedgerDraft | null>(null);
   const [bankSheetOpen, setBankSheetOpen] = useState(false);
   const [bankDraft, setBankDraft] = useState<BankTxDraft>(emptyBankDraft());
@@ -266,21 +270,20 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     return false;
   });
 
-  const ledgerSources = useMemo(
-    () => ({
-      accounts: accounts ?? [],
-      journal: journal ?? [],
-      purchases: purchases ?? [],
-      expenses: expenses ?? [],
-      bankTransactions: bankTransactions ?? [],
-    }),
-    [accounts, journal, purchases, expenses, bankTransactions],
+  // The books, read the way the website reads them (src/data/finance/book-rows.ts): this region's rows, every year.
+  const books = useMemo(
+    () =>
+      buildBooks({
+        purchases,
+        invoices,
+        expenses,
+        bankTransactions,
+        journal,
+        accounts: accounts ?? [],
+        payments: rawBooksPayments ?? [],
+      }),
+    [purchases, invoices, expenses, bankTransactions, journal, accounts, rawBooksPayments],
   );
-  const cashBankLedgers = useMemo(
-    () => cashBankNames(ledgerSources.accounts).map((name) => accountLedger(name, ledgerSources)),
-    [ledgerSources],
-  );
-  const summaries = useMemo(() => accountSummaries(ledgerSources), [ledgerSources]);
 
   // The figures the website's accountant has validated, read the same way: see src/data/finance/website-rules.ts.
   const website = useMemo(() => {
@@ -293,7 +296,6 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     };
   }, [invoices, journal, accounts, expenses, purchases, payroll]);
   const pnl = website.pnl;
-  const balanceSheet = useMemo(() => buildBalanceSheet(ledgerSources, pnl.netProfit), [ledgerSources, pnl.netProfit]);
 
   const labourRate = useMemo(
     () => autoLabourRate(employees ?? [], MONTHS[1], LAST_MONTH_UNITS_PASSED),
@@ -337,18 +339,6 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
       fiscalYears: fiscalYears.length,
     };
   }, [website, fiscalYears]);
-  const dayBookRows = useMemo(
-    () =>
-      buildDayBook({
-        accounts: accounts ?? [],
-        purchases: purchases ?? [],
-        invoices: invoices ?? [],
-        bankTransactions: bankTransactions ?? [],
-        journal: journal ?? [],
-      }),
-    [accounts, purchases, invoices, bankTransactions, journal],
-  );
-  const dayBookDays = useMemo(() => groupDayBook(dayBookRows), [dayBookRows]);
   const oplSummary = useMemo(() => summariseOrderPnl(oplFilteredRows), [oplFilteredRows]);
   const oplFilterCounts = useMemo<Record<OrderPnlFilter, number>>(
     () => ({
@@ -385,7 +375,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         ...(financeTab('vat-bills') ? [{ id: 'vat-bills' as const, label: 'VAT bills', group: 'Money', count: vatBills.length }] : []),
         ...(financeTab('journal') ? [{ id: 'journal' as const, label: 'Journal', group: 'Books', count: journal.length }] : []),
         ...(financeTab('ledger') ? [{ id: 'ledger' as const, label: 'Ledger', group: 'Books' }] : []),
-        ...(financeTab('day-book') ? [{ id: 'day-book' as const, label: 'Day Book', group: 'Books', count: dayBookRows.length }] : []),
+        ...(financeTab('day-book') ? [{ id: 'day-book' as const, label: 'Day Book', group: 'Books', count: books.dayBook.length }] : []),
         ...(financeTab('bank') ? [{ id: 'bank' as const, label: 'Bank', group: 'Books', count: bankTransactions.length }] : []),
         ...(financeTab('pnl') ? [{ id: 'pnl' as const, label: 'P&L', group: 'Reports' }] : []),
         ...(financeTab('balance-sheet') ? [{ id: 'balance-sheet' as const, label: 'Balance sheet', group: 'Reports' }] : []),
@@ -471,11 +461,6 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     };
   });
 
-  const ledgerAccountFilters = [
-    { id: 'all', label: 'All', count: cashBankLedgers.reduce((n, l) => n + l.rows.length, 0) },
-    ...cashBankLedgers.map((l) => ({ id: l.account, label: l.account.replace('Bank - ', ''), count: l.rows.length })),
-  ];
-
   // ---- Expense actions ----
   const openAdd = () => {
     setDraft(emptyExpenseDraft());
@@ -499,8 +484,9 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
       amountNPR: amount,
       date: draft.date,
       source: draft.source,
+      bankName: draft.source === 'Bank' ? draft.bankName.trim() || 'Nabil Bank' : null,
       vatBill: draft.hasReceipt,
-      status: draft.source === 'Payable' ? 'Unpaid' : 'Paid',
+      status: draft.paid ? 'Paid' : 'Unpaid',
       loggedBy,
     };
     addExpense.mutate(entry);
@@ -637,24 +623,49 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   // The reference edits a bank / journal row in place and sends purchase rows
   // off to the Purchases page; expense rows are mobile's own extra source and
   // edit the same two fields.
-  const openLedgerRow = (account: string, row: LedgerRow) => {
-    if (!canEdit || !row.link) return;
-    if (row.link.kind === 'purchase') {
-      setPurchasesSearch((p) => ({ term: row.ref, nonce: p.nonce + 1 }));
+  // A Ledger line: a purchase opens in Purchases, a sale in Billing, and a bank, journal or expense line opens its editor.
+  const openLedgerRow = (account: string, row: LedgerRowW) => {
+    if (!canEdit) return;
+    if (row.sourceType === 'purchase') {
+      setPurchasesSearch((p) => ({ term: row.searchKey ?? '', nonce: p.nonce + 1 }));
       setTab('purchases');
-      toast.show({ message: `${row.ref} — tap it in Purchases to edit`, tone: 'ok' });
+      toast.show({ message: `${row.searchKey ?? 'This purchase'} — tap it in Purchases to edit`, tone: 'ok' });
       return;
     }
-    setLedgerDraft({
-      kind: row.link.kind,
-      id: row.link.id,
-      account,
-      date: row.date,
-      ref: row.ref,
-      side: row.dr ? 'dr' : 'cr',
-      particulars: row.particulars,
-      amount: String(row.dr || row.cr),
-    });
+    if (row.sourceType === 'invoice') {
+      router.push({ pathname: '/module/billing', params: { focus: row.searchKey ?? '', autoEdit: '1' } });
+      return;
+    }
+    if (row.sourceType === 'bank' || row.sourceType === 'journal' || row.sourceType === 'expense') {
+      if (!row.sourceId) return;
+      setLedgerDraft({
+        kind: row.sourceType,
+        id: row.sourceId,
+        account,
+        // The editor works on the calendar day; a bank line's date also carries its time.
+        date: isoDay(row.date) ?? '',
+        ref: row.searchKey ?? '',
+        side: row.dr ? 'dr' : 'cr',
+        particulars: row.particulars,
+        amount: String(row.dr || row.cr),
+      });
+    }
+  };
+
+  // A Day Book line opens the section that owns it, as the website's does.
+  const openDayBookRow = (row: DayBookRowW) => {
+    if (row.sourceType === 'purchase') {
+      setPurchasesSearch((p) => ({ term: row.searchKey ?? '', nonce: p.nonce + 1 }));
+      setTab('purchases');
+    } else if (row.sourceType === 'invoice') {
+      router.push({ pathname: '/module/billing', params: { focus: row.searchKey ?? '', autoEdit: '1' } });
+    } else if (row.sourceType === 'expense') {
+      setTab('expenses');
+    } else if (row.sourceType === 'bank') {
+      setTab('bank');
+    } else {
+      setTab('journal');
+    }
   };
 
   const saveLedgerRow = () => {
@@ -905,23 +916,24 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
           <JournalView entries={journal} canEdit={canEdit} onOpen={openEditJournal} />
         ) : tab === 'ledger' ? (
           <AccountLedgerView
-            ledgers={cashBankLedgers}
-            summaries={summaries}
+            accountNames={['Cash', ...books.bankNames]}
+            cashBank={books.cashBank}
+            otherAccounts={books.otherAccounts}
+            latestStatement={books.latestStatement}
             canEdit={canEdit}
-            filters={ledgerAccountFilters}
-            activeFilter={ledgerAccount}
-            onFilterChange={setLedgerAccount}
+            selected={ledgerAccount}
+            onSelect={setLedgerAccount}
             onEditOpening={(account, current) => setOpeningSheet({ open: true, account, current })}
             onOpenRow={openLedgerRow}
           />
         ) : tab === 'day-book' ? (
-          <DayBookView days={dayBookDays} />
+          <DayBookView rows={books.dayBook} onOpenRow={openDayBookRow} />
         ) : tab === 'bank' ? (
           <BankView transactions={bankTransactions} canEdit={canEdit} onDelete={removeBankTx} />
         ) : tab === 'pnl' ? (
           <PnlView pnl={pnl} purchases={purchases} />
         ) : tab === 'balance-sheet' ? (
-          <BalanceSheetView sheet={balanceSheet} />
+          <BalanceSheetView sheet={books.sheet} />
         ) : tab === 'order-pnl' ? (
           <OrderPnlView
             rows={oplFilteredRows}
@@ -951,6 +963,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         onClose={() => setAddOpen(false)}
         onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
         onSave={handleSaveExpense}
+        banks={books.bankNames}
       />
 
       <JournalSheet
@@ -983,7 +996,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
       <BankTxSheet
         visible={bankSheetOpen}
         draft={bankDraft}
-        banks={cashBankNames(ledgerSources.accounts).filter((n) => n !== 'Cash')}
+        banks={books.bankNames}
         onClose={() => setBankSheetOpen(false)}
         onChange={(patch) => setBankDraft((d) => ({ ...d, ...patch }))}
         onSave={handleSaveBank}

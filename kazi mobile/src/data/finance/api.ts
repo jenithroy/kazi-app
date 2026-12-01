@@ -39,6 +39,11 @@ export const fetchAccounts = isSupabaseConfigured
   ? liveRead('finance/accounts', live.fetchAccounts)
   : mock.fetchAccounts;
 
+// Payments are read for matching bank lines to invoices. The mock chart has none, so mock mode matches nothing.
+export const fetchPaymentsForBooks: () => Promise<live.BooksPayment[]> = isSupabaseConfigured
+  ? liveRead('finance/payments', live.fetchPaymentsForBooks)
+  : async () => [];
+
 export const fetchJournalEntries = isSupabaseConfigured
   ? liveRead('finance/journal', live.fetchJournalEntries)
   : mock.fetchJournalEntries;

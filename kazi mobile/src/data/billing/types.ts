@@ -36,6 +36,9 @@ export interface Payment {
 }
 
 export interface Invoice {
+  /** The invoice number as printed (`invoiceNumber`), without the fallback reference. */
+  invoiceNumber?: string;
+  createdAt?: string;
   id: string;
   ref: string;
   client: ClientId;

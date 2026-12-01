@@ -149,6 +149,8 @@ function mapInvoiceDoc(id: string, d: DocData): Invoice | null {
     explicitStatus: status === 'Draft' ? 'Draft' : status === 'Sent' ? 'Sent' : undefined,
     storedTotalNPR: num(d.totalNPR),
     storedStatus: status,
+    invoiceNumber: number || undefined,
+    createdAt: str(d.createdAt).trim() || undefined,
     storedDate: str(d.date).trim(),
     storedDueDate: str(d.dueDate).trim(),
     storedAmountPaid: amountPaid,

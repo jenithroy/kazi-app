@@ -79,6 +79,8 @@ function mapPurchaseDoc(id: string, d: DocData): PurchaseEntry | null {
     id,
     expenseId: str(d.expenseId).trim() || `EXP${id.slice(0, 3).toUpperCase()}`,
     party: expenseItem || 'Unnamed party',
+    expenseItem: expenseItem || null,
+    createdAt: str(d.createdAt).trim() || null,
     // Kept verbatim: the column holds strings outside `PURCHASE_CATEGORIES`,
     // and folding them into "Other" would rewrite them on the next save.
     category: str(d.category).trim() || 'Other',

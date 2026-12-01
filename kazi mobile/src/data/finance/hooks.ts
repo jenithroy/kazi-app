@@ -211,6 +211,11 @@ export function useUndoJournalEntries() {
 
 // ---- Bank transactions ----
 
+/** Every payment row, read the way the books match them to bank lines. */
+export function useBooksPayments() {
+  return useQuery({ queryKey: ['finance', 'books-payments'], queryFn: api.fetchPaymentsForBooks });
+}
+
 export function useBankTransactions() {
   return useQuery({ queryKey: financeKeys.bankTransactions(), queryFn: api.fetchBankTransactions });
 }

@@ -44,6 +44,15 @@ export type ExpenseSource = 'Cash' | 'Bank' | 'Payable';
  * title; `meta` is derived on screen from `source`/`loggedBy` (no longer stored).
  */
 export interface Expense {
+  /** The website's payment type: 'CASH' (or none, read as cash), 'Bank' or 'Credit' (on account). */
+  paymentType?: string | null;
+  /** The bank a Bank payment went through. */
+  bankName?: string | null;
+  /** The bank line this expense was made from, when there is one. */
+  bankTxnId?: string | null;
+  /** The category as the website stores it (free text). */
+  categoryLabel?: string;
+  createdAt?: string | null;
   id: string;
   category: ExpenseCategoryId;
   name: string;
@@ -109,6 +118,8 @@ export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense
  * `openingBalanceNPR` the reference backfills in code — mobile stores it.
  */
 export interface Account {
+  /** The date the opening balance is as at (the website's Ledger shows it on the opening line). */
+  openingBalanceDate?: string | null;
   id: string;
   name: string;
   type: AccountType;
@@ -119,6 +130,8 @@ export interface Account {
 
 /** Mirrors `journal_entries` (`date`, `description`, `debitAccount`, `creditAccount`, `amountNPR`, `reference`). */
 export interface JournalEntry {
+  bankTxnId?: string | null;
+  createdAt?: string | null;
   id: string;
   /** AD ISO. */
   date: string;
@@ -141,6 +154,17 @@ export interface JournalEntry {
 export type BankDirection = 'Credit' | 'Debit';
 
 export interface BankTransaction {
+  /** The raw bank type: 'Credit' (money in) or 'Debit' (money out). */
+  type?: string;
+  /** The amount as the bank gives it (NPR). */
+  amount?: number;
+  /** The bank's running balance: present only on lines the bank sent. */
+  balance?: number | null;
+  /** The bank's date with its time, as the books sort on it. */
+  dateTime?: string;
+  timestamp?: string | null;
+  createdAt?: string | null;
+  region?: string | null;
   id: string;
   /** Account name — a `Bank - …` from the chart, or a free-text "Other". */
   bankAccount: string;

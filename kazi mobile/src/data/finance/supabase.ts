@@ -15,6 +15,7 @@ import { bool, dedupeByName, num, str, tsToISO } from '@/lib/data/normalise';
 import { readCollection, type DocData } from '@/lib/supabase/read';
 
 import { CATEGORIES } from './mock';
+import { bankText, isBankCredit } from './website-books';
 
 import type {
   Account,
@@ -66,6 +67,9 @@ function mapExpenseDoc(id: string, d: DocData): Expense | null {
   const note = str(d.note).trim();
   const category = str(d.category).trim();
   if (!amountNPR && !note && !category) return null;
+  // The website's payment type: 'CASH' (or none, which it reads as cash), 'Bank', or 'Credit' (on account, not yet settled).
+  const paymentType = str(d.paymentType).trim() || null;
+  const source: Expense['source'] = /^bank$/i.test(paymentType ?? '') ? 'Bank' : /^credit$/i.test(paymentType ?? '') ? 'Payable' : 'Cash';
   return {
     id,
     category: mapExpenseCategory(d.category),
@@ -73,13 +77,18 @@ function mapExpenseDoc(id: string, d: DocData): Expense | null {
     note,
     amountNPR,
     date: str(d.date).trim() || tsToISO(d.createdAt).slice(0, 10),
-    source: 'Cash',
+    source,
     vatBill: bool(d.vatBill),
     // The website saves an unpaid expense with a null status and counts anything that is not "Paid" as unpaid
     // (`expenseStats`, `financeWrites.addExpense`); reading null as Paid hid every unpaid expense and took it out of Cash.
     status: str(d.status).trim().toLowerCase() === 'paid' ? 'Paid' : 'Unpaid',
     loggedBy: str(d.loggedBy).trim(),
     region: str(d.region).trim() || null,
+    paymentType,
+    bankName: str(d.bankName).trim() || null,
+    bankTxnId: str(d.bankTxnId).trim() || null,
+    categoryLabel: category,
+    createdAt: str(d.createdAt).trim() || null,
   };
 }
 
@@ -100,6 +109,7 @@ function mapAccountDoc(id: string, d: DocData): (Account & { createdAt: string }
     name,
     type: ACCOUNT_TYPES.find((t) => t.toLowerCase() === typeRaw.toLowerCase()) ?? 'Asset',
     openingBalanceNPR: num(d.openingBalanceNPR),
+    openingBalanceDate: str(d.openingBalanceDate).trim() || null,
     isBank: bool(d.isBank),
     createdAt: tsToISO(d.createdAt),
   };
@@ -117,7 +127,8 @@ function mapJournalDoc(id: string, d: DocData): JournalEntry | null {
   const amountNPR = num(d.amountNPR);
   const debitAccount = str(d.debitAccount).trim();
   const creditAccount = str(d.creditAccount).trim();
-  if (!amountNPR || (!debitAccount && !creditAccount)) return null;
+  // An entry at zero is kept, as the website keeps it: it still counts toward its accounts' entry counts.
+  if (!debitAccount && !creditAccount) return null;
   return {
     id,
     date: str(d.date).trim() || tsToISO(d.createdAt).slice(0, 10),
@@ -128,6 +139,8 @@ function mapJournalDoc(id: string, d: DocData): JournalEntry | null {
     reference: str(d.reference).trim(),
     createdBy: str(d.createdBy).trim(),
     region: str(d.region).trim() || null,
+    bankTxnId: str(d.bankTxnId).trim() || null,
+    createdAt: str(d.createdAt).trim() || null,
   };
 }
 
@@ -138,23 +151,61 @@ export async function fetchJournalEntries(): Promise<JournalEntry[]> {
 // --- Bank feed ---
 
 function mapBankDoc(id: string, d: DocData): BankTransaction | null {
-  const amountNPR = num(d.amount);
-  if (!amountNPR) return null;
-  const rawDate = str(d.date).trim();
+  const amount = num(d.amount);
+  // The bank's date keeps its time ("2026-07-31 20:01"): the books sort on the whole text, as the website does.
+  const dateTime = str(d.date).trim();
+  const type = str(d.type).trim();
+  const rawBalance = d.balance;
   return {
     id,
-    // `bank_transactions` has no account column at all. The web app reads a
-    // field that is never there and always falls back to Nabil — the feed's own
-    // account — so the same row must land in the same ledger block here.
+    // `bank_transactions` has no account column. The website reads a field that is never there and always falls back to Nabil,
+    // so the same row lands in the same ledger here.
     bankAccount: 'Nabil Bank',
-    date: (rawDate.split(' ')[0] || tsToISO(d.createdAt).slice(0, 10)),
-    description: str(d.remarks).trim(),
-    amountNPR,
-    direction: /credit/i.test(str(d.type)) ? 'Credit' : 'Debit',
+    date: dateTime.split(' ')[0] || tsToISO(d.createdAt).slice(0, 10),
+    dateTime: dateTime || undefined,
+    // The website's text for a line: its description, or its remarks when there is no description.
+    description: bankText({ id, description: str(d.description), remarks: str(d.remarks), type }),
+    amountNPR: amount,
+    amount,
+    direction: isBankCredit({ type }) ? 'Credit' : 'Debit',
+    type: type || undefined,
+    balance: rawBalance === null || rawBalance === undefined || rawBalance === '' ? null : num(rawBalance),
+    timestamp: str(d.timestamp).trim() || null,
+    createdAt: str(d.createdAt).trim() || null,
+    region: str(d.region).trim() || null,
     category: '',
     reference: '',
     loggedBy: 'Bank feed',
   };
+}
+
+/** A payment row as the books read it: which invoice it settles, how, and when. */
+export interface BooksPayment {
+  id: string;
+  invoiceId: string;
+  amount: number;
+  /** The raw method as stored: 'Bank', 'CASH', 'Cash' or null. */
+  method: string | null;
+  bankName: string | null;
+  paidOn: string | null;
+}
+
+function mapBooksPayment(id: string, d: DocData): BooksPayment | null {
+  const invoiceId = str(d.invoiceId).trim();
+  if (!invoiceId) return null;
+  return {
+    id,
+    invoiceId,
+    amount: num(d.amount),
+    method: str(d.method).trim() || null,
+    bankName: str(d.bankName).trim() || null,
+    paidOn: str(d.paidOn).trim() || null,
+  };
+}
+
+/** Every payment row, for matching bank lines to the invoices they settle (the website reads all of them). */
+export async function fetchPaymentsForBooks(): Promise<BooksPayment[]> {
+  return readCollection('payments', mapBooksPayment);
 }
 
 export async function fetchBankTransactions(): Promise<BankTransaction[]> {

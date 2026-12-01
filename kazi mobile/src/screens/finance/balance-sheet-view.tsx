@@ -3,39 +3,47 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/ui/card';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
-import type { BalanceSheet, BalanceSheetGroup } from '@/data/finance/pnl';
+import { balances, type BalanceLine, type BalanceSheetW } from '@/data/finance/website-books';
 import { money, useMoneySignature } from '@/lib/money';
 
 export interface BalanceSheetViewProps {
-  sheet: BalanceSheet;
+  sheet: BalanceSheetW;
 }
 
 const npr = (n: number) => money(n, { grouping: 'en-IN' });
 
+/**
+ * The balance sheet, as the website has it: what the business has, owes and what is left for its owners, every account of each
+ * kind (a zero balance included), as the position at the end of the chosen period.
+ */
 export function BalanceSheetView({ sheet }: BalanceSheetViewProps) {
   const theme = useTheme();
   // These figures come from plain formatters, so the view subscribes to the currency itself.
   useMoneySignature();
-  const balanced = Math.abs(sheet.check) < 1;
+  const level = balances(sheet);
+  const outBy = Math.abs(sheet.totalAssets - sheet.totalLiabilities - sheet.totalEquity);
 
   return (
     <View style={styles.wrap}>
-      <Group title="Assets" group={sheet.assets} theme={theme} />
-      <Group title="Liabilities" group={sheet.liabilities} theme={theme} />
-      <Group title="Equity" group={sheet.equity} theme={theme} />
+      <Text style={[styles.note, { color: theme.textSecondary }]}>As of today</Text>
+      <Group title="Assets" lines={sheet.assets} total={sheet.totalAssets} tone={theme.accentWashText} />
+      <Group title="Liabilities" lines={sheet.liabilities} total={sheet.totalLiabilities} tone={theme.dangerWashText} />
+      <Group title="Equity" lines={sheet.equity} total={sheet.totalEquity} tone={theme.textPrimary} />
 
       <Card elevation="raised" style={styles.checkCard}>
         <View style={styles.checkRow}>
           <Text style={[styles.checkLabel, { color: theme.textSecondary }]}>Assets</Text>
-          <Text style={[styles.checkValue, tabularNums, { color: theme.textPrimary }]}>{npr(sheet.assets.total)}</Text>
+          <Text style={[styles.checkValue, tabularNums, { color: theme.textPrimary }]}>{npr(sheet.totalAssets)}</Text>
         </View>
         <View style={styles.checkRow}>
-          <Text style={[styles.checkLabel, { color: theme.textSecondary }]}>Liabilities + Equity</Text>
-          <Text style={[styles.checkValue, tabularNums, { color: theme.textPrimary }]}>{npr(sheet.liabPlusEquity)}</Text>
+          <Text style={[styles.checkLabel, { color: theme.textSecondary }]}>Liabilities + equity</Text>
+          <Text style={[styles.checkValue, tabularNums, { color: theme.textPrimary }]}>
+            {npr(sheet.totalLiabilities + sheet.totalEquity)}
+          </Text>
         </View>
-        <View style={[styles.checkResult, { backgroundColor: balanced ? theme.accentWash : theme.warningWash }]}>
-          <Text style={[styles.checkResultText, { color: balanced ? theme.accentWashText : theme.warningWashText }]}>
-            {balanced ? 'Balanced' : `Out by ${npr(Math.abs(sheet.check))} · mock data not fully double-entered`}
+        <View style={[styles.checkResult, { backgroundColor: level ? theme.accentWash : theme.warningWash }]}>
+          <Text style={[styles.checkResultText, { color: level ? theme.accentWashText : theme.warningWashText }]}>
+            {level ? 'Balances' : `Out by ${npr(outBy)}`}
           </Text>
         </View>
       </Card>
@@ -43,15 +51,16 @@ export function BalanceSheetView({ sheet }: BalanceSheetViewProps) {
   );
 }
 
-function Group({ title, group, theme }: { title: string; group: BalanceSheetGroup; theme: ReturnType<typeof useTheme> }) {
+function Group({ title, lines, total, tone }: { title: string; lines: BalanceLine[]; total: number; tone: string }) {
+  const theme = useTheme();
   return (
     <Card elevation="raised" style={styles.section}>
       <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>{title}</Text>
-      {group.lines.length === 0 ? (
-        <Text style={[styles.empty, { color: theme.textSecondary }]}>No balances</Text>
+      {lines.length === 0 ? (
+        <Text style={[styles.empty, { color: theme.textSecondary }]}>No accounts</Text>
       ) : (
-        group.lines.map((l) => (
-          <View key={l.name} style={styles.row}>
+        lines.map((l) => (
+          <View key={l.id ?? l.name} style={styles.row}>
             <Text style={[styles.rowName, { color: theme.textPrimary }]} numberOfLines={1}>
               {l.name}
             </Text>
@@ -63,7 +72,7 @@ function Group({ title, group, theme }: { title: string; group: BalanceSheetGrou
       )}
       <View style={[styles.totalRow, { borderTopColor: theme.border }]}>
         <Text style={[styles.totalLabel, { color: theme.textSecondary }]}>Total {title.toLowerCase()}</Text>
-        <Text style={[styles.totalValue, tabularNums, { color: theme.textPrimary }]}>{npr(group.total)}</Text>
+        <Text style={[styles.totalValue, tabularNums, { color: tone }]}>{npr(total)}</Text>
       </View>
     </Card>
   );
@@ -71,6 +80,7 @@ function Group({ title, group, theme }: { title: string; group: BalanceSheetGrou
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
+  note: { fontSize: 12, paddingHorizontal: 2 },
   section: { padding: 16, gap: 8 },
   sectionTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
   empty: { fontSize: 12 },

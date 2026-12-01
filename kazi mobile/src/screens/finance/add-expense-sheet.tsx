@@ -15,6 +15,10 @@ export interface ExpenseDraft {
   categoryId: ExpenseCategoryId;
   note: string;
   source: ExpenseSource;
+  /** The bank a Bank payment went through (the website's `bankName`). */
+  bankName: string;
+  /** Paid or not: the website's Status. Only a paid expense counts as money out of cash or the bank. */
+  paid: boolean;
   /** AD ISO date the expense is posted against. */
   date: string;
   /** A VAT bill scan is attached (mock: a boolean flag). */
@@ -27,11 +31,15 @@ export interface AddExpenseSheetProps {
   onClose: () => void;
   onChange: (patch: Partial<ExpenseDraft>) => void;
   onSave: () => void;
+  /** The banks the books know: the built-in two, and any others named on a record. */
+  banks: string[];
 }
 
 const SOURCES: ExpenseSource[] = ['Cash', 'Bank', 'Payable'];
+/** The website calls the on-account choice "Credit"; the value stays 'Payable' in the app. */
+const SOURCE_LABEL: Record<ExpenseSource, string> = { Cash: 'Cash', Bank: 'Bank', Payable: 'Credit' };
 
-export function AddExpenseSheet({ visible, draft, onClose, onChange, onSave }: AddExpenseSheetProps) {
+export function AddExpenseSheet({ visible, draft, onClose, onChange, onSave, banks }: AddExpenseSheetProps) {
   const theme = useTheme();
   const amountValue = parseInt(draft.amount.replace(/[^0-9]/g, ''), 10) || 0;
   const amountReady = amountValue > 0;
@@ -90,11 +98,55 @@ export function AddExpenseSheet({ visible, draft, onClose, onChange, onSave }: A
                 onPress={() => onChange({ source: s })}
                 style={[styles.sourceButton, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
               >
-                <Text style={[styles.sourceLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{s}</Text>
+                <Text style={[styles.sourceLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{SOURCE_LABEL[s]}</Text>
               </Pressable>
             );
           })}
         </View>
+      </View>
+
+      {draft.source === 'Bank' ? (
+        <View style={styles.group}>
+          <Text style={[styles.label, { color: theme.textSecondary }]}>Bank</Text>
+          <View style={styles.sourceRow}>
+            {[...banks, 'Other'].map((b) => {
+              const isOther = b === 'Other';
+              const on = isOther ? !banks.includes(draft.bankName) : draft.bankName === b;
+              return (
+                <Pressable
+                  key={b}
+                  onPress={() => onChange({ bankName: isOther ? '' : b })}
+                  style={[styles.sourceButton, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
+                >
+                  <Text style={[styles.sourceLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{b}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {!banks.includes(draft.bankName) ? (
+            <TextField label="Bank's name" value={draft.bankName} onChangeText={(v) => onChange({ bankName: v })} placeholder="Type the bank's name" />
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={styles.group}>
+        <Text style={[styles.label, { color: theme.textSecondary }]}>Status</Text>
+        <View style={styles.sourceRow}>
+          {(['Not paid', 'Paid'] as const).map((label) => {
+            const isPaid = label === 'Paid';
+            const on = draft.paid === isPaid;
+            return (
+              <Pressable
+                key={label}
+                onPress={() => onChange({ paid: isPaid })}
+                style={[styles.sourceButton, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
+              >
+                <Text style={[styles.sourceLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={{ fontSize: 11.5, color: theme.textSecondary }}>Only a paid expense counts as money out of cash or the bank in the ledger.</Text>
       </View>
 
       <Pressable
