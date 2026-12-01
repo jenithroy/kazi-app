@@ -81,7 +81,7 @@ function FabricCard({ fabric, index, onPress }: { fabric: Fabric; index: number;
         style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.card, borderColor: theme.border }]}
       >
         {fabric.swatchUrl ? (
-          <Image source={{ uri: fabric.swatchUrl }} style={styles.swatch} resizeMode="cover" />
+          <Image source={{ uri: fabric.swatchUrl }} style={styles.swatch} resizeMode="cover" resizeMethod="resize" />
         ) : (
           <View style={[styles.swatch, styles.swatchEmpty, { backgroundColor: theme.draftWash }]}>
             <Icon name="image" size={19} color={theme.textSecondary} />

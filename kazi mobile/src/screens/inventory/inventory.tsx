@@ -34,7 +34,14 @@ import {
   useUpdateStockItem,
 } from '@/data/inventory/hooks';
 import { fabricDraft, processDraft, techPackDraft } from '@/data/inventory/library';
-import { AttachmentError, pickLibraryImage, type LibraryPickSource } from '@/data/inventory/media';
+import {
+  AttachmentError,
+  isLocalImage,
+  pickLibraryImage,
+  pickLocalLibraryImage,
+  uploadLibraryImage,
+  type LibraryPickSource,
+} from '@/data/inventory/media';
 import { costFor, costTotal, stockLevel, toQty } from '@/data/inventory/utils';
 import type {
   Fabric,
@@ -386,6 +393,24 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
     closeEditor();
   };
 
+  /**
+   * A swatch picked on this phone goes to the bucket now, when its fabric is saved. Returns the draft to save, or null
+   * when the upload failed (the person has been told, and the form stays as it is).
+   */
+  const uploadLocalSwatch = async (d: FabricDraft): Promise<FabricDraft | null> => {
+    if (!isLocalImage(d.swatchUrl)) return d;
+    setUploadingSlot('swatch');
+    try {
+      const url = await uploadLibraryImage(d.swatchUrl, 'fabrics', 'swatch');
+      return { ...d, swatchUrl: url };
+    } catch (err) {
+      complain(err);
+      return null;
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
   const handleSaveEditor = () => {
     if (!editing) return;
     const done = (label: string) => {
@@ -394,7 +419,10 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
     };
     if (editing.kind === 'fabric') {
       const { id, draft: d } = editing;
-      saveFabric.mutate({ id, draft: d }, { onSuccess: () => done(d.name.trim()), onError: complain });
+      void uploadLocalSwatch(d).then((draft) => {
+        if (!draft) return;
+        saveFabric.mutate({ id, draft }, { onSuccess: () => done(draft.name.trim()), onError: complain });
+      });
     } else if (editing.kind === 'process') {
       const { id, draft: d } = editing;
       saveProcess.mutate({ id, draft: d }, { onSuccess: () => done(d.name.trim()), onError: complain });
@@ -429,14 +457,22 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
     const slot = pickSlot;
     setPickSlot(null);
     if (!slot || !editing) return;
+    // A swatch stays on this phone until the fabric is saved (see uploadLocalSwatch), so a form that is backed out of
+    // leaves nothing in the bucket. The preview is the picture itself.
+    if (slot === 'swatch') {
+      try {
+        const local = await pickLocalLibraryImage(source);
+        if (local) patchEditing({ swatchUrl: local });
+      } catch (err) {
+        toast.show({ message: err instanceof AttachmentError ? err.message : messageOf(err), tone: 'bad' });
+      }
+      return;
+    }
     setUploadingSlot(slot);
     try {
-      const folder = slot === 'swatch' ? 'fabrics' : 'patterns';
-      const tag = slot === 'swatch' ? 'swatch' : slot === 'page' ? 'page' : slot;
-      const url = await pickLibraryImage(source, folder, tag);
+      const url = await pickLibraryImage(source, 'patterns', slot);
       if (!url) return;
-      if (slot === 'swatch') patchEditing({ swatchUrl: url });
-      else if (slot === 'front') patchEditing({ frontSketchUrl: url });
+      if (slot === 'front') patchEditing({ frontSketchUrl: url });
       else if (slot === 'back') patchEditing({ backSketchUrl: url });
       // A page appends, so it has to read the draft as it is *now* — the upload
       // took seconds and the form was editable throughout.

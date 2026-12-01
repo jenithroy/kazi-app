@@ -38,32 +38,41 @@ function objectName(folder: LibraryFolder, tag: string): string {
   return `${folder}/${tag}-${unique}.jpg`;
 }
 
+/** A picture that is still on this phone (a `file://` or `content://` URI), not yet in the bucket. */
+export function isLocalImage(url: string | null | undefined): boolean {
+  return !!url && (url.startsWith('file:') || url.startsWith('content:'));
+}
+
 /**
- * Pick one photo and put it in the bucket. Returns its public URL, or null when
- * the person backs out of the picker.
+ * Pick one photo and keep it on the phone. Nothing is uploaded: the caller
+ * shows the picture at once and calls {@link uploadLibraryImage} when the
+ * record is saved, so a form that is backed out of leaves nothing behind.
+ * Returns the local URI, or null when the person backs out of the picker.
+ */
+export async function pickLocalLibraryImage(source: LibraryPickSource): Promise<string | null> {
+  const picked = await pickAttachment(source, { crop: source === 'camera' });
+  return picked ? picked.uri : null;
+}
+
+/**
+ * Put a picture from this phone in the bucket and return its public URL. A
+ * URL that is already in the bucket is returned as it is.
  *
  * `tag` names the object for a human reading the bucket — `swatch`, `front`,
  * `page`. It is not an identity: nothing looks an image up by name, the row's
  * URL column is the only reference to it.
  *
- * Throws {@link AttachmentError} for anything the person can act on (permission
- * refused, still too large after compression) and a plain Error for a refused
- * upload, which on this bucket means the `library` grant.
+ * Throws {@link AttachmentError} for anything the person can act on and a plain
+ * Error for a refused upload, which on this bucket means the `library` grant.
  */
-export async function pickLibraryImage(
-  source: LibraryPickSource,
-  folder: LibraryFolder,
-  tag: string,
-): Promise<string | null> {
-  const picked = await pickAttachment(source, { crop: source === 'camera' });
-  if (!picked) return null;
-
+export async function uploadLibraryImage(uri: string, folder: LibraryFolder, tag: string): Promise<string> {
+  if (!isLocalImage(uri)) return uri;
   // No Supabase (local dev with no `.env`): the local file URI renders in an
   // <Image> perfectly well, so the editor can still be exercised end to end.
-  if (!isSupabaseConfigured) return picked.uri;
+  if (!isSupabaseConfigured) return uri;
 
   const path = objectName(folder, tag);
-  const bytes = await new File(picked.uri).arrayBuffer();
+  const bytes = await new File(uri).arrayBuffer();
   const { error } = await getSupabase()
     .storage.from(BUCKET)
     .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
@@ -71,6 +80,21 @@ export async function pickLibraryImage(
 
   const { data } = getSupabase().storage.from(BUCKET).getPublicUrl(path);
   return data.publicUrl;
+}
+
+/**
+ * Pick one photo and put it in the bucket straight away. Returns its public
+ * URL, or null when the person backs out of the picker. Used by the slots that
+ * are not saved with a record in this screen (tech pack sketches and pages).
+ */
+export async function pickLibraryImage(
+  source: LibraryPickSource,
+  folder: LibraryFolder,
+  tag: string,
+): Promise<string | null> {
+  const local = await pickLocalLibraryImage(source);
+  if (!local) return null;
+  return uploadLibraryImage(local, folder, tag);
 }
 
 export { AttachmentError };

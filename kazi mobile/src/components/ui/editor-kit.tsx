@@ -259,6 +259,8 @@ export interface ImageSlotProps {
 
 export function ImageSlot({ label, url, ratio = 1.25, busy = false, editable = true, onPick, onRemove, onOpen }: ImageSlotProps) {
   const theme = useTheme();
+  // The address that would not show, so a new picture is tried again when it changes.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   return (
     <View style={[styles.field, styles.flex1]}>
@@ -276,8 +278,13 @@ export function ImageSlot({ label, url, ratio = 1.25, busy = false, editable = t
           { aspectRatio: ratio, backgroundColor: theme.draftWash, borderColor: url ? theme.border : theme.border },
         ]}
       >
-        {url ? (
-          <Image source={{ uri: url }} style={styles.imageFill} resizeMode="cover" />
+        {url && failedUrl !== url ? (
+          <Image source={{ uri: url }} style={styles.imageFill} resizeMode="cover" resizeMethod="resize" onError={() => setFailedUrl(url)} />
+        ) : url ? (
+          <View style={styles.imageEmpty}>
+            <Icon name="alert-triangle" size={18} color={theme.textSecondary} />
+            <Text style={[styles.imageHint, { color: theme.textSecondary }]}>Couldn’t show this photo</Text>
+          </View>
         ) : (
           <View style={styles.imageEmpty}>
             <Icon name={busy ? 'upload-cloud' : 'image'} size={18} color={theme.textSecondary} />
