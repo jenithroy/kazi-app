@@ -16,13 +16,30 @@ import { asCompactConvertedGBP, asConvertedGBP, toGBP, type Currency } from './c
 import { currentCurrency, currentRate, getCurrencySnapshot, subscribeCurrency } from './currency-store';
 
 export interface MoneyOptions {
-  /** Digit grouping for NPR. `en-US` = 1,250,000 · `en-IN` = 12,50,000 (lakh). Default `en-US`. */
+  /** Digit grouping for NPR. `en-IN` = 12,50,000 (lakh, as the website writes rupees) · `en-US` = 1,250,000. Default `en-IN`. */
   grouping?: 'en-US' | 'en-IN';
   /** `glyph` = `रु 1,250` / `£25` (default) · `code` = `NPR 1,250` / `GBP 25` · `none` = digits only. */
   symbol?: 'glyph' | 'code' | 'none';
 }
 
 const GLYPH: Record<Currency, string> = { NPR: 'रु', GBP: '£' };
+
+/** The website's rounding: half away from zero (−2.5 is −3), and never a minus on zero. */
+export function roundAmount(npr: number): number {
+  const n = Number(npr) || 0;
+  const r = Math.sign(n) * Math.round(Math.abs(n));
+  return r === 0 ? 0 : r;
+}
+
+/** A rupee amount with its sign first, as the website writes it: `-रु 43,99,860`, `रु 1,250`, `-NPR 5,000` (symbol `code`). */
+function signedNpr(npr: number, grouping: NonNullable<MoneyOptions['grouping']>, symbol: NonNullable<MoneyOptions['symbol']>): string {
+  const n = roundAmount(npr);
+  const sign = n < 0 ? '-' : '';
+  const digits = Math.abs(n).toLocaleString(grouping);
+  if (symbol === 'none') return `${sign}${digits}`;
+  if (symbol === 'code') return `${sign}NPR ${digits}`;
+  return `${sign}${GLYPH.NPR} ${digits}`;
+}
 
 function withSymbol(digits: string, cur: Currency, symbol: MoneyOptions['symbol']): string {
   if (symbol === 'none') return digits;
@@ -37,7 +54,7 @@ function withSymbol(digits: string, cur: Currency, symbol: MoneyOptions['symbol'
  * their pence below it, so a rupee-priced trim doesn't render as `£0`.
  */
 export function money(npr: number, opts: MoneyOptions = {}): string {
-  const { grouping = 'en-US', symbol = 'glyph' } = opts;
+  const { grouping = 'en-IN', symbol = 'glyph' } = opts;
   if (currentCurrency() === 'GBP') {
     const gbp = toGBP(npr, currentRate());
     if (symbol === 'glyph') return asConvertedGBP(gbp);
@@ -48,11 +65,11 @@ export function money(npr: number, opts: MoneyOptions = {}): string {
         : abs.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return withSymbol(`${gbp < 0 ? '-' : ''}${digits}`, 'GBP', symbol);
   }
-  return withSymbol(Math.round(npr).toLocaleString(grouping), 'NPR', symbol);
+  return signedNpr(npr, grouping, symbol);
 }
 
 /** Just the digits, no symbol — for table columns that print the currency in their header. */
-export function moneyDigits(npr: number, grouping: MoneyOptions['grouping'] = 'en-US'): string {
+export function moneyDigits(npr: number, grouping: MoneyOptions['grouping'] = 'en-IN'): string {
   return money(npr, { grouping, symbol: 'none' });
 }
 
@@ -63,9 +80,14 @@ export function moneyDigits(npr: number, grouping: MoneyOptions['grouping'] = 'e
  */
 export function moneyCompact(npr: number, opts: MoneyOptions = {}): string {
   if (currentCurrency() === 'GBP') return asCompactConvertedGBP(toGBP(npr, currentRate()));
-  const { grouping = 'en-US', symbol = 'glyph' } = opts;
-  if (Math.abs(npr) < 100_000) return withSymbol(Math.round(npr).toLocaleString(grouping), 'NPR', symbol);
-  return withSymbol(`${(npr / 100_000).toFixed(1).replace(/\.0$/, '')}L`, 'NPR', symbol);
+  const { grouping = 'en-IN', symbol = 'glyph' } = opts;
+  const n = roundAmount(npr);
+  if (Math.abs(n) < 100_000) return signedNpr(n, grouping, symbol);
+  const sign = n < 0 ? '-' : '';
+  const lakh = `${(Math.abs(n) / 100_000).toFixed(1).replace(/\.0$/, '')}L`;
+  if (symbol === 'none') return `${sign}${lakh}`;
+  if (symbol === 'code') return `${sign}NPR ${lakh}`;
+  return `${sign}${GLYPH.NPR} ${lakh}`;
 }
 
 /**
@@ -74,7 +96,8 @@ export function moneyCompact(npr: number, opts: MoneyOptions = {}): string {
  */
 export function moneyLakh(npr: number): string {
   if (currentCurrency() === 'GBP') return asCompactConvertedGBP(toGBP(npr, currentRate()));
-  return `${GLYPH.NPR} ${(npr / 100_000).toFixed(1).replace(/\.0$/, '')}L`;
+  const n = roundAmount(npr);
+  return `${n < 0 ? '-' : ''}${GLYPH.NPR} ${(Math.abs(n) / 100_000).toFixed(1).replace(/\.0$/, '')}L`;
 }
 
 /** An amount already denominated in GBP (Customers' UK invoices, Budget's `amountGBP`). */

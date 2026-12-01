@@ -45,29 +45,44 @@ export function convert(value: number, from: Currency, to: Currency, rate: numbe
  * lakh grouping (१,२३,४५६ style digits stay Latin) and the `रु` glyph the
  * design uses; GBP shows pence only when the amount isn't round.
  */
+/** The website's rounding: half away from zero, and never a minus on zero. */
+function roundedAmount(value: number): number {
+  const n = Number(value) || 0;
+  const r = Math.sign(n) * Math.round(Math.abs(n));
+  return r === 0 ? 0 : r;
+}
+
+/** Full figure, sign first as the website writes it: `-रु 43,99,860` for rupees, `-£6.50` for pounds. */
 export function asCurrency(value: number, cur: Currency): string {
   if (cur === 'NPR') {
-    return `${CURRENCY_SYMBOL.NPR} ${Math.round(value).toLocaleString('en-IN')}`;
+    const n = roundedAmount(value);
+    return `${n < 0 ? '-' : ''}${CURRENCY_SYMBOL.NPR} ${Math.abs(n).toLocaleString('en-IN')}`;
   }
-  const rounded = Math.abs(value - Math.round(value)) < 0.005;
-  return `${CURRENCY_SYMBOL.GBP}${value.toLocaleString('en-GB', {
+  const abs = Math.abs(value);
+  const rounded = Math.abs(abs - Math.round(abs)) < 0.005;
+  const digits = abs.toLocaleString('en-GB', {
     minimumFractionDigits: rounded ? 0 : 2,
     maximumFractionDigits: rounded ? 0 : 2,
-  })}`;
+  });
+  return `${value < 0 ? '-' : ''}${CURRENCY_SYMBOL.GBP}${digits}`;
 }
 
 /**
  * Compact "रु 41.2L" / "£20.6k" formatting for KPI tiles and chart labels,
- * matching the per-module `lakh()` / `short()` helpers the design shipped.
+ * matching the website's short form, sign first (`-रु 43.9L`).
  */
 export function asCompactCurrency(value: number, cur: Currency): string {
   if (cur === 'NPR') {
-    if (Math.abs(value) < 100000) return `${CURRENCY_SYMBOL.NPR} ${Math.round(value).toLocaleString('en-IN')}`;
-    return `${CURRENCY_SYMBOL.NPR} ${(value / 100000).toFixed(1).replace(/\.0$/, '')}L`;
+    const n = roundedAmount(value);
+    const sign = n < 0 ? '-' : '';
+    if (Math.abs(n) < 100000) return `${sign}${CURRENCY_SYMBOL.NPR} ${Math.abs(n).toLocaleString('en-IN')}`;
+    return `${sign}${CURRENCY_SYMBOL.NPR} ${(Math.abs(n) / 100000).toFixed(1).replace(/\.0$/, '')}L`;
   }
   if (Math.abs(value) < 1000) return asCurrency(value, 'GBP');
-  if (Math.abs(value) < 1000000) return `${CURRENCY_SYMBOL.GBP}${(value / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  return `${CURRENCY_SYMBOL.GBP}${(value / 1000000).toFixed(2).replace(/\.00$/, '')}m`;
+  const sign = value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  if (abs < 1000000) return `${sign}${CURRENCY_SYMBOL.GBP}${(abs / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return `${sign}${CURRENCY_SYMBOL.GBP}${(abs / 1000000).toFixed(2).replace(/\.00$/, '')}m`;
 }
 
 export interface MoneyParts {
