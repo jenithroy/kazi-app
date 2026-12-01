@@ -170,7 +170,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const expensesQuery = useExpenses();
   const { data: rawExpenses } = expensesQuery;
   const vatBillsQuery = useVatBills();
-  const { data: vatBills } = vatBillsQuery;
+  const { data: rawVatBills } = vatBillsQuery;
   const accountsQuery = useAccounts();
   const { data: accounts } = accountsQuery;
   const journalQuery = useJournalEntries();
@@ -200,6 +200,14 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const payroll = useMemo(() => filterByRegion(rawPayroll ?? [], region), [rawPayroll, region]);
   // Bank lines follow the region too: the website's books and Bank tab read only this region's lines.
   const bankTransactions = useMemo(() => filterByRegion(rawBankTransactions ?? [], region), [rawBankTransactions, region]);
+  const vatBills = useMemo(() => filterByRegion(rawVatBills ?? [], region), [rawVatBills, region]);
+  // Purchases that say they have a VAT bill and have none filed against them: the website's "needs a bill" list.
+  const vatNeeds = useMemo(() => {
+    const filed = new Set(vatBills.map((b) => b.purchaseId).filter(Boolean));
+    return purchases
+      .filter((p) => p.vatBill === true && !filed.has(p.id))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.expenseId || '').localeCompare(a.expenseId || ''));
+  }, [purchases, vatBills]);
 
   const addExpense = useAddExpense();
   const updateExpense = useUpdateExpense();
@@ -921,6 +929,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         ) : tab === 'vat-bills' ? (
           <VatBillsView
             bills={vatBills}
+            needs={vatNeeds}
             canEdit={canEdit}
             focusExpenseId={vatFocusExpenseId}
             onOpen={(bill) => setVatSheet({ mode: 'view', bill })}

@@ -78,6 +78,10 @@ export type VatBillKind = 'image' | 'pdf';
 export interface VatBill {
   id: string;
   expenseId: string;
+  /** The purchase the bill is filed against (`purchaseId`): a purchase with a bill filed is not in "needs a bill". */
+  purchaseId?: string | null;
+  /** The website's region tag, so the bills follow the Nepal / UK switch. */
+  region?: string | null;
   /** Snapshot of the linked expense's title, so the list reads without a join. */
   item: string;
   fileName: string;

@@ -262,6 +262,8 @@ function mapVatBillDoc(id: string, d: DocData): VatBill | null {
     uploadedBy: str(d.uploadedBy).trim(),
     date: tsToISO(d.uploadedAt).slice(0, 10),
     fileUrl: str(d.fileUrl).trim() || undefined,
+    purchaseId: str(d.purchaseId).trim() || null,
+    region: str(d.region).trim() || null,
   };
 }
 
