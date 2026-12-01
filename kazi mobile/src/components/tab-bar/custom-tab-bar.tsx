@@ -11,6 +11,7 @@ import { duration, easeOut } from '@/theme/motion';
 import { GlassPane } from '@/components/ui/glass-pane';
 import {
   BillingIcon,
+  ChatIcon,
   DashboardIcon,
   FinanceIcon,
   InventoryIcon,
@@ -36,6 +37,7 @@ export type CustomTabBarProps = BottomTabBarProps;
 
 const TAB_ICONS: Record<string, (props: NavIconProps) => React.JSX.Element> = {
   index: DashboardIcon,
+  chat: ChatIcon,
   tasks: TasksIcon,
   inventory: InventoryIcon,
   finance: FinanceIcon,
@@ -47,6 +49,7 @@ const TAB_ICONS: Record<string, (props: NavIconProps) => React.JSX.Element> = {
 
 const TAB_LABELS: Record<string, string> = {
   index: 'Dashboard',
+  chat: 'Chat',
   tasks: 'Tasks',
   inventory: 'Inventory',
   finance: 'Finance',

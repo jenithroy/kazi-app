@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   card: { padding: 18, gap: 14 },
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  total: { fontFamily: fontFamily.mono, fontSize: 11 },
+  total: { fontFamily: fontFamily.medium, fontSize: 11 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
   dot: { width: 9, height: 9, borderRadius: 3, flexShrink: 0 },
   rowLabel: { flex: 1, fontSize: 14 },

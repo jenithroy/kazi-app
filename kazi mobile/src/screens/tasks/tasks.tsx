@@ -230,7 +230,8 @@ export function Tasks({ taskId }: TasksProps = {}) {
 }
 
 function groupDotColor(theme: ReturnType<typeof useTheme>, status: Task['status']): string {
-  return { blocked: theme.danger, progress: theme.accent, inactive: theme.draftDot, done: theme.onDark.accent }[status];
+  // `done` was `onDark.accent`, the pale mint made for dark surfaces: 1.4:1 on the light page. `accent` works on both.
+  return { blocked: theme.danger, progress: theme.accent, inactive: theme.draftDot, done: theme.accent }[status];
 }
 
 const styles = StyleSheet.create({

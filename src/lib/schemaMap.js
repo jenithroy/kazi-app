@@ -86,7 +86,11 @@ export const SCHEMA_MAP = {
       "description": "description",
       "remarks": "remarks",
       "createdAt": "created_at",
-      "region": "region"
+      "region": "region",
+      "purpose": "purpose",
+      "purposeNote": "purpose_note",
+      "explainedBy": "explained_by",
+      "explainedAt": "explained_at"
     },
     "derived": [
       "date"
@@ -96,7 +100,11 @@ export const SCHEMA_MAP = {
       "balance",
       "created_at",
       "description",
+      "explained_at",
+      "explained_by",
       "id",
+      "purpose",
+      "purpose_note",
       "region",
       "remarks",
       "txn_at",
@@ -456,11 +464,13 @@ export const SCHEMA_MAP = {
       "swatchImageUrl": "swatch_image_url",
       "createdAt": "created_at",
       "updatedAt": "updated_at",
-      "region": "region"
+      "region": "region",
+      "code": "code"
     },
     "derived": [],
     "columns": [
       "available_colors",
+      "code",
       "composition",
       "created_at",
       "gsm",
@@ -493,12 +503,14 @@ export const SCHEMA_MAP = {
       "bankName": "bank_name",
       "loggedBy": "logged_by",
       "createdAt": "created_at",
-      "region": "region"
+      "region": "region",
+      "bankTxnId": "bank_txn_id"
     },
     "derived": [],
     "columns": [
       "amount_npr",
       "bank_name",
+      "bank_txn_id",
       "category",
       "created_at",
       "expense_date",
@@ -721,7 +733,8 @@ export const SCHEMA_MAP = {
       "discountFlatAmt": "discount_flat_amt",
       "linkedOrderId": "linked_order_id",
       "region": "region",
-      "customerId": "customer_id"
+      "customerId": "customer_id",
+      "salesReturnAmt": "sales_return_amt"
     },
     "derived": [
       "items"
@@ -755,6 +768,7 @@ export const SCHEMA_MAP = {
       "region",
       "related_challan",
       "related_quotation",
+      "sales_return_amt",
       "status",
       "subtotal_npr",
       "taxable_amt_npr",
@@ -778,11 +792,13 @@ export const SCHEMA_MAP = {
       "createdBy": "created_by",
       "createdAt": "created_at",
       "region": "region",
-      "partyName": "party_name"
+      "partyName": "party_name",
+      "bankTxnId": "bank_txn_id"
     },
     "derived": [],
     "columns": [
       "amount_npr",
+      "bank_txn_id",
       "created_at",
       "created_by",
       "credit_account",
@@ -1044,7 +1060,8 @@ export const SCHEMA_MAP = {
       "finishing": "finishing",
       "measureUnit": "measure_unit",
       "brandLogoUrl": "brand_logo_url",
-      "sheetFormat": "sheet_format"
+      "sheetFormat": "sheet_format",
+      "code": "code"
     },
     "derived": [],
     "columns": [
@@ -1054,6 +1071,7 @@ export const SCHEMA_MAP = {
       "brand_logo_url",
       "callouts",
       "category",
+      "code",
       "construction",
       "created_at",
       "customer_id",
@@ -1504,10 +1522,12 @@ export const SCHEMA_MAP = {
       "notes": "notes",
       "createdAt": "created_at",
       "updatedAt": "updated_at",
-      "region": "region"
+      "region": "region",
+      "code": "code"
     },
     "derived": [],
     "columns": [
+      "code",
       "color",
       "cost",
       "created_at",

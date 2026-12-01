@@ -2997,6 +2997,32 @@ span.kap-personal { cursor: default; }
 
 .kusg-more { display: flex; justify-content: center; padding-top: 12px; }
 
+/* the two tabs stay tabs at every width (the table kit turns a long row of them into a dropdown below 1100px; there are only two here) */
+.kusg .dt-tabs { display: flex; }
+
+/* ── Data changes: a feed row that opens into the values before and after ── */
+.kdc-item { border-top: 1px solid var(--line); }
+.kdc-item:first-child { border-top: none; }
+.kdc-item > .kusg-event { border-top: none; }
+.kdc-item .kusg-event-body { flex-basis: 0; }          /* a long name wraps beside the avatar, not under it */
+.kdc-label { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.kdc-item .kusg-event-meta span { overflow-wrap: anywhere; }
+.kdc-open {
+  margin: 3px 0 0; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 11.5px; font-weight: 600; color: var(--ink-3); text-decoration: underline;
+}
+.kdc-table { margin: 0 0 4px; table-layout: fixed; min-width: 420px; }
+.kdc-table th:first-child { width: 26%; }
+.kdc-table tbody th { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 9px 10px; border-top: 1px solid var(--line); vertical-align: top; white-space: normal; }
+.kdc-table td { white-space: normal; vertical-align: top; font-size: 12px; }
+.kdc-table td span { display: block; max-height: 140px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kdc-old { color: var(--ink-4); }
+.kdc-key { margin: 0 0 10px; padding: 0 10px; font-size: 11px; color: var(--ink-4); overflow-wrap: anywhere; }
+@media (max-width: 720px) {            /* before and after both fit on a phone, wrapping, with nothing to scroll sideways for */
+  .kdc-table { min-width: 0; }
+  .kdc-table th, .kdc-table tbody th, .kdc-table td { padding-left: 4px; padding-right: 4px; overflow-wrap: anywhere; }
+}
+
 /* ── Empty & footnote ── */
 .kusg-empty { padding: 48px 16px; text-align: center; color: var(--ink-4); font-size: 13px; }
 .kusg-empty-sm { padding: 26px 8px; text-align: center; color: var(--ink-4); font-size: 12.5px; }

@@ -5,6 +5,10 @@ import { Avatar, Btn, Card, Icons, KPI, Pill } from "../components/ui";
 import PersonLink from "../components/profile/PersonLink";
 import { FindBar } from "../components/filters/FilterMenu";
 import useFilters from "../components/filters/useFilters";
+import DataChanges from "../components/usage/DataChanges";
+import { useAuth } from "../context/AuthContext";
+import { isSystemAdmin } from "../utils/permissions";
+import "../components/table/table.css";
 import {
   fetchActivityFeed,
   fetchUsageDaily,
@@ -17,7 +21,9 @@ import {
  *
  * Every other page reports on the business. This one reports on the software:
  * who signs in, which modules earn their place, who does the work, and what
- * happened when. It reads two things and nothing else:
+ * happened when. The top tier has a second tab, "Data changes": the values
+ * before and after every change in the database (components/usage/DataChanges).
+ * The usage tab reads two things and nothing else:
  *
  *   activity_usage_daily  rolled up per person / page / day, which is what the
  *                         charts and tables are built from. A year of it is a
@@ -262,8 +268,16 @@ function RankedBar({ rows, max }) {
   );
 }
 
+const VIEWS = [["usage", "Usage"], ["changes", "Data changes"]];
+
 /* ── Page ───────────────────────────────────────────────── */
 export default function Usage() {
+  const { profile } = useAuth();
+  const seesChanges = isSystemAdmin(profile);       // the database lets nobody else read them (migration 0076)
+  const [chosenView, setView] = useState("usage");
+  const view = seesChanges ? chosenView : "usage";
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const [range, setRange]     = useState("30d");      // how much is read (it asks the database for that period): a choice in the Filters panel
   const [query, setQuery]     = useState("");         // searches the activity list only
   const [shown, setShown]     = useState(60);
@@ -498,243 +512,255 @@ export default function Usage() {
         action={
           <div className="kusg-hdr-actions">
             {live && <Pill tone="mint" dot>Live</Pill>}
-            <Btn kind="ghost" size="sm" icon={<Icons.Clock size={14} />} onClick={() => { setLoading(true); load(); }}>
+            <Btn kind="ghost" size="sm" icon={<Icons.Clock size={14} />} onClick={() => { if (view === "changes") setRefreshKey((n) => n + 1); else { setLoading(true); load(); } }}>
               Refresh
             </Btn>
           </div>
         }
       />
 
-      {/* ── Scope: one Filters button (period, person, page, and what the activity list shows), and what it comes to in words ── */}
-      <div className="kusg-scope fn-barrow">
-        <FindBar
-          filters={filters} value={query} onChange={setQuery}
-          placeholder="Search activity…" label="Search the activity list by person, page or what was done"
-        />
-        <p className="kusg-now">{showing}</p>
-      </div>
+      {seesChanges && (
+        <div className="dt-tabs" role="tablist" aria-label="What to look at">
+          {VIEWS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={view === id} className="dt-tab" onClick={() => setView(id)}>{label}</button>
+          ))}
+        </div>
+      )}
 
-      {error && <div className="kusg-error">{error}</div>}
-
-      {loading ? (
-        <div className="kusg-empty">Loading activity…</div>
-      ) : nothingYet ? (
-        <Card title="Nothing recorded yet">
-          <p className="kusg-empty-body">
-            The activity log starts from the moment this page went live, so it has
-            nothing to show for the period before that. As people open pages and
-            save work, their activity appears here within a few seconds.
-          </p>
-        </Card>
-      ) : (
+      {view === "changes" ? <DataChanges refreshKey={refreshKey} /> : (
         <>
-          {/* ── Headline numbers ── */}
-          <div className="kusg-kpis">
-            <KPI
-              label="People active"
-              value={totals.people}
-              deltaLabel={`of ${people.length} who have ever used it`}
-              icon={<Icons.Users size={16} />}
-            />
-            <KPI
-              label="Actions logged"
-              value={totals.events.toLocaleString()}
-              deltaLabel={`${totals.views.toLocaleString()} opens · ${totals.writes.toLocaleString()} changes`}
-              icon={<Icons.Pulse size={16} />}
-            />
-            <KPI
-              label="Time in the ERP"
-              value={humanDuration(totals.activeMs)}
-              deltaLabel="hands-on, idle time excluded"
-              icon={<Icons.Clock size={16} />}
-            />
-            <KPI
-              label="Busiest page"
-              value={bySection[0]?.name || "—"}
-              deltaLabel={bySection[0] ? `${bySection[0].value.toLocaleString()} actions` : ""}
-              icon={<Icons.Crosshair size={16} />}
-            />
-          </div>
+        {/* ── Scope: one Filters button (period, person, page, and what the activity list shows), and what it comes to in words ── */}
+        <div className="kusg-scope fn-barrow">
+          <FindBar
+            filters={filters} value={query} onChange={setQuery}
+            placeholder="Search activity…" label="Search the activity list by person, page or what was done"
+          />
+          <p className="kusg-now">{showing}</p>
+        </div>
 
-          {/* ── The pies ── */}
-          <div className="kusg-charts">
-            <Card title="What the ERP is used for" sub="Share of everything logged, by page">
-              <SharePie
-                data={bySection}
-                total={totals.events}
-                empty="No page activity in this period."
-              />
-            </Card>
+        {error && <div className="kusg-error">{error}</div>}
 
-            <Card title="Who is using it" sub="Share of everything logged, by person">
-              <SharePie
-                data={byPerson}
-                total={totals.events}
-                empty="Nobody was active in this period."
-              />
-            </Card>
-
-            <Card
-              title="Activity by day"
-              sub={busiestDay?.events ? `Busiest: ${dayLabel(busiestDay.day)}, ${busiestDay.events.toLocaleString()} actions` : "Day by day"}
-            >
-              {byDay.length ? (
-                <ResponsiveContainer width="100%" height={190}>
-                  <BarChart data={byDay} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)" />
-                    <XAxis
-                      dataKey="day"
-                      tick={{ fontSize: 10, fill: "var(--ink-4)" }}
-                      tickLine={false}
-                      axisLine={false}
-                      interval="preserveStartEnd"
-                      minTickGap={24}
-                      tickFormatter={(d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                    />
-                    <YAxis tick={{ fontSize: 10, fill: "var(--ink-4)" }} tickLine={false} axisLine={false} allowDecimals={false} width={38} />
-                    <Tooltip
-                      cursor={{ fill: "rgba(15,46,34,.05)" }}
-                      labelFormatter={(d) => dayLabel(d)}
-                      formatter={(v) => [`${Number(v).toLocaleString()} actions`, ""]}
-                      contentStyle={{ borderRadius: 10, border: "1px solid var(--line)", fontSize: 12 }}
-                    />
-                    <Bar dataKey="events" fill="var(--mint-2)" radius={[3, 3, 0, 0]} maxBarSize={26} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="kusg-empty-sm">No activity in this period.</div>
-              )}
-            </Card>
-          </div>
-
-          {/* ── Leaderboards ── */}
-          <div className="kusg-cols">
-            <Card title="Most used features" sub="Pages ranked by everything done on them">
-              {bySection.length ? (
-                <RankedBar
-                  rows={bySection.slice(0, 10).map((s) => ({
-                    key: s.key,
-                    name: s.name,
-                    value: s.value,
-                    meta: `${s.people.size} ${s.people.size === 1 ? "person" : "people"} · ${humanDuration(s.activeMs)}`,
-                  }))}
-                  max={bySection[0]?.value || 1}
-                />
-              ) : (
-                <div className="kusg-empty-sm">Nothing to rank yet.</div>
-              )}
-            </Card>
-
-            <Card title="People" sub="What each person does, and where they spend the time">
-              {byPerson.length ? (
-                <div className="kusg-table-wrap">
-                  <table className="kusg-table">
-                    <thead>
-                      <tr>
-                        <th>Person</th>
-                        <th className="ta-r">Actions</th>
-                        <th className="ta-r">Changes</th>
-                        <th className="ta-r">Time</th>
-                        <th>Uses most</th>
-                        <th className="ta-r">Last seen</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {byPerson.map((p) => (
-                        <tr key={p.key}>
-                          <td>
-                            <span className="kusg-who">
-                              <WhoLink decor id={p.personId} name={p.name}>
-                                <Avatar name={p.name} personId={p.personId || undefined} hue={hueFromName(p.name)} size={26} />
-                              </WhoLink>
-                              <span className="kusg-who-name"><WhoLink id={p.personId} name={p.name}>{p.name}</WhoLink></span>
-                            </span>
-                          </td>
-                          <td className="ta-r mono">{p.value.toLocaleString()}</td>
-                          <td className="ta-r mono">{p.writes.toLocaleString()}</td>
-                          <td className="ta-r mono">{humanDuration(p.activeMs)}</td>
-                          <td><span className="kusg-tag">{p.top}</span></td>
-                          <td className="ta-r kusg-dim">{p.lastAt ? relativeTime(p.lastAt) : "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="kusg-empty-sm">Nobody was active in this period.</div>
-              )}
-            </Card>
-          </div>
-
-          {/* ── The feed ── */}
-          <Card
-            title="Activity"
-            sub={`${collapsedFeed.length.toLocaleString()} entries${feed.length >= 600 ? " (most recent 600 events)" : ""}`}
-          >
-            {feedDays.length === 0 ? (
-              <div className="kusg-empty-sm">Nothing matches those filters.</div>
-            ) : (
-              <>
-                {feedDays.map((g) => (
-                  <div key={g.key} className="kusg-day">
-                    <div className="kusg-day-h">{dayLabel(g.key)}</div>
-                    <ul className="kusg-events">
-                      {g.items.map((e) => (
-                        <li key={e.id} className="kusg-event">
-                          <WhoLink decor id={e.person_id} name={e.person_name}>
-                            <Avatar name={e.person_name || "?"} personId={e.person_id || undefined} hue={hueFromName(e.person_name || "")} size={28} />
-                          </WhoLink>
-                          <div className="kusg-event-body">
-                            <p className="kusg-event-line">
-                              <strong><WhoLink id={e.person_id} name={e.person_name}>{e.person_name || "Removed user"}</WhoLink></strong>
-                              {" "}
-                              <span className="kusg-verb">{VERBS[e.action] || e.action}</span>
-                              {e.action === "view" ? (
-                                <> <span className="kusg-tag">{e.section_label}</span></>
-                              ) : e.target ? (
-                                <>
-                                  {" "}<span className="kusg-tag">{e.target}</span>
-                                  {e.section_label && <span className="kusg-dim"> in {e.section_label}</span>}
-                                </>
-                              ) : null}
-                              {e.count > 1 && <span className="kusg-count">×{e.count}</span>}
-                            </p>
-                            <p className="kusg-event-meta">
-                              {e.position_label && <span>{e.position_label}</span>}
-                              {e.duration_ms > 0 && <span>{humanDuration(e.duration_ms)} on the page</span>}
-                              {e.path && <span className="mono">{e.path}</span>}
-                            </p>
-                          </div>
-                          <div className="kusg-event-when">
-                            <Pill tone={ACTION_TONES[e.action] || "neutral"}>{VERBS[e.action] || e.action}</Pill>
-                            <span className="mono" title={new Date(e.created_at).toLocaleString("en-GB", { timeZone: KTM })}>
-                              {clockOf(e.created_at)}
-                            </span>
-                            <span className="kusg-dim">{relativeTime(e.created_at)}</span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-
-                {collapsedFeed.length > shown && (
-                  <div className="kusg-more">
-                    <Btn kind="ghost" size="sm" onClick={() => setShown((n) => n + 60)}>
-                      Show more ({(collapsedFeed.length - shown).toLocaleString()} left)
-                    </Btn>
-                  </div>
-                )}
-              </>
-            )}
+        {loading ? (
+          <div className="kusg-empty">Loading activity…</div>
+        ) : nothingYet ? (
+          <Card title="Nothing recorded yet">
+            <p className="kusg-empty-body">
+              The activity log starts from the moment this page went live, so it has
+              nothing to show for the period before that. As people open pages and
+              save work, their activity appears here within a few seconds.
+            </p>
           </Card>
+        ) : (
+          <>
+            {/* ── Headline numbers ── */}
+            <div className="kusg-kpis">
+              <KPI
+                label="People active"
+                value={totals.people}
+                deltaLabel={`of ${people.length} who have ever used it`}
+                icon={<Icons.Users size={16} />}
+              />
+              <KPI
+                label="Actions logged"
+                value={totals.events.toLocaleString()}
+                deltaLabel={`${totals.views.toLocaleString()} opens · ${totals.writes.toLocaleString()} changes`}
+                icon={<Icons.Pulse size={16} />}
+              />
+              <KPI
+                label="Time in the ERP"
+                value={humanDuration(totals.activeMs)}
+                deltaLabel="hands-on, idle time excluded"
+                icon={<Icons.Clock size={16} />}
+              />
+              <KPI
+                label="Busiest page"
+                value={bySection[0]?.name || "—"}
+                deltaLabel={bySection[0] ? `${bySection[0].value.toLocaleString()} actions` : ""}
+                icon={<Icons.Crosshair size={16} />}
+              />
+            </div>
 
-          <p className="kusg-foot">
-            Times are Kathmandu. Time on a page counts only while the tab is in
-            front of somebody and there has been some sign of life in the last
-            five minutes, so it reads as hands-on use rather than tabs left open.
-            The log is append-only — it cannot be edited or deleted from the app.
-          </p>
+            {/* ── The pies ── */}
+            <div className="kusg-charts">
+              <Card title="What the ERP is used for" sub="Share of everything logged, by page">
+                <SharePie
+                  data={bySection}
+                  total={totals.events}
+                  empty="No page activity in this period."
+                />
+              </Card>
+
+              <Card title="Who is using it" sub="Share of everything logged, by person">
+                <SharePie
+                  data={byPerson}
+                  total={totals.events}
+                  empty="Nobody was active in this period."
+                />
+              </Card>
+
+              <Card
+                title="Activity by day"
+                sub={busiestDay?.events ? `Busiest: ${dayLabel(busiestDay.day)}, ${busiestDay.events.toLocaleString()} actions` : "Day by day"}
+              >
+                {byDay.length ? (
+                  <ResponsiveContainer width="100%" height={190}>
+                    <BarChart data={byDay} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line)" />
+                      <XAxis
+                        dataKey="day"
+                        tick={{ fontSize: 10, fill: "var(--ink-4)" }}
+                        tickLine={false}
+                        axisLine={false}
+                        interval="preserveStartEnd"
+                        minTickGap={24}
+                        tickFormatter={(d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                      />
+                      <YAxis tick={{ fontSize: 10, fill: "var(--ink-4)" }} tickLine={false} axisLine={false} allowDecimals={false} width={38} />
+                      <Tooltip
+                        cursor={{ fill: "rgba(15,46,34,.05)" }}
+                        labelFormatter={(d) => dayLabel(d)}
+                        formatter={(v) => [`${Number(v).toLocaleString()} actions`, ""]}
+                        contentStyle={{ borderRadius: 10, border: "1px solid var(--line)", fontSize: 12 }}
+                      />
+                      <Bar dataKey="events" fill="var(--mint-2)" radius={[3, 3, 0, 0]} maxBarSize={26} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="kusg-empty-sm">No activity in this period.</div>
+                )}
+              </Card>
+            </div>
+
+            {/* ── Leaderboards ── */}
+            <div className="kusg-cols">
+              <Card title="Most used features" sub="Pages ranked by everything done on them">
+                {bySection.length ? (
+                  <RankedBar
+                    rows={bySection.slice(0, 10).map((s) => ({
+                      key: s.key,
+                      name: s.name,
+                      value: s.value,
+                      meta: `${s.people.size} ${s.people.size === 1 ? "person" : "people"} · ${humanDuration(s.activeMs)}`,
+                    }))}
+                    max={bySection[0]?.value || 1}
+                  />
+                ) : (
+                  <div className="kusg-empty-sm">Nothing to rank yet.</div>
+                )}
+              </Card>
+
+              <Card title="People" sub="What each person does, and where they spend the time">
+                {byPerson.length ? (
+                  <div className="kusg-table-wrap">
+                    <table className="kusg-table">
+                      <thead>
+                        <tr>
+                          <th>Person</th>
+                          <th className="ta-r">Actions</th>
+                          <th className="ta-r">Changes</th>
+                          <th className="ta-r">Time</th>
+                          <th>Uses most</th>
+                          <th className="ta-r">Last seen</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {byPerson.map((p) => (
+                          <tr key={p.key}>
+                            <td>
+                              <span className="kusg-who">
+                                <WhoLink decor id={p.personId} name={p.name}>
+                                  <Avatar name={p.name} personId={p.personId || undefined} hue={hueFromName(p.name)} size={26} />
+                                </WhoLink>
+                                <span className="kusg-who-name"><WhoLink id={p.personId} name={p.name}>{p.name}</WhoLink></span>
+                              </span>
+                            </td>
+                            <td className="ta-r mono">{p.value.toLocaleString()}</td>
+                            <td className="ta-r mono">{p.writes.toLocaleString()}</td>
+                            <td className="ta-r mono">{humanDuration(p.activeMs)}</td>
+                            <td><span className="kusg-tag">{p.top}</span></td>
+                            <td className="ta-r kusg-dim">{p.lastAt ? relativeTime(p.lastAt) : "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="kusg-empty-sm">Nobody was active in this period.</div>
+                )}
+              </Card>
+            </div>
+
+            {/* ── The feed ── */}
+            <Card
+              title="Activity"
+              sub={`${collapsedFeed.length.toLocaleString()} entries${feed.length >= 600 ? " (most recent 600 events)" : ""}`}
+            >
+              {feedDays.length === 0 ? (
+                <div className="kusg-empty-sm">Nothing matches those filters.</div>
+              ) : (
+                <>
+                  {feedDays.map((g) => (
+                    <div key={g.key} className="kusg-day">
+                      <div className="kusg-day-h">{dayLabel(g.key)}</div>
+                      <ul className="kusg-events">
+                        {g.items.map((e) => (
+                          <li key={e.id} className="kusg-event">
+                            <WhoLink decor id={e.person_id} name={e.person_name}>
+                              <Avatar name={e.person_name || "?"} personId={e.person_id || undefined} hue={hueFromName(e.person_name || "")} size={28} />
+                            </WhoLink>
+                            <div className="kusg-event-body">
+                              <p className="kusg-event-line">
+                                <strong><WhoLink id={e.person_id} name={e.person_name}>{e.person_name || "Removed user"}</WhoLink></strong>
+                                {" "}
+                                <span className="kusg-verb">{VERBS[e.action] || e.action}</span>
+                                {e.action === "view" ? (
+                                  <> <span className="kusg-tag">{e.section_label}</span></>
+                                ) : e.target ? (
+                                  <>
+                                    {" "}<span className="kusg-tag">{e.target}</span>
+                                    {e.section_label && <span className="kusg-dim"> in {e.section_label}</span>}
+                                  </>
+                                ) : null}
+                                {e.count > 1 && <span className="kusg-count">×{e.count}</span>}
+                              </p>
+                              <p className="kusg-event-meta">
+                                {e.position_label && <span>{e.position_label}</span>}
+                                {e.duration_ms > 0 && <span>{humanDuration(e.duration_ms)} on the page</span>}
+                                {e.path && <span className="mono">{e.path}</span>}
+                              </p>
+                            </div>
+                            <div className="kusg-event-when">
+                              <Pill tone={ACTION_TONES[e.action] || "neutral"}>{VERBS[e.action] || e.action}</Pill>
+                              <span className="mono" title={new Date(e.created_at).toLocaleString("en-GB", { timeZone: KTM })}>
+                                {clockOf(e.created_at)}
+                              </span>
+                              <span className="kusg-dim">{relativeTime(e.created_at)}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+
+                  {collapsedFeed.length > shown && (
+                    <div className="kusg-more">
+                      <Btn kind="ghost" size="sm" onClick={() => setShown((n) => n + 60)}>
+                        Show more ({(collapsedFeed.length - shown).toLocaleString()} left)
+                      </Btn>
+                    </div>
+                  )}
+                </>
+              )}
+            </Card>
+
+            <p className="kusg-foot">
+              Times are Kathmandu. Time on a page counts only while the tab is in
+              front of somebody and there has been some sign of life in the last
+              five minutes, so it reads as hands-on use rather than tabs left open.
+              The log is append-only — it cannot be edited or deleted from the app.
+            </p>
+          </>
+        )}
         </>
       )}
     </div>

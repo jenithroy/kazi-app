@@ -1,0 +1,184 @@
+modules 2849 2824
+
+== ONLY ON PHONE, own 13
+  assets/images/kazi-logo-white.png (11 lines)
+  src/app/(app)/jump-to.tsx (19 lines)
+  src/app/(app)/leads-chat.tsx (19 lines)
+  src/components/person/person-link.tsx (52 lines)
+  src/components/person/person-sheet-store.ts (40 lines)
+  src/components/person/person-sheet.tsx (799 lines)
+  src/components/ui/role-icon.tsx (54 lines)
+  src/data/profile/api.ts (210 lines)
+  src/data/profile/hooks.ts (146 lines)
+  src/data/profile/resolve.ts (29 lines)
+  src/screens/bug-reports/report-form.tsx (268 lines)
+  src/screens/chat/leads-chat.tsx (145 lines)
+  src/screens/jump-to/jump-to.tsx (75 lines)
+  other: []
+
+== ONLY LOCAL, own 38
+   src/app/(app)/(tabs)/chat.tsx
+   src/app/(app)/account.tsx
+   src/components/ui/emoji-data.ts
+   src/components/ui/emoji-picker.tsx
+   src/data/chat/api.ts
+   src/data/chat/hooks.ts
+   src/data/chat/identity.ts
+   src/data/chat/keys.ts
+   src/data/chat/mock-api.ts
+   src/data/chat/mock.ts
+   src/data/chat/recent-emoji.ts
+   src/data/chat/supabase-write.ts
+   src/data/chat/supabase.ts
+   src/data/chat/types.ts
+   src/data/leads/mock.ts
+   src/data/push/notifications-module.ts
+   src/screens/account/account.tsx
+   src/screens/account/identity-card.tsx
+   src/screens/admin-panel/chat-groups-card.tsx
+   src/screens/chat/action-row.tsx
+   src/screens/chat/attachment-sheet.tsx
+   src/screens/chat/chat.tsx
+   src/screens/chat/composer.tsx
+   src/screens/chat/contact-sheet.tsx
+   src/screens/chat/group-sheet.tsx
+   src/screens/chat/message-actions-sheet.tsx
+   src/screens/chat/message-attachment.tsx
+   src/screens/chat/message-bubble.tsx
+   src/screens/chat/new-chat-sheet.tsx
+   src/screens/chat/people-picker.tsx
+   src/screens/chat/reaction-sheet.tsx
+   src/screens/chat/thread-actions-sheet.tsx
+   src/screens/chat/thread-header.tsx
+   src/screens/chat/thread-list-view.tsx
+   src/screens/chat/thread-not-found.tsx
+   src/screens/chat/thread-row.tsx
+   src/screens/chat/thread-view.tsx
+   src/theme/pastel.ts
+  other: []
+
+== CHANGED own 123  lines +1636 -2643
+  +306   -43    src/components/ui/filter-chips.tsx
+  +203   -109   src/components/ui/bottom-sheet.tsx
+  +147   -119   src/components/tab-bar/custom-tab-bar.tsx
+  +8     -232   src/screens/bug-reports/report-sheet.tsx
+  +1     -213   src/data/chat/utils.ts
+  +71    -100   src/screens/dashboard/quick-links.tsx
+  +57    -78    src/screens/account/access-summary.tsx
+  +49    -83    src/screens/dashboard/orders-by-stage-card.tsx
+  +28    -103   src/screens/digitizer/controls.tsx
+  +47    -33    src/components/ui/text-field.tsx
+  +39    -35    src/screens/account/session-actions.tsx
+  +19    -55    src/screens/login/logo-block.tsx
+  +7     -60    src/screens/production/stage-chips.tsx
+  +20    -42    src/data/push/channel.ts
+  +5     -55    src/screens/purchases/purchases.tsx
+  +15    -39    src/screens/billing/billing.tsx
+  +26    -27    src/auth/tab-layout.ts
+  +21    -29    src/data/push/use-push-response-listener.ts
+  +7     -43    src/screens/chat/leads/leads-list-view.tsx
+  +7     -41    src/data/admin-panel/supabase-write.ts
+  +3     -43    src/screens/admin-panel/admin-panel.tsx
+  +11    -32    src/components/ui/icon/nav-icons.tsx
+  +8     -35    src/screens/dashboard/attendance-card.tsx
+  +37    -5     src/data/dashboard/selectors.ts
+  +9     -33    src/lib/use-scroll-top.ts
+  +5     -37    src/screens/tasks/tasks.tsx
+  +4     -32    src/screens/employees-hr/directory-view.tsx
+  +14    -21    src/screens/tasks/task-row.tsx
+  +9     -25    src/screens/attendance/roll-call.tsx
+  +9     -25    src/screens/employees-hr/payroll-view.tsx
+  +9     -25    src/screens/marketing/list-view.tsx
+  +6     -27    src/screens/dashboard/variants/owner.tsx
+  +17    -16    src/screens/production/order-sheet.tsx
+  +21    -10    src/screens/dashboard/dashboard-card.tsx
+  +5     -26    src/screens/finance/account-ledger-view.tsx
+  +9     -22    src/screens/inventory/fabrics-view.tsx
+  +6     -24    src/app/+not-found.tsx
+  +16    -14    src/components/ui/kpi-card.tsx
+  +5     -25    src/screens/billing/doc-list.tsx
+  +7     -23    src/screens/dashboard/header.tsx
+  +5     -25    src/screens/finance/ledger-view.tsx
+  +0     -29    src/data/admin-panel/mock-api.ts
+  +4     -25    src/data/leads/api.ts
+  +8     -21    src/screens/roles/role-card.tsx
+  +8     -21    src/screens/roles/role-picker.tsx
+  +0     -28    src/data/admin-panel/types.ts
+  +24    -3     src/components/ui/avatar.tsx
+  +3     -24    src/data/dashboard/stage-ramp.ts
+  +10    -17    src/screens/purchases/list-summary.tsx
+  +20    -6     src/data/push/register-token.ts
+  +3     -23    src/screens/digitizer/sheets-make.tsx
+  +15    -11    src/screens/employees-hr/employee-sheet.tsx
+  +11    -14    src/components/ui/button.tsx
+  +12    -12    src/app?ctx=e6a1aea4960de44c18a5ce9190ce6cab071b72da
+  +4     -18    src/data/billing/mock.ts
+  +4     -18    src/data/budget-requirements/mock.ts
+  +1     -19    src/auth/auth-context.tsx
+  +9     -11    src/components/ui/switch.tsx
+  +0     -20    src/data/admin-panel/mock.ts
+  +18    -2     src/data/push/handler.ts
+  +10    -10    src/screens/billing/invoice-row.tsx
+  +14    -4     src/constants.ts
+  +0     -18    src/data/prefetch.ts
+  +6     -12    src/screens/attendance/month-calendar.tsx
+  +14    -4     src/screens/production/pipeline-summary.tsx
+  +4     -13    src/data/admin-panel/supabase.ts
+  +6     -10    src/data/sales/mock.ts
+  +10    -5     src/screens/more/more.tsx
+  +0     -12    src/data/notifications/routing.ts
+  +2     -10    src/data/usage/supabase.ts
+  +5     -7     src/theme/typography.ts
+  +10    -1     src/components/ui/header-account.tsx
+  +0     -10    src/lib/embroidery/engine-surface.tsx
+  +3     -7     src/screens/dashboard/variants/ops.tsx
+  +4     -6     src/screens/reddit-leads/emails-tab.tsx
+  +4     -6     src/screens/reddit-leads/posts-tab.tsx
+  +8     -2     src/screens/tasks/filter-chips.tsx
+  +4     -6     src/screens/usage/activity-feed-card.tsx
+  +3     -5     src/screens/attendance/clock-card.tsx
+  +5     -3     src/screens/dashboard/dashboard.tsx
+  +3     -5     src/screens/production/production.tsx
+  +5     -3     src/screens/usage/activity-feed-item.tsx
+  +1     -6     src/data/customers/mock.ts
+  +1     -6     src/data/finance/mock.ts
+  +1     -6     src/data/marketing/mock.ts
+  +1     -6     src/data/purchases/mock.ts
+  +6     -1     src/screens/dashboard/kpi-tile.tsx
+  +2     -5     src/screens/production/order-list-row.tsx
+  +6     -1     src/screens/production/stage-timeline.tsx
+  +2     -5     src/screens/sales/top-customers.tsx
+  +3     -4     src/screens/settings/setting-row.tsx
+  +0     -6     src/components/ui/icon/index.tsx
+  +1     -5     src/components/ui/segmented-proportion-bar.tsx
+  +2     -4     src/screens/budget-requirements/budget-tabs.tsx
+  +5     -1     src/screens/employees-hr/person-row.tsx
+  +3     -2     src/app/_layout.tsx
+  +2     -2     src/app/(app)/_layout.tsx
+  +2     -2     src/components/ui/segmented.tsx
+  +1     -3     src/components/ui/stat-grid.tsx
+  +1     -3     src/data/finance/supabase.ts
+  +2     -2     src/data/roles/content.ts
+  +2     -2     src/screens/budget-requirements/request-group.tsx
+  +1     -3     src/screens/notifications/notifications.tsx
+  +0     -4     src/theme/theme-provider.tsx
+  +1     -2     src/data/notifications/events.ts
+  +0     -2     src/app/(app)/(tabs)/_layout.tsx
+  +1     -1     src/components/tab-bar/use-own-tab.ts
+  +1     -1     src/components/toast/toast-bridge.ts
+  +0     -2     src/data/leads/hooks.ts
+  +1     -1     src/lib/supabase/activity-log.ts
+  +1     -1     src/screens/budget-requirements/request-detail-view.tsx
+  +1     -1     src/screens/budget-requirements/requirement-group.tsx
+  +1     -1     src/screens/changelog/changelog.tsx
+  +1     -1     src/screens/customers/customer-row.tsx
+  +1     -1     src/screens/finance/day-book-view.tsx
+  +1     -1     src/screens/finance/overview.tsx
+  +1     -1     src/screens/inventory/detail-view.tsx
+  +1     -1     src/screens/login/forgot-form.tsx
+  +1     -1     src/screens/login/signin-form.tsx
+  +1     -1     src/screens/sales/stage-breakdown.tsx
+  +2     -0     src/theme/colors.ts
+  +2     -0     src/theme/index.ts
+  +1     -0     src/screens/chat/leads/lead-avatar.tsx
+changed third-party 1 ['node_modules/react-native-worklets/src/memory/shareableGuestUnpacker.native.ts']

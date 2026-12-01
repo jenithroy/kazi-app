@@ -1,7 +1,6 @@
 /**
  * Thin PostgREST client for privileged (service-role) writes from the root
- * Worker. Same request shape as bank-webhook-worker/src/index.js's direct
- * fetch calls to PostgREST — no SDK, just SUPABASE_SERVICE_KEY on the
+ * Worker. Plain fetch calls to PostgREST — no SDK, just SUPABASE_SERVICE_KEY on the
  * apikey header (plus Authorization for a legacy key, see serviceHeaders),
  * and Prefer headers for upsert semantics.
  * Used by metaSync.js (all of it) and index.js's /api/meta-ads/action route
@@ -70,8 +69,7 @@ export async function insert(env, table, rows) {
 /**
  * Upsert rows keyed on `onConflict` (a comma-separated column list matching
  * the table's primary key — e.g. "entity_level,entity_id,date" for
- * meta_ad_insights, whose primary key has no single `id` column). Mirrors
- * bank-webhook-worker's `Prefer: resolution=merge-duplicates`: on a
+ * meta_ad_insights, whose primary key has no single `id` column). On a
  * conflict, only the columns present in each row are overwritten — columns
  * left out are untouched on the existing row.
  *

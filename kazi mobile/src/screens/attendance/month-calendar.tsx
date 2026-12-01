@@ -94,8 +94,7 @@ export function MonthCalendar({ monthLabel, monthISOStart, monthISOEnd, workingD
                     styles.dayCell,
                     {
                       backgroundColor: bg,
-                      borderWidth: d.isToday ? 2 : 0,
-                      borderColor: theme.selectedBorder,
+                      borderColor: d.isToday ? theme.selectedBorder : 'transparent',
                       opacity: pressed ? 0.55 : 1,
                     },
                   ]}
@@ -115,7 +114,7 @@ export function MonthCalendar({ monthLabel, monthISOStart, monthISOEnd, workingD
       <View style={styles.legendRow}>
         {LEGEND_STATUSES.map((s) => (
           <View key={s} style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: ramp[s].cellBg }]} />
+            <View style={[styles.legendSwatch, { backgroundColor: ramp[s].cellBg, borderColor: ramp[s].dot }]} />
             <Text style={[styles.legendLabel, { color: theme.textPrimary }]}>{STATUS_LABELS[s]}</Text>
           </View>
         ))}
@@ -140,6 +139,7 @@ const styles = StyleSheet.create({
   hint: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.08 * 9.5, marginTop: -4 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendSwatch: { width: 9, height: 9, borderRadius: 3 },
+  // Ringed in the status colour: the pale cell tints alone were 1.1:1 against a light card.
+  legendSwatch: { width: 11, height: 11, borderRadius: 4, borderWidth: 1.5 },
   legendLabel: { fontSize: 11.5 },
 });

@@ -9,10 +9,10 @@
  * Two rules govern everything here:
  *
  *   1. Logging must never break the thing being logged. Every write is
- *      fire-and-forget behind a try/catch, and a failure switches logging off
- *      for the rest of the session rather than retrying into a wall. A usage
- *      metric is worth exactly zero interruptions to somebody raising an
- *      invoice.
+ *      fire-and-forget behind a try/catch. A refusal that will not change
+ *      (not allowed, no table) switches logging off for the session; anything
+ *      else, a dropped connection say, pauses it for a minute. A usage metric
+ *      is worth exactly zero interruptions to somebody raising an invoice.
  *
  *   2. The client says WHAT happened; the database says WHO did it. The insert
  *      carries no person_id — a trigger stamps it from app_person_id() and
@@ -133,18 +133,23 @@ const WRITE_TARGETS = {
 };
 
 /**
- * Off after the first failure.
+ * Off for the session after a failure that cannot mend itself; paused for a minute after any other.
  *
- * The realistic causes — a token that resolves to no person, the table not
- * migrated yet on someone's stale build — are all permanent for the session.
- * Retrying each of them once per click would turn a silent non-feature into a
- * stream of console noise and wasted round trips.
+ * The permanent ones: a token that resolves to no person, or the table not
+ * migrated yet on somebody's stale build. Retrying those once per click would
+ * turn a silent non-feature into a stream of console noise and wasted round
+ * trips. A dropped connection is not one of them, and used to silence the log
+ * until the page was reloaded.
  */
-let enabled = true;
+const PERMANENT = new Set(["42501", "42P01", "PGRST205"]);
+const PAUSE_MS = 60 * 1000;
+let pausedUntil = 0;
+const resting = () => Date.now() < pausedUntil;
 
-function disable(where, err) {
-  enabled = false;
-  console.warn(`activity log off for this session (${where}): ${err?.message || err}`);
+function pause(where, err) {
+  const forGood = PERMANENT.has(err?.code);
+  pausedUntil = forGood ? Infinity : Date.now() + PAUSE_MS;
+  console.warn(`activity log ${forGood ? "off for this session" : "paused for a minute"} (${where}): ${err?.message || err}`);
 }
 
 /**
@@ -154,7 +159,7 @@ function disable(where, err) {
  * how long the visit lasted, and null otherwise.
  */
 export async function logActivity({ section = null, action, target = null, detail = null, path = null }) {
-  if (!enabled || !action) return null;
+  if (resting() || !action) return null;
   try {
     const { data, error } = await supabase
       .from("activity_events")
@@ -167,17 +172,17 @@ export async function logActivity({ section = null, action, target = null, detai
       })
       .select("id")
       .single();
-    if (error) { disable(action, error); return null; }
+    if (error) { pause(action, error); return null; }
     return data?.id || null;
   } catch (err) {
-    disable(action, err);
+    pause(action, err);
     return null;
   }
 }
 
 /** Fill in how long a page view lasted. Silent on failure — see the header. */
 export async function closeActivity(id, durationMs) {
-  if (!enabled || !id || !Number.isFinite(durationMs) || durationMs <= 0) return;
+  if (resting() || !id || !Number.isFinite(durationMs) || durationMs <= 0) return;
   try {
     await supabase
       .from("activity_events")

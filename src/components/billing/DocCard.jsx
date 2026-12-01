@@ -99,6 +99,10 @@ export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems
     if (!(form.clientName || "").trim()) return { ok: false, message: "Pick a client, or finish adding the new one, before saving." };
     if (panMissing(tab, form)) { setPanError(PAN_MESSAGE); return { ok: false, message: PAN_MESSAGE }; }
     setPanError("");
+    const returned = invoice ? Number(form.salesReturnAmt) || 0 : 0;
+    if (returned < 0 || returned > totals.total + 0.005) {
+      return { ok: false, message: `The sales return must be between 0 and the invoice total (${money(totals.total)}).` };
+    }
     const plan = planSave({ tab, form, editingId: doc?.id || null, allOfKind });
     if (plan.affected.length) {
       const shown = plan.affected.slice(0, 8);
@@ -310,6 +314,7 @@ export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems
         ["Subtotal", money(totals.subtotal)],
         ...(totals.discountAmt > 0 ? [[(form.discountMode || "pct") === "pct" ? `Discount (${form.discountPct}%)` : "Discount", `− ${money(totals.discountAmt)}`, "bad"], ["Taxable amount", money(totals.taxableAmt)]] : []),
         ...(invoice && form.applyVAT ? [["VAT (13%)", money(totals.vatAmt)]] : []),
+        ...(invoice && Number(form.salesReturnAmt) > 0 ? [["Sales return", money(Number(form.salesReturnAmt)), "bad"]] : []),
       ]} />
       {invoice && (
         <label className="fn-check ec-wide">
@@ -327,6 +332,12 @@ export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems
           )}
         </div>
       </Field>
+      {invoice && (
+        <Field label="Sales return" htmlFor={`${uid}-return`} wide>
+          <NumberInput id={`${uid}-return`} unit={form.currency || "NPR"} min="0" value={form.salesReturnAmt || ""} placeholder="0" disabled={!editable} onChange={(e) => set({ salesReturnAmt: e.target.value })} />
+          <small className="ec-hint">Money returned to the client. The totals above stay as they are.</small>
+        </Field>
+      )}
 
       {(tab === "invoice" || tab === "challan") && (
         <div className="ec-block ec-wide">

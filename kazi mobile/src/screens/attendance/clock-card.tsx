@@ -107,9 +107,10 @@ export function ClockCard({ clockedIn, inTime, outTime, elapsedSeconds, onToggle
       <Pressable
         onPress={onToggle}
         disabled={locating}
-        style={[styles.clockButton, { backgroundColor: clockedIn ? theme.onHero.track : theme.onHero.solid, opacity: locating ? 0.6 : 1 }]}
+        // Clocked in, the button is the stop action in the clay wash: the muted track colour it had read as a disabled slab (1.1:1 on the card).
+        style={[styles.clockButton, { backgroundColor: clockedIn ? theme.onHero.dangerWash : theme.onHero.solid, opacity: locating ? 0.6 : 1 }]}
       >
-        <Text style={[styles.clockButtonLabel, { color: clockedIn ? theme.onHero.text : theme.onHero.solidText }]}>
+        <Text style={[styles.clockButtonLabel, { color: clockedIn ? theme.onHero.dangerWashText : theme.onHero.solidText }]}>
           {clockedIn ? 'Clock Out' : locating ? 'Locating…' : 'Clock In'}
         </Text>
       </Pressable>

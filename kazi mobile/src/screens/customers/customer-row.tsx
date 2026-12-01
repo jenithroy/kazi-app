@@ -112,5 +112,5 @@ const styles = StyleSheet.create({
   sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   rightCol: { alignItems: 'flex-end', gap: 5, flexShrink: 0 },
   city: { fontSize: 14, fontWeight: '600' },
-  balance: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  balance: { fontFamily: fontFamily.medium, fontSize: 10.5 },
 });

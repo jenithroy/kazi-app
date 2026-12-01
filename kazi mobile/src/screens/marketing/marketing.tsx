@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { useToast } from '@/components/toast/toast-provider';
@@ -13,6 +14,7 @@ import { useModulePresentation } from '@/components/tab-bar/use-own-tab';
 import { useBackHandler } from '@/lib/use-back-handler';
 import { useScrollTop } from '@/lib/use-scroll-top';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { fontFamily } from '@/theme';
 import { useTheme } from '@/theme/theme-provider';
 import { useAddEntry, useEntries, useRemoveEntry, useRestoreEntry, useUpdateEntry } from '@/data/marketing/hooks';
 import { MONTHS_SHORT, TODAY } from '@/data/marketing/mock';
@@ -26,8 +28,10 @@ import { MonthGrid } from './month-grid';
 export function Marketing() {
   const theme = useTheme();
   const toast = useToast();
-  const { can } = useAuth();
+  const { can, messengerTab } = useAuth();
   const canEdit = can('marketing');
+  // The leads inbox moved here from More; it needs the same Leads grant as before.
+  const canLeads = messengerTab('leads');
   // A tab for this position means this screen is a root destination, so the
   // header's back chevron would have nothing to go back to.
   const { showBack, bottomInset } = useModulePresentation('marketing');
@@ -123,6 +127,23 @@ export function Marketing() {
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: 100 + bottomInset }]}>
         <PermissionNotice section="marketing" />
+        {canLeads ? (
+          <Pressable
+            onPress={() => router.push('/leads-chat')}
+            accessibilityRole="button"
+            accessibilityLabel="Open the leads chat"
+            style={[styles.leadsCard, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
+          >
+            <View style={[styles.leadsIcon, { backgroundColor: theme.accentWash }]}>
+              <Icon name="message-circle" size={18} color={theme.accent} />
+            </View>
+            <View style={styles.leadsText}>
+              <Text style={[styles.leadsTitle, { color: theme.textPrimary }]}>Leads chat</Text>
+              <Text style={[styles.leadsNote, { color: theme.textSecondary }]}>Enquiries and auto replies</Text>
+            </View>
+            <Icon name="chevron-right" size={17} color={theme.textSecondary} />
+          </Pressable>
+        ) : null}
         {/* Month | List used to sit in the header beside the bell and avatar and
             squeezed the title down to "Market…"; it is a view switch for the
             page, so it lives at the top of the page. */}
@@ -180,6 +201,11 @@ export function Marketing() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  leadsCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, padding: 14 },
+  leadsIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  leadsText: { flex: 1, gap: 2 },
+  leadsTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
+  leadsNote: { fontFamily: fontFamily.regular, fontSize: 12.5 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 20, paddingBottom: 100, gap: 16 },
   // The calendar's two blocks used to be a fragment, so `content`'s gap sat

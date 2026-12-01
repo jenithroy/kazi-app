@@ -90,8 +90,6 @@ export const MORE_MODULES: ModuleEntry[] = [
   { id: 'employees-hr', label: 'Employees & HR', route: '/employees-hr', icon: 'clipboard', blurb: 'Staff registry, pay and roles', group: 'people' },
   { id: 'customers', label: 'Customers', route: '/customers', icon: 'users', blurb: 'Accounts and contacts', group: 'people' },
   { id: 'marketing', label: 'Marketing', route: '/module/marketing', icon: 'send', blurb: 'Campaigns and leads', group: 'marketing' },
-  // The customer conversations from Instagram and Reddit, with the auto replies. The Leads permission is checked on the page itself.
-  { id: 'leads-chat', label: 'Leads chat', route: '/leads-chat', icon: 'message-circle', blurb: 'Enquiries and auto replies', group: 'marketing', access: 'leads' },
   // The website's Marketing > Reddit Leads: no section of its own, so it follows Marketing.
   { id: 'reddit-leads', label: 'Reddit leads', route: '/reddit-leads', icon: 'search', blurb: 'People asking for a manufacturer', group: 'marketing', access: ['marketing'] },
   { id: 'admin-panel', label: 'Admin panel', route: '/admin-panel', icon: 'shield', blurb: 'Access and roles', group: 'system' },

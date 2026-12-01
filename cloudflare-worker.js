@@ -1,12 +1,11 @@
 // Cloudflare Worker: Meta Messenger & Nabil Bank Webhook (Supabase REST)
 //
 // NOTE: this file is not referenced by wrangler.jsonc (which deploys
-// worker/index.js) nor by bank-webhook-worker/wrangler.toml. Its bank half
-// duplicates bank-webhook-worker/src/index.js. Kept in step so no code here
+// worker/index.js) nor by any other config. Its bank half is an old copy of
+// what worker/lib/bankWebhook.js now does. Kept in step so no code here
 // still writes to Firestore, but it is a candidate for deletion.
 
 const MY_VERIFY_TOKEN = "kazi_messenger_verify_token";
-const PAGE_ACCESS_TOKEN = "EAAOIc42t2PYBRtZCtZA82ZBycZCrRGOBeFc7lYiOs3IESzCZB1zkKdDItOA5EPNKzbUlrjmyvKbVVt6nLpRqVoH4lYMExaHnVODZAe6WrR5oSyGzhCCzaKTQhwdsfzhZBSzzLxQ2HzbvDEtZBgw3ERKVCpJWI6ZCDQd04AQQRQGojLN9TnybZCDoATbyP5ZBuWAGvYA5u7MT2QZAddvSoxJ72Dxe6TUJ8NvyAujL5blEDMNIhbZBTRgg8w9MRv7mfgvSTeSIA0SaPZCraoD4lM9mbUtdvbBDsZD";
 const FIREBASE_PROJECT_ID = "kazi-manufacturing";
 
 export default {
@@ -36,10 +35,10 @@ export default {
       // 2a. Handle Nabil Bank Webhook Route
       if (url.pathname === "/bank-webhook") {
         const authHeader = request.headers.get("authorization");
-        const secretKey = env.WEBHOOK_SECRET_KEY || "WEBHOOK_SECRET_KEY";
+        const secretKey = env.WEBHOOK_SECRET_KEY;
         const expectedToken = `Bearer ${secretKey}`;
 
-        if (!authHeader || authHeader !== expectedToken) {
+        if (!secretKey || !authHeader || authHeader !== expectedToken) {
           console.warn("Unauthorized bank webhook access attempt");
           return new Response("Unauthorized", { status: 401 });
         }
@@ -148,7 +147,7 @@ export default {
                   console.error("Failed to reach Supabase:", dbErr.message);
                 }
 
-                const accessToken = env.PAGE_ACCESS_TOKEN || PAGE_ACCESS_TOKEN;
+                const accessToken = env.PAGE_ACCESS_TOKEN;
                 const metaUrl = `https://graph.facebook.com/v19.0/me/messages?access_token=${accessToken}`;
                 const autoReplyPayload = {
                   recipient: { id: senderId },

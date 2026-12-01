@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { HeaderAccount } from '@/components/ui/header-account';
 import { Icon } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
@@ -28,6 +29,9 @@ export interface LeadsListViewProps {
   onChangeSort: (sort: LeadSort) => void;
   /** Leaves the Leads page (the header's back chevron). */
   onBack: () => void;
+  /** Set when the inbox failed to load; shows the error with a retry. */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 const SORT_STYLE: Record<LeadSort, { icon: 'zap' | 'clock'; label: string; next: LeadSort; hint: string }> = {
@@ -44,6 +48,8 @@ export function LeadsListView({
   refreshing,
   onRefresh,
   onOpen,
+  error,
+  onRetry,
   sort,
   onChangeSort,
   onBack,
@@ -102,7 +108,9 @@ export function LeadsListView({
 
       {tabStrip ? (
         <View style={styles.tabRow}>
-          {tabStrip}
+          {/* The strip takes the width the sort button leaves. Its own wrapper is sized to its content, and its two equal-width
+              tabs have nothing to share without a width: the whole control collapsed into a sliver and the tabs were gone. */}
+          <View style={styles.tabStripSlot}>{tabStrip}</View>
           <Pressable
             onPress={() => onChangeSort(SORT_STYLE[sort].next)}
             accessibilityRole="button"
@@ -147,6 +155,13 @@ export function LeadsListView({
           <View style={styles.loading}>
             <ActivityIndicator color={theme.textSecondary} />
           </View>
+        ) : error && leads.length === 0 ? (
+          <View style={styles.empty}>
+            <Icon name="alert-triangle" size={22} color={theme.dangerWashText} />
+            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>Couldn’t load the lead inbox</Text>
+            <Text style={[styles.emptyNote, { color: theme.textSecondary }]}>{error}</Text>
+            {onRetry ? <Button label="Try again" variant="secondary" onPress={onRetry} /> : null}
+          </View>
         ) : visible.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="cpu" size={22} color={theme.textSecondary} />
@@ -174,6 +189,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingRight: 20,
   },
+  tabStripSlot: { flex: 1, minWidth: 0 },
   sortButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -213,7 +229,8 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   content: {
-    padding: 16,
+    // 20 at the sides, like Team's list and the header: at 16 the rows changed width every time you switched tabs.
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 100,
     gap: 10,
@@ -228,6 +245,7 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
     paddingHorizontal: 24,
   },
+  emptyTitle: { fontFamily: fontFamily.semibold, fontSize: 15, textAlign: 'center' },
   emptyNote: {
     fontSize: 13,
     textAlign: 'center',

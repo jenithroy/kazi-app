@@ -5,7 +5,6 @@
  */
 import { useRef } from "react";
 import Select from "../../Select";
-import { Seg } from "../../EditCard";
 import { Icons, cn } from "../../ui";
 import { advance, thenAdvance } from "../flow";
 import { useCurrency } from "../../../context/CurrencyContext";
@@ -32,11 +31,6 @@ export function Pick({ id, label, value, options, onChange, disabled, invalid, s
  */
 export function Pair({ children }) {
   return <div className="fe-what"><div className="fe-what-in">{children}</div></div>;
-}
-
-/** A short choice between two or three things, one pill split in parts (Out | In). The arrow keys change it. */
-export function Toggle({ label, value, options, onChange, disabled, className }) {
-  return <Seg label={label} value={value} options={options} onChange={onChange} disabled={disabled} className={cn("fe-seg", className)} />;
 }
 
 /** A line of text. */

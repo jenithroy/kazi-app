@@ -20,6 +20,15 @@ export function RegionTag({ value }) {
   return <span className={`kb-tag ${id === "uk" ? "kb-tag--info" : "kb-tag--good"}`}>{regionLabel(id)}</span>;
 }
 
+/** The ID column. `of(row)` reads a row's ID; `drop` is how soon a narrow table lets the column go. */
+const idColumn = (of, drop) => ({
+  id: "code", label: "ID", width: 104, drop, sort: (r) => of(r) || "",
+  render: (r) => (of(r) ? <span className="dt-clip dt-id" title={of(r)}>{of(r)}</span> : <Blank />),
+});
+
+/** The line under a name. A table too narrow for the ID column says the ID here instead, before the rest. */
+const underName = (code, rest, dropped) => (code && dropped.has("code") ? <><span className="dt-id">{code}</span>{rest ? ` · ${rest}` : ""}</> : rest || undefined);
+
 function Thumb({ url, name }) {
   return <span className="dt-thumb" aria-hidden="true">{url ? <img src={url} alt="" loading="lazy" /> : initialsOf(name)}</span>;
 }
@@ -35,13 +44,9 @@ export function StockTable({ rows, loading, canEdit, onOpen, activeId, empty }) 
   const columns = useMemo(() => [
     {
       id: "item", label: "Item", grow: true, min: 170, max: 400, sort: (r) => (r.row.item || "").toLowerCase(),
-      render: (r) => (
-        <TwoLine
-          main={r.row.item}
-          sub={<>{r.row.itemId ? <span className="dt-id">{r.row.itemId}</span> : null}{r.row.category ? `${r.row.itemId ? " · " : ""}${r.row.category}` : ""}</>}
-        />
-      ),
+      render: (r, { dropped }) => <TwoLine main={r.row.item} sub={underName(r.row.itemId, r.row.category, dropped)} />,
     },
+    idColumn((r) => r.row.itemId, 3.5),
     { id: "open", label: "Opening", width: 84, align: "end", drop: 6, first: "desc", sort: (r) => r.opening, render: (r) => <span className="dt-num dt-dim">{fmtQty(r.opening)}</span> },
     { id: "in", label: "In", width: 84, align: "end", drop: 5, first: "desc", sort: (r) => r.inTotal, render: (r) => <span className={`dt-num ${r.inTotal ? "dt-good" : "dt-dim"}`}>{fmtQty(r.inTotal)}</span> },
     { id: "out", label: "Out", width: 84, align: "end", drop: 4, first: "desc", sort: (r) => r.outTotal, render: (r) => <span className={`dt-num ${r.outTotal ? "dt-bad" : "dt-dim"}`}>{fmtQty(r.outTotal)}</span> },
@@ -86,13 +91,9 @@ export function CostTable({ rows, economics, loading, onOpen, activeId, empty })
   const columns = useMemo(() => [
     {
       id: "item", label: "Item", grow: true, min: 170, max: 400, sort: (r) => (r.row.item || "").toLowerCase(),
-      render: (r) => (
-        <TwoLine
-          main={r.row.item}
-          sub={<>{r.row.itemId ? <span className="dt-id">{r.row.itemId}</span> : null}{r.row.category ? `${r.row.itemId ? " · " : ""}${r.row.category}` : ""}</>}
-        />
-      ),
+      render: (r, { dropped }) => <TwoLine main={r.row.item} sub={underName(r.row.itemId, r.row.category, dropped)} />,
     },
+    idColumn((r) => r.row.itemId, 2),
     {
       id: "cost", label: "Cost a piece", width: 132, align: "end", sort: (r) => r.cost.cogs,
       render: (r, { compact }) => (r.cost.cogs > 0 ? (
@@ -146,8 +147,9 @@ export function FabricTable({ rows, loading, onOpen, activeId, empty }) {
   const columns = useMemo(() => [
     {
       id: "name", label: "Fabric", grow: true, min: 170, max: 400, sort: (r) => (r.name || "").toLowerCase(),
-      render: (r) => <TwoLine lead={<Thumb url={r.swatchImageUrl} name={r.name} />} main={r.name} sub={r.composition || "No composition"} />,
+      render: (r, { dropped }) => <TwoLine lead={<Thumb url={r.swatchImageUrl} name={r.name} />} main={r.name} sub={underName(r.code, r.composition || "No composition", dropped)} />,
     },
+    idColumn((r) => r.code, 3),
     { id: "gsm", label: "GSM", width: 72, align: "end", drop: 4, first: "desc", sort: (r) => (r.gsm == null ? null : Number(r.gsm)), render: (r) => (r.gsm != null ? <span className="dt-num">{r.gsm}</span> : <Blank />) },
     { id: "price", label: "Price / kg", width: 112, align: "end", drop: 2, first: "desc", sort: (r) => (r.pricePerKg == null ? null : Number(r.pricePerKg)), render: (r) => (r.pricePerKg != null ? <span className="dt-num">{priceText(cur, r.pricePerKg)}</span> : <Blank />) },
     { id: "status", label: "Status", width: 112, render: (r) => <span className={`kb-tag kb-tag--${FABRIC_TONE[r.status] || "good"}`}>{r.status || "In Stock"}</span> },
@@ -208,8 +210,9 @@ export function SampleTable({ rows, loading, onOpen, activeId, empty }) {
   const columns = useMemo(() => [
     {
       id: "name", label: "Sample", grow: true, min: 170, max: 400, sort: (r) => (r.name || "").toLowerCase(),
-      render: (r) => <TwoLine lead={<Thumb url={r.photo_url} name={r.name} />} main={r.name} sub={r.product_type || undefined} />,
+      render: (r, { dropped }) => <TwoLine lead={<Thumb url={r.photo_url} name={r.name} />} main={r.name} sub={underName(r.code, r.product_type, dropped)} />,
     },
+    idColumn((r) => r.code, 2),
     { id: "stage", label: "Stage", width: 92, sort: (r) => r.stage || "", render: (r) => <span className="kb-tag">{r.stage || "Proto"}</span> },
     { id: "status", label: "Status", width: 112, sort: (r) => r.status || "", render: (r) => <span className={`kb-tag${SAMPLE_TONE[r.status] ? ` kb-tag--${SAMPLE_TONE[r.status]}` : ""}`}>{r.status || "Pending"}</span> },
     {

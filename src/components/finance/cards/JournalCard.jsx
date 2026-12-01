@@ -37,6 +37,7 @@ export default function JournalCard({ entry, onClose }) {
   const mode = useRef("close");
   const creating = !entry;
   const editable = canEditTab("journal");
+  const fromBank = Boolean(entry?.bankTxnId);             // made from a bank line: the amount and the bank's side stay as the bank has them
   const { form, set, reset, dirty } = useCardForm(() => (creating ? { ...emptyJournal(startDate()), region } : fromEntry(entry)));
   const [saved, setSaved] = useState("");
 
@@ -93,13 +94,13 @@ export default function JournalCard({ entry, onClose }) {
     <div className="fn-flow" ref={root} {...flow}>
       <DateField id={`${uid}-date`} role="journal-date" label="Date" value={form.date} onChange={thenAdvance((v) => set({ date: v }))} disabled={!editable} required />
       <Field label="Amount" htmlFor={`${uid}-amt`}>
-        <NumberInput id={`${uid}-amt`} unit="NPR" value={form.amountNPR} placeholder="0" disabled={!editable} onChange={(e) => set({ amountNPR: e.target.value })} />
+        <NumberInput id={`${uid}-amt`} unit="NPR" value={form.amountNPR} placeholder="0" disabled={!editable || fromBank} onChange={(e) => set({ amountNPR: e.target.value })} />
       </Field>
       <Field label="Debit (Dr)" htmlFor={`${uid}-dr`}>
-        <Select id={`${uid}-dr`} label="Debit account" value={form.debitAccount} onChange={thenAdvance((v) => set({ debitAccount: v }))} options={withCurrent(form.debitAccount)} disabled={!editable} searchPlaceholder="Search accounts" />
+        <Select id={`${uid}-dr`} label="Debit account" value={form.debitAccount} onChange={thenAdvance((v) => set({ debitAccount: v }))} options={withCurrent(form.debitAccount)} disabled={!editable || (fromBank && entry.debitAccount === "Nabil Bank")} searchPlaceholder="Search accounts" />
       </Field>
       <Field label="Credit (Cr)" htmlFor={`${uid}-cr`}>
-        <Select id={`${uid}-cr`} label="Credit account" value={form.creditAccount} onChange={thenAdvance((v) => set({ creditAccount: v }))} options={withCurrent(form.creditAccount)} disabled={!editable} searchPlaceholder="Search accounts" />
+        <Select id={`${uid}-cr`} label="Credit account" value={form.creditAccount} onChange={thenAdvance((v) => set({ creditAccount: v }))} options={withCurrent(form.creditAccount)} disabled={!editable || (fromBank && entry.creditAccount === "Nabil Bank")} searchPlaceholder="Search accounts" />
       </Field>
       {advance && (
         <Field label="Customer or supplier" htmlFor={`${uid}-party`} wide hint="Advances are kept for each customer or supplier, so say whose this is.">
@@ -137,7 +138,7 @@ export default function JournalCard({ entry, onClose }) {
         ["Credit", <span key="c">{typeOf.get(form.creditAccount) ? <Tag>{typeOf.get(form.creditAccount)}</Tag> : "—"}</span>],
         ...(!creating ? [["Posted by", (entry.createdBy || "").trim() || "—"], ["On", show(entry.date)]] : []),
       ]} />
-      <p className="ec-note ec-wide">Ctrl + Enter saves and starts the next one.</p>
+      <p className="ec-note ec-wide">{fromBank ? "Made from a bank line, so the amount stays as the bank has it." : "Ctrl + Enter saves and starts the next one."}</p>
     </div>
   );
 

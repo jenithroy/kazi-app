@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 18, padding: 15, gap: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   cardTitle: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  dayTotals: { fontFamily: fontFamily.mono, fontSize: 9.5, flexShrink: 0 },
+  dayTotals: { fontFamily: fontFamily.medium, fontSize: 9.5, flexShrink: 0 },
   tableHead: { flexDirection: 'row', borderBottomWidth: 1, paddingBottom: 6 },
   thParticulars: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
   thNum: { width: 70, textAlign: 'right', fontFamily: fontFamily.medium, fontSize: 11.5 },

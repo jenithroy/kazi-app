@@ -104,7 +104,6 @@ export function InvoiceRow({ invoice: v, index, showFx, onPress }: InvoiceRowPro
               <Text style={[styles.chipText, { color: theme.warningWashText }]}>No PAN</Text>
             </View>
           ) : null}
-          <View style={styles.flex1} />
           <Text style={[styles.due, tabularNums, { color: late ? theme.dangerWashText : theme.textSecondary }]} numberOfLines={1}>
             {due}
           </Text>

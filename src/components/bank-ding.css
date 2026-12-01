@@ -1,0 +1,25 @@
+/* The card that comes up with the bank ding (BankDing.jsx). Bottom right, above pages and pop-ups. */
+.kding {
+  position: fixed; right: 20px; bottom: 20px; z-index: 1200;
+  width: min(340px, calc(100vw - 40px)); padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 4px;
+  background: #fff; color: #0a1c14;
+  border: 1px solid rgba(15, 46, 34, .14); border-left: 4px solid #1f6e4c; border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(10, 28, 20, .18);
+  animation: fadein .25s ease both;
+}
+.kding--out { border-left-color: #c4654a; }
+.kding-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kding-title { font-size: 15px; font-weight: 700; color: #1f6e4c; font-variant-numeric: tabular-nums; }
+.kding--out .kding-title { color: #a84f36; }
+.kding-x { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .6; cursor: pointer; }
+.kding-x:hover { opacity: 1; background: rgba(127, 127, 127, .14); }
+.kding-note { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kding-sub { font-size: 12px; opacity: .7; }
+.kding-allow { align-self: flex-start; margin-top: 4px; padding: 5px 10px; border: 1px solid rgba(127, 127, 127, .35); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.kding-allow:hover { background: rgba(127, 127, 127, .12); }
+
+:root[data-theme="dark"] .kding { background: #17211d; color: #e4efe9; border-color: rgba(255, 255, 255, .12); border-left-color: #5ab98a; box-shadow: 0 12px 32px rgba(0, 0, 0, .5); }
+:root[data-theme="dark"] .kding--out { border-left-color: #e08a70; }
+:root[data-theme="dark"] .kding-title { color: #7dd3a8; }
+:root[data-theme="dark"] .kding--out .kding-title { color: #eb9b83; }

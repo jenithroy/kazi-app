@@ -6,6 +6,7 @@ import { isNative } from "../utils/native";
 import useActivityLog from "../hooks/useActivityLog";
 import { useApplyTheme } from "../hooks/useTheme";
 import Spotlight from "./Spotlight";
+import BankDing from "./BankDing";
 import { PersonProvider } from "./profile/PersonProvider";
 import { ChatHost, ChatProvider } from "./chat/ChatProvider";
 import { ShareProvider } from "./share/ShareProvider";
@@ -82,6 +83,9 @@ function AppLayout({ children }) {
       {/* Reads ?tour= off whatever page it lands on. Mounted here so no page
           has to know it exists beyond putting data-tour on one element. */}
       <Spotlight />
+
+      {/* A ding and a card when money goes into or out of the bank, while the site is open on a computer. */}
+      <BankDing />
     </div>
   );
 }

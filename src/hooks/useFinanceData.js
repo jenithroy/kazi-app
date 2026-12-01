@@ -22,12 +22,12 @@ import { DEFAULT_ACCOUNTS, SEED_PURCHASES, labourRatePerUnit } from "../lib/fina
 
 const COLLECTIONS = [
   "finance_payroll", "finance_expenses", "finance_purchases", "vat_bills", "employees", "journal_entries",
-  "accounts", "invoices", "bank_transactions", "orders", "order_costs", "production", "inventory",
+  "accounts", "invoices", "bank_transactions", "orders", "order_costs", "production", "inventory", "payments",
 ];
 
 const EMPTY = {
   payroll: [], employees: [], expenses: [], purchases: [], vatBills: [], entries: [], accounts: [], invoices: [],
-  bankTxns: [], orders: [], orderCosts: {}, inventoryItems: [], labourRate: null,
+  bankTxns: [], payments: [], orders: [], orderCosts: {}, inventoryItems: [], labourRate: null,
 };
 
 const byDateDesc = (a, b) => (b.date || "").localeCompare(a.date || "");
@@ -67,6 +67,7 @@ export default function useFinanceData() {
     next.employees = read.employees.filter((e) => e.status !== "Inactive");
     next.payroll = read.finance_payroll;
     next.bankTxns = [...read.bank_transactions].sort(byDateDesc);
+    next.payments = read.payments;
     const expRows = [...read.finance_expenses].sort(byDateDesc);
     next.expenses = expRows;
 

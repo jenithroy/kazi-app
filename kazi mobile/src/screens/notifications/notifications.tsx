@@ -142,7 +142,8 @@ export function Notifications() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 16, paddingBottom: 40, gap: 18 },
+  // 20 at the sides, like the header and the filter chips above it (it was 16, so the list stood wider than everything else).
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 18 },
   markAll: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
   group: { gap: 8 },
   groupLabel: {

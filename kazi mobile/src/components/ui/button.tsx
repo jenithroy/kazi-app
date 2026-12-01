@@ -79,6 +79,13 @@ export function Button({
     },
   }[variant];
 
+  // A disabled FILLED button used to be the same fill at 50% opacity: on a light surface a mint button with a pale label came
+  // out at 1.5:1 ("Save DST file" before there is a design). It takes a flat neutral fill and a secondary-ink label instead.
+  const filled = variant === 'primary' || variant === 'danger';
+  const flatDisabled = disabled && filled;
+  const background = flatDisabled ? theme.draftWash : palette.background;
+  const textColor = flatDisabled ? theme.textSecondary : palette.text;
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -89,11 +96,11 @@ export function Button({
         {
           height,
           borderRadius,
-          backgroundColor: palette.background,
+          backgroundColor: background,
           borderWidth: palette.border ? 1 : 0,
           borderColor: palette.border,
           boxShadow: !isDisabled ? (palette as { boxShadow?: string }).boxShadow : undefined,
-          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+          opacity: disabled && !flatDisabled ? 0.5 : pressed ? 0.85 : 1,
           width: fullWidth ? '100%' : undefined,
         },
         style,
@@ -103,7 +110,7 @@ export function Button({
         <Spinner size={size === 'default' ? 17 : 14} color={palette.text} trackColor="rgba(255,255,255,0.3)" />
       ) : (
         <View style={styles.content}>
-          <Text style={[styles.label, { color: palette.text, fontSize }]} numberOfLines={1}>
+          <Text style={[styles.label, { color: textColor, fontSize }]} numberOfLines={1}>
             {label}
           </Text>
         </View>

@@ -112,7 +112,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 7,
+    columnGap: 7,
+    rowGap: 4,
   },
   deltaChip: {
     flexDirection: 'row',

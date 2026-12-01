@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   movementTitle: { fontSize: 14, fontWeight: '600' },
   movementAmount: { fontSize: 14, fontWeight: '600', flexShrink: 0 },
   movementRef: { flex: 1, fontFamily: fontFamily.mono, fontSize: 10.5 },
-  movementBalance: { fontFamily: fontFamily.mono, fontSize: 10.5, flexShrink: 0 },
+  movementBalance: { fontFamily: fontFamily.medium, fontSize: 10.5, flexShrink: 0 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   linkThumb: { width: 38, height: 46, borderRadius: 10, borderWidth: 1, flexShrink: 0 },
   linkName: { fontSize: 13.5, fontWeight: '600' },

@@ -68,6 +68,7 @@ export async function saveDoc({ tab, form, editingId, plan, profile, region }) {
         taxableAmtNPR:  taxableAmt,
         vatAmountNPR:   applyVAT ? vatAmt : 0,
         totalNPR:       total,
+        ...(tab === "invoice" ? { salesReturnAmt: Number(form.salesReturnAmt) || 0 } : {}),
         updatedBy:      profile?.name || "Unknown",
         updatedAt:      new Date().toISOString(),
         ...customerLink,
@@ -122,12 +123,13 @@ export async function saveDoc({ tab, form, editingId, plan, profile, region }) {
         vatAmountNPR:   applyVAT ? vatAmt : 0,
         totalNPR:       total,
         amountPaid:     0,
+        salesReturnAmt: Number(form.salesReturnAmt) || 0,
         region:         form.region || region,
         createdBy:      profile?.name || "Unknown",
         ...customerLink,
       };
       // Strip fields irrelevant to this doc type
-      if (tab !== "invoice")   { delete record.applyVAT; delete record.dueDate; delete record.paymentTerms; delete record.amountPaid; delete record.relatedChallan; delete record.relatedQuotation; delete record.paymentType; delete record.bankName; delete record.customerId; }
+      if (tab !== "invoice")   { delete record.applyVAT; delete record.dueDate; delete record.paymentTerms; delete record.amountPaid; delete record.relatedChallan; delete record.relatedQuotation; delete record.paymentType; delete record.bankName; delete record.customerId; delete record.salesReturnAmt; }
       if (tab !== "challan")   { delete record.vehicleNo; delete record.driverName; delete record.routeFrom; delete record.routeTo; }
       if (tab !== "quotation") { delete record.validUntil; delete record.terms; }
       const saved = await insertRow(meta.coll, record);

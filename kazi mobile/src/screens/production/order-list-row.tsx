@@ -29,7 +29,13 @@ export function OrderListRow({ order, index, onPress }: OrderListRowProps) {
   const tint = AVATAR_TINTS[index % AVATAR_TINTS.length];
   const dimmed = order.status === 'cancelled' || order.status === 'completed';
   const priority = priorityOf(order);
-  const segments = STAGES.map((_, i) => ({ weight: 1, color: i <= idx ? stage.bar : theme.draftWash }));
+  // Light mode: the stage's pastel `bar` colour on the 6% `draftWash` track measured 1.1-1.6:1, so early stages hardly showed.
+  // There the fill is the stage's solid `dot` colour and the track a visible edge tone; dark keeps what it had.
+  const light = theme.scheme === 'light';
+  const segments = STAGES.map((_, i) => ({
+    weight: 1,
+    color: i <= idx ? (light ? stage.dot : stage.bar) : light ? theme.borderStrong : theme.draftWash,
+  }));
 
   const prioPalette =
     priority === 'urgent'
@@ -93,7 +99,7 @@ const styles = StyleSheet.create({
   sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   qtyCol: { alignItems: 'flex-end', gap: 4, flexShrink: 0 },
   qty: { fontSize: 14.5, fontWeight: '600' },
-  value: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  value: { fontFamily: fontFamily.medium, fontSize: 10.5 },
   bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 10, borderRadius: 999 },
   pillDot: { width: 6, height: 6, borderRadius: 99 },

@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
-import * as Notifications from 'expo-notifications';
+import type { NotificationResponse } from 'expo-notifications';
 import { useRootNavigationState } from 'expo-router';
 
 import { markOneRead } from '@/data/notifications/supabase';
 import { openNotificationLink } from '@/data/notifications/open-notification';
 
-function handle(response: Notifications.NotificationResponse): void {
+import { Notifications } from './notifications-module';
+
+function handle(response: NotificationResponse): void {
   const data = response.notification.request.content.data as { deepLink?: string; id?: string } | undefined;
   if (data?.id) void markOneRead(data.id);
 
@@ -22,20 +24,22 @@ function handle(response: Notifications.NotificationResponse): void {
  */
 export function usePushResponseListener(): void {
   useEffect(() => {
+    if (!Notifications) return;
     const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();
   }, []);
 
   const navState = useRootNavigationState();
   useEffect(() => {
-    if (!navState?.key) return;
+    const notifications = Notifications;
+    if (!notifications || !navState?.key) return;
     // The root Stack resolving (auth) vs (app) is not the same moment the
     // (app) group's own tab navigator has finished mounting underneath it —
     // routerReady here can fire a beat before the link's screen has anywhere
     // real to land, which is what a blank screen on a cold-start tap was.
     // Same fix, same reasoning as `use-push-registration.ts`'s 600ms wait.
     const timer = setTimeout(() => {
-      Notifications.getLastNotificationResponseAsync()
+      notifications.getLastNotificationResponseAsync()
         .then((response) => {
           if (!response) return;
           handle(response);

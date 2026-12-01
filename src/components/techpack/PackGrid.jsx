@@ -33,7 +33,7 @@ function Tile({ w, canEdit, onOpen, onEdit }) {
   const cover = coverUrl(pack);
   const scan = !pack.views.some((v) => v.url) && pack.pages.length > 0;       // a photograph of a paper sheet: show its top, not a tiny whole
   const title = packTitle(pack);
-  const meta = [pack.styleNo, pack.season, pack.category].map(oneLine).filter(Boolean);
+  const meta = [pack.code && `ID ${pack.code}`, pack.styleNo, pack.season, pack.category].map(oneLine).filter(Boolean);
   const bits = [pack.colour && oneLine(pack.colour), sizesText(pack.sizes)].filter(Boolean);
   return (
     <article className={cn("tpg-tile", `is-${w.state}`)}>

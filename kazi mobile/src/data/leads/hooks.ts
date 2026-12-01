@@ -31,6 +31,8 @@ export function useLeads(enabled: boolean) {
     queryKey: leadsKeys.list(),
     queryFn: api.fetchLeads,
     enabled,
+    // Without the bot's address there is nothing to retry: it used to sit on "Loading…" for several seconds first.
+    retry: api.isLeadsBotConfigured ? 2 : false,
     refetchInterval: enabled ? LIST_POLL_MS : false,
   });
 }

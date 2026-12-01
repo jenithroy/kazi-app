@@ -24,6 +24,8 @@ export function BudgetTabs({ active, pending, onChange }: BudgetTabsProps) {
       {TABS.map((t) => {
         const on = active === t.id;
         const count = pending[t.id];
+        // The selected tab's count badge uses `selectedBadge`, not `onDark.accent`: that is the pale mint made for dark surfaces,
+        // and white text on it measured 1.8:1 in light mode.
         return (
           <Pressable
             key={t.id}
@@ -32,8 +34,8 @@ export function BudgetTabs({ active, pending, onChange }: BudgetTabsProps) {
           >
             <Text style={[styles.label, { color: on ? theme.selectedText : theme.textPrimary }]}>{t.label}</Text>
             {count > 0 ? (
-              <View style={[styles.badge, { backgroundColor: on ? theme.onDark.accent : theme.warning }]}>
-                <Text style={[styles.badgeText, tabularNums, { color: on ? theme.accentText : theme.warningText }]}>{count}</Text>
+              <View style={[styles.badge, { backgroundColor: on ? theme.selectedBadge : theme.warning }]}>
+                <Text style={[styles.badgeText, tabularNums, { color: on ? theme.selectedBadgeText : theme.warningText }]}>{count}</Text>
               </View>
             ) : null}
           </Pressable>

@@ -51,7 +51,7 @@ export function Changelog() {
             title={privateRepo ? 'Changelog unavailable' : 'Couldn’t load commits'}
             message={
               privateRepo
-                ? 'The repository is private, so the app can’t read its commits directly. This needs a server-side feed before it can work.'
+                ? 'The list of changes isn’t available in the app yet. Ask the system admin if you need to know what was changed.'
                 : String((error as Error)?.message ?? 'Check your connection and try again.')
             }
           />

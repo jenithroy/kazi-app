@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   chipLabel: { fontFamily: fontFamily.medium, fontSize: 12.5 },
   totalBox: { borderRadius: 12, borderWidth: 1, padding: 12, gap: 3 },
   totalLine: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  totalMeta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  totalMeta: { fontFamily: fontFamily.medium, fontSize: 10.5 },
   footer: { paddingTop: 4 },
   save: { height: 54 },
 });

@@ -248,6 +248,7 @@ export function readPack(row) {
     customerId: r.customerId ? str(r.customerId) : "",
     brand: str(r.brand),
     name: str(r.name),
+    code: str(r.code),
     styleNo: str(r.styleNo),
     season: str(r.season),
     specDate: str(r.specDate).slice(0, 10),
@@ -286,7 +287,7 @@ export function blankPack({ customer = null, today = "", styleNo = "", market = 
     id: "", legacy: false,
     customerId: customer?.id ? str(customer.id) : "",
     brand: str(customer?.name),
-    name: "", styleNo, season: "", specDate: str(today).slice(0, 10), category: "Menswear", productType: "", market,
+    name: "", code: "", styleNo, season: "", specDate: str(today).slice(0, 10), category: "Menswear", productType: "", market,
     designerName: "", description: "", colour: "",
     sizes: sortSizes(sizes), refSize: defaultRefSize(sortSizes(sizes)), measureUnit: "cm",
     headerLines: [{ label: "Fit", value: "" }, { label: "Length", value: "" }],
@@ -322,6 +323,7 @@ export function packPayload(pack) {
     line: readLine(p.line),
   }));
   return {
+    code: str(pack.code).trim() || null,                  // no two library entries may share one (migration 0077); empty is no ID
     styleNo: str(pack.styleNo).trim(),
     name: str(pack.name).trim(),
     product_type: str(pack.productType).trim(),
@@ -445,7 +447,7 @@ export function missingWords(c) {
 /** What a search box matches a pack on: name, reference, brand, collection, colour, category, material names. */
 export function searchText(pack, customer) {
   return [
-    pack.name, pack.styleNo, pack.brand, customer?.name, pack.season, pack.colour, pack.category, pack.productType,
+    pack.name, pack.code, pack.styleNo, pack.brand, customer?.name, pack.season, pack.colour, pack.category, pack.productType,
     ...pack.materials.map((m) => m.name),
   ].map(str).join(" ").toLowerCase();
 }

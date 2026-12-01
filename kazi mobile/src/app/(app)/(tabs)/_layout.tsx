@@ -98,6 +98,7 @@ export default function TabsLayout() {
         tabBar={renderTabBar}
       >
         <Tabs.Screen name="index" />
+        <Tabs.Screen name="chat" />
         <Tabs.Screen name="tasks" />
         <Tabs.Screen name="inventory" />
         <Tabs.Screen name="finance" />

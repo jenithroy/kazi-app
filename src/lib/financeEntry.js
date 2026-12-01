@@ -6,7 +6,7 @@
  * on the card and in the row). Where a row is stricter than its card it says so below: those are slips that are easy to make on one
  * line and costly afterwards (a purchase with no amount, or an amount of nothing, still takes up a bill number).
  */
-import { emptyExpense, emptyJournal, emptyBankTxn } from "./financeWrites";
+import { emptyExpense, emptyJournal } from "./financeWrites";
 import { isAdvanceEntry } from "./finance";
 import { emptyPurchaseForm } from "../components/PurchaseRowGroup";
 import { BANK_NAMES } from "../utils/billing.jsx";
@@ -119,19 +119,6 @@ export function purchaseProblem(f, stockNames = new Set()) {
   if (stockNames.has(f.item.trim().toLowerCase())) {
     return { field: "item", full: true, message: `“${f.item.trim()}” is a stock item: put its quantity in the full form, so the stock goes up.` };
   }
-  return null;
-}
-
-/* ── Bank ─────────────────────────────────────────────────────────── */
-
-export const blankBank = (date) => ({ date, description: "", type: "Debit", amount: "" });
-
-export const bankForm = (f) => ({ ...emptyBankTxn(f.date), description: f.description, amount: stripAmount(f.amount), type: f.type });
-
-export function bankProblem(f) {
-  if (!f.date) return { field: "date", message: "Pick the transaction date." };
-  if (amountOf(f.amount) === null) return { field: "amount", message: "Enter the amount." };
-  if (!f.description.trim()) return { field: "description", message: "Say what the transaction was." };
   return null;
 }
 

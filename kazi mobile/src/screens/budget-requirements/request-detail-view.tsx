@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   gap5: { gap: 5 },
   eyebrow: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amountValue: { fontFamily: fontFamily.semibold, fontSize: 32, letterSpacing: -0.03 * 32, lineHeight: 32 },
-  amountSub: { fontFamily: fontFamily.mono, fontSize: 11 },
+  amountSub: { fontFamily: fontFamily.medium, fontSize: 11 },
   divider: { height: 1 },
   statusLine: { fontSize: 13, lineHeight: 13 * 1.45 },
   decideRow: { flexDirection: 'row', gap: 10 },

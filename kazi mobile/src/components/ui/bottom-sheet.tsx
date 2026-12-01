@@ -220,7 +220,9 @@ export function BottomSheet({
         {/* A form's own fields are the whole reason someone opens a sheet, so
             the keyboard has to push the sheet up rather than bury them under
             it — `keyboardStyle` pads this container by the keyboard's height. */}
-        <Animated.View style={[styles.root, keyboardStyle]}>
+        {/* `paddingTop` keeps the sheet below the status bar. With the keyboard up there is only the room above it, and a sheet
+            that asked for 700dp used to overflow upward: its title and Close button ended up under the status bar. */}
+        <Animated.View style={[styles.root, { paddingTop: insets.top + 8 }, keyboardStyle]}>
           <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
             <Pressable style={[StyleSheet.absoluteFill, styles.backdrop]} onPress={requestClose} />
           </Animated.View>
@@ -281,6 +283,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.xl + 4,
     borderTopRightRadius: radii.xl + 4,
     overflow: 'hidden',
+    // Shrinks to the room that is left (above the keyboard, below the status bar) instead of overflowing the top of the screen;
+    // the content inside already scrolls.
+    flexShrink: 1,
   },
   header: {
     alignItems: 'center',

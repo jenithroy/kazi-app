@@ -10,9 +10,6 @@ import { EmptyNote } from "../../bento/Bento";
 import { Icons } from "../../ui";
 import FinPane from "../FinPane";
 import BankCard from "../cards/BankCard";
-import BankEntry, { BANK_NEEDS } from "../entry/BankEntry";
-import { fits } from "../entry/EntryRow";
-import useFlash, { useHiddenNote } from "../entry/useFlash";
 import { useFin, emptyWords } from "../FinanceContext";
 import { Chip, ExportButton, Foot, FootSum, NameCell, plural, useMoney, usePhoneRows } from "../parts";
 import { bankText, isBankCredit } from "../../../lib/finance";
@@ -26,7 +23,6 @@ export default function BankTab() {
   const canEdit = canEditTab("bank");
   const [query, setQuery] = useState("");
   const [card, setCard] = useState(null);
-  const [fresh, flash] = useFlash();                        // the transaction just typed into the row at the top
 
   useEffect(() => {
     newRef.current = canEdit ? () => setCard({ id: null }) : null;
@@ -46,7 +42,6 @@ export default function BankTab() {
   ], []);
   const tf = useTabFilters(defs, found);
   const shown = tf.rows;
-  useHiddenNote(fresh, bankTxns, shown);                    // a record just typed in that the search or a filter hides is said so
   const sum = (list) => list.reduce((s, t) => s + Number(t.amount ?? 0), 0);
   const totalIn = sum(shown.filter(isBankCredit));
   const totalOut = sum(shown.filter((t) => !isBankCredit(t)));
@@ -65,7 +60,7 @@ export default function BankTab() {
       id: "what", label: "Description", grow: true, min: 160, max: 560, sort: (t) => bankText(t).toLowerCase(),
       render: (t, { dropped }) => (
         <NameCell
-          main={bankText(t) || "Bank transaction"} rest={t.description && t.remarks ? String(t.remarks).replace(/\s+/g, " ").trim() : ""}
+          main={bankText(t) || "Bank transaction"} rest={t.description && t.remarks && t.description !== t.remarks ? String(t.remarks).replace(/\s+/g, " ").trim() : ""}
           extra={[dropped.has("when") && show(t.date)]}
         />
       ),
@@ -121,8 +116,7 @@ export default function BankTab() {
           className="fn-dense" label="Bank transactions" rows={capped} rowKey={(t) => t.id} columns={columns}
           defaultSort={{ id: "when", dir: "desc" }} onOpen={(t) => setCard({ id: t.id })}
           rowLabel={(t) => `Open the ${isBankCredit(t) ? "money in" : "money out"} of ${money(Number(t.amount) || 0)} on ${show(t.date)}`}
-          activeKey={card?.id || undefined} loading={loading} flashKey={fresh}
-          entry={canEdit ? (c) => (fits(c, BANK_NEEDS) ? <BankEntry ctx={c} onSaved={flash} /> : null) : undefined}
+          activeKey={card?.id || undefined} loading={loading}
           empty={<EmptyNote icon={<Icons.Wallet size={22} sw={1.5} />}>{bankTxns.length === 0 ? empty : "Nothing matches that."}</EmptyNote>}
         />
         {more}

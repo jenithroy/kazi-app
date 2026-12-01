@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   itemSub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amountWrap: { alignItems: 'flex-end', gap: 2, flexShrink: 0 },
   amount: { fontSize: 16, fontWeight: '600' },
-  amountSub: { fontFamily: fontFamily.mono, fontSize: 10 },
+  amountSub: { fontFamily: fontFamily.medium, fontSize: 10 },
   bottomLine: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   priorityChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 24, paddingHorizontal: 9, borderRadius: 8, borderWidth: 1 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 1.5 },
