@@ -60,6 +60,7 @@
     "web": "expo start --web",
     "inspect:firestore": "node scripts/inspect-firestore.mjs",
     "check:work-rules": "node scripts/check-work-rules.mjs",
+    "check:payroll-math": "node scripts/check-payroll-math.mjs",
     "lint": "expo lint"
   },
   "private": true

@@ -1,11 +1,12 @@
 import type { Account, BankTransaction, Expense, ExpenseCategory, ExpenseCategoryId, ExpenseSource, JournalEntry, OrderCosts, VatBill } from './types';
+import { themedList } from '@/theme/pastel';
 
 /**
  * The reference's 15 `EXPENSE_CATEGORIES`, in its order. `label` is the exact
  * string the live `finance_expenses.category` stores, so the web app and mobile
  * read the same rows back into the same bucket.
  */
-export const CATEGORIES: ExpenseCategory[] = [
+const CATEGORIES_LIGHT: ExpenseCategory[] = [
   { id: 'utilities', label: 'Utilities', tag: 'UTL', bg: '#F7EEDA', fg: '#7A5709' },
   { id: 'rent-lease', label: 'Rent / Lease', tag: 'RNT', bg: '#F1EEE5', fg: '#3B4F47' },
   { id: 'salaries', label: 'Salaries', tag: 'SAL', bg: '#E2F6EC', fg: '#0E5E43' },
@@ -22,6 +23,7 @@ export const CATEGORIES: ExpenseCategory[] = [
   { id: 'miscellaneous', label: 'Miscellaneous', tag: 'MSC', bg: '#F1EEE5', fg: '#3B4F47' },
   { id: 'other', label: 'Other', tag: 'OTH', bg: '#EDEAE0', fg: '#5B6C64' },
 ];
+export const CATEGORIES = themedList(CATEGORIES_LIGHT);
 
 /** The category record for an id, falling back to `Other` rather than undefined. */
 export function expenseCategory(id: ExpenseCategoryId | string): ExpenseCategory {

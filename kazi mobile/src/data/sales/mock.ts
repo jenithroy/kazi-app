@@ -1,5 +1,6 @@
 import type { AvatarTint } from '@/components/ui/avatar';
 import type { Order, Stage, StageHistoryEntry, StageId } from './types';
+import { themedList } from '@/theme/pastel';
 
 /**
  * The ten stages, in order, with the exact `stage_config` names the website
@@ -7,7 +8,7 @@ import type { Order, Stage, StageHistoryEntry, StageId } from './types';
  * mint (finishing/QC) → dark (out the door), so a glance at the rail reads as
  * progress.
  */
-export const STAGES: Stage[] = [
+const STAGES_LIGHT: Stage[] = [
   { id: 'received', label: 'Order Received', short: 'Received', dot: '#8C9A92', bg: '#F1EEE5', fg: '#3B4F47', bar: '#C7CEC9' },
   { id: 'sourcing', label: 'Fabric Sourcing', short: 'Sourcing', dot: '#8C9A92', bg: '#F1EEE5', fg: '#3B4F47', bar: '#B7BFB9' },
   { id: 'cutting', label: 'Cutting', short: 'Cutting', dot: '#B98514', bg: '#F7EEDA', fg: '#7A5709', bar: '#E4C778' },
@@ -19,6 +20,7 @@ export const STAGES: Stage[] = [
   { id: 'shipped', label: 'Shipped', short: 'Shipped', dot: '#1B3A30', bg: '#DDE5E0', fg: '#0F241D', bar: '#2E5648' },
   { id: 'delivered', label: 'Delivered', short: 'Delivered', dot: '#0D1F19', bg: '#DDE5E0', fg: '#0F241D', bar: '#0D1F19' },
 ];
+export const STAGES = themedList(STAGES_LIGHT);
 
 export const STAGE_IDS: StageId[] = STAGES.map((s) => s.id);
 export const stageIndex = (id: StageId) => STAGE_IDS.indexOf(id);

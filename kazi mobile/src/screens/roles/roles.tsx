@@ -44,7 +44,7 @@ export function Roles() {
 
   if (isLoading) {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader title="Roles & Duties" subtitle="Who is in each role" rightSlot={<HeaderAccount size="sm" />} />
         <View style={styles.center}>
           <ActivityIndicator color={theme.accent} />
@@ -55,7 +55,7 @@ export function Roles() {
 
   if (isError && !data) {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader title="Roles & Duties" subtitle="Who is in each role" rightSlot={<HeaderAccount size="sm" />} />
         <View style={styles.errorWrap}>
           <EmptyState icon="wifi-off" title="Couldn’t load roles" message={`${String((error as Error)?.message ?? 'Check your connection')}. Check your connection and try again.`} />
@@ -66,7 +66,7 @@ export function Roles() {
   }
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Roles & Duties"
         subtitle="Who’s in each role"

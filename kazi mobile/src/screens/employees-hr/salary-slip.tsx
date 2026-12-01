@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   },
   headerTextWrap: { flex: 1, gap: 3, minWidth: 0 },
   headerTitle: { color: '#E9F1EC', fontFamily: fontFamily.semibold, fontSize: 15 },
-  headerMeta: { color: 'rgba(233,241,236,0.6)', fontFamily: fontFamily.mono, fontSize: 10.5 },
+  headerMeta: { color: 'rgba(233,241,236,0.6)', fontFamily: fontFamily.medium, fontSize: 11.5 },
   closeButton: {
     width: 34,
     height: 34,

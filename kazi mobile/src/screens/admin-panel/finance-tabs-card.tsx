@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: radii.lg, borderWidth: 1, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 14, paddingHorizontal: 14 },
   title: { flex: 1, fontFamily: fontFamily.semibold, fontSize: 14 },
-  note: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  note: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 14 },
   rowLabel: { flex: 1, fontFamily: fontFamily.regular, fontSize: 14, minWidth: 0 },
 });

@@ -39,10 +39,20 @@ export function FabricsView({ fabrics, query, onOpen }: FabricsViewProps) {
     );
   }
 
+  // Rows of two, each cell an equal share of the row. (A wrapping row of `48%` cells left the grid a few pixels short of the
+  // right margin, and let two neighbours end at different heights.) A lone last card keeps its half of the row.
+  const rows: Fabric[][] = [];
+  for (let i = 0; i < fabrics.length; i += 2) rows.push(fabrics.slice(i, i + 2));
+
   return (
     <View style={styles.grid}>
-      {fabrics.map((f, index) => (
-        <FabricCard key={f.id} fabric={f} index={index} onPress={() => onOpen(f)} />
+      {rows.map((pair, r) => (
+        <View key={pair[0].id} style={styles.row}>
+          {pair.map((f, i) => (
+            <FabricCard key={f.id} fabric={f} index={r * 2 + i} onPress={() => onOpen(f)} />
+          ))}
+          {pair.length === 1 ? <View style={styles.cell} /> : null}
+        </View>
       ))}
     </View>
   );
@@ -106,10 +116,11 @@ function FabricCard({ fabric, index, onPress }: { fabric: Fabric; index: number;
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  // Two per row: `48%` leaves the 12px gap without measuring the container.
-  cell: { width: '48%' },
-  card: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
+  grid: { gap: 12 },
+  row: { flexDirection: 'row', gap: 12 },
+  // Two per row, an equal share each; the row stretches both to the taller one and the card fills its cell.
+  cell: { flex: 1 },
+  card: { flex: 1, borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   swatch: { width: '100%', aspectRatio: 1.25 },
   swatchEmpty: { alignItems: 'center', justifyContent: 'center' },
   text: { padding: 11, gap: 5 },

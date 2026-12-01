@@ -23,7 +23,9 @@ export function Switch({ value, onValueChange }: SwitchProps) {
   }, [value, progress]);
 
   const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [theme.border, theme.accent]),
+    // Off is a solid mid-grey in light mode: the translucent `borderStrong` was 1.35:1 against the light page, so an off switch
+    // looked disabled. (Dark keeps the glass edge, which reads fine there.)
+    backgroundColor: interpolateColor(progress.value, [0, 1], [theme.scheme === 'light' ? theme.draftDot : theme.borderStrong, theme.accent]),
   }));
 
   const knobStyle = useAnimatedStyle(() => ({

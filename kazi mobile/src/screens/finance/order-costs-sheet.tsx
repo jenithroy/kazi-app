@@ -130,14 +130,14 @@ export function OrderCostsSheet({
 }
 
 const styles = StyleSheet.create({
-  sub: { fontFamily: fontFamily.mono, fontSize: 11, marginBottom: 4 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5, marginBottom: 4 },
   summary: { borderRadius: radii.md, borderWidth: 1, padding: 12, gap: 6, marginBottom: 4 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   summaryLabel: { fontSize: 12.5 },
   summaryLabelStrong: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
   profitRow: { borderTopWidth: 1, paddingTop: 8, marginTop: 2 },
   group: { gap: 7 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   rupeeSign: { fontFamily: fontFamily.mono, fontSize: 14 },
   amountInput: { flex: 1, fontSize: 20, fontWeight: '600', letterSpacing: -0.02 * 20, padding: 0 },

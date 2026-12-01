@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { HeaderAccount } from '@/components/ui/header-account';
 import { Icon } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
@@ -11,6 +12,7 @@ import { byRecency, byValueThenRecency, leadPreview } from '@/data/leads/format'
 import type { Lead, LeadConvoId } from '@/data/leads/types';
 
 import { LeadRow } from './lead-row';
+import { useDockInset } from '@/components/tab-bar/tab-bar-visibility';
 
 export type LeadSort = 'value' | 'recency';
 
@@ -22,6 +24,9 @@ export interface LeadsListViewProps {
   refreshing: boolean;
   onRefresh: () => void;
   onOpen: (convo: LeadConvoId) => void;
+  /** Why the inbox could not be read, when it could not. Shown instead of "No conversations yet", which would not be true. */
+  error?: string | null;
+  onRetry?: () => void;
   /** Lifted to `Chat` — this view unmounts while a conversation is open, so its own state would reset on every back navigation. */
   sort: LeadSort;
   onChangeSort: (sort: LeadSort) => void;
@@ -41,9 +46,12 @@ export function LeadsListView({
   refreshing,
   onRefresh,
   onOpen,
+  error,
+  onRetry,
   sort,
   onChangeSort,
 }: LeadsListViewProps) {
+  const dock = useDockInset();
   const theme = useTheme();
   const scrollRef = useScrollTop();
   const [searching, setSearching] = useState(false);
@@ -70,7 +78,7 @@ export function LeadsListView({
     <View style={styles.flex}>
       <ScreenHeader
         title="Chat"
-        subtitle={loading ? 'Loading…' : `${leads.length} lead${leads.length === 1 ? '' : 's'}`}
+        subtitle={loading ? 'Loading…' : error && leads.length === 0 ? 'Could not load' : `${leads.length} lead${leads.length === 1 ? '' : 's'}`}
         showBack={false}
         rightSlot={
           // `leading` rather than a wrapper of our own, so search sits in the
@@ -97,7 +105,9 @@ export function LeadsListView({
 
       {tabStrip ? (
         <View style={styles.tabRow}>
-          {tabStrip}
+          {/* The strip takes the width the sort button leaves. Its own wrapper is sized to its content, and its two equal-width
+              tabs have nothing to share without a width: the whole control collapsed into a sliver and the tabs were gone. */}
+          <View style={styles.tabStripSlot}>{tabStrip}</View>
           <Pressable
             onPress={() => onChangeSort(SORT_STYLE[sort].next)}
             accessibilityRole="button"
@@ -111,7 +121,7 @@ export function LeadsListView({
       ) : null}
 
       {searching ? (
-        <View style={[styles.searchBarWrap, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
+        <View style={[styles.searchBarWrap, { backgroundColor: theme.screen, borderBottomColor: theme.border }]}>
           <View style={[styles.searchBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Icon name="search" size={16} color={theme.textSecondary} />
             <TextInput
@@ -134,13 +144,20 @@ export function LeadsListView({
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 100 + dock }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >
         {loading && leads.length === 0 ? (
           <View style={styles.loading}>
             <ActivityIndicator color={theme.textSecondary} />
+          </View>
+        ) : error && leads.length === 0 ? (
+          <View style={styles.empty}>
+            <Icon name="alert-triangle" size={22} color={theme.dangerWashText} />
+            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>Couldn’t load the lead inbox</Text>
+            <Text style={[styles.emptyNote, { color: theme.textSecondary }]}>{error}</Text>
+            {onRetry ? <Button label="Try again" variant="secondary" onPress={onRetry} /> : null}
           </View>
         ) : visible.length === 0 ? (
           <View style={styles.empty}>
@@ -169,6 +186,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingRight: 20,
   },
+  tabStripSlot: { flex: 1, minWidth: 0 },
   sortButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -208,7 +226,8 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   content: {
-    padding: 16,
+    // 20 at the sides, like Team's list and the header: at 16 the rows changed width every time you switched tabs.
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 100,
     gap: 10,
@@ -223,6 +242,7 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
     paddingHorizontal: 24,
   },
+  emptyTitle: { fontFamily: fontFamily.semibold, fontSize: 15, textAlign: 'center' },
   emptyNote: {
     fontSize: 13,
     textAlign: 'center',

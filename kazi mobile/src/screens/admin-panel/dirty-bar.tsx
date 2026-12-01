@@ -78,8 +78,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   meta: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10.5,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   discard: {
     height: 40,

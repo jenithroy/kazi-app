@@ -99,7 +99,7 @@ export function Usage() {
   const nothingYet = daily.length === 0;
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title="Usage & Activity" subtitle="Who's using the ERP" rightSlot={<HeaderAccount size="sm" />} />
       <FilterChips chips={RANGE_CHIPS} active={range} onChange={setRange} />
 

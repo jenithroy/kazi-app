@@ -109,10 +109,10 @@ const styles = StyleSheet.create({
   // Taller than the fabric swatch: a garment sketch is a portrait drawing.
   sketch: { width: '100%', aspectRatio: 0.85 },
   sketchEmpty: { alignItems: 'center', justifyContent: 'center', gap: 6 },
-  sketchHint: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.08 * 9, textTransform: 'uppercase' },
+  sketchHint: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   text: { padding: 11, gap: 3 },
-  style: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.06 * 10 },
+  style: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.06 * 10 },
   name: { fontFamily: fontFamily.semibold, fontSize: 13.5, letterSpacing: -0.01 * 13.5 },
   meta: { fontSize: 11.5, textTransform: 'capitalize' },
-  sizes: { fontFamily: fontFamily.mono, fontSize: 10, marginTop: 1 },
+  sizes: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: 1 },
 });

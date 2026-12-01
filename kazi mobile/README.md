@@ -71,8 +71,8 @@ npx tsc --noEmit
 
 ## Current Progress
 
-This app is a port of the website and is **not at parity** with it: it is a snapshot from mid-October 2026, in places older, and some
-of its writes do not match what the shared database now expects. Three pages are missing (Leaderboard, Embroidery Digitizer, Meta Ads),
-and the memo's attendance rules start on **2026-12-01**, which needs a new build in everyone's hands (there is no over-the-air update).
+This app is a port of the website and is **not fully at parity** with it: it is a snapshot from mid-October 2026 with the early-November
+attendance, overtime, Leaderboard and pay changes brought across. Meta Ads is missing, and running payroll stays on the website. The memo's
+attendance rules start on **2026-11-04**, which needs a new build in everyone's hands (there is no over-the-air update).
 
 What is done, what is not and in what order: [BUILD_PLAN.md](BUILD_PLAN.md).

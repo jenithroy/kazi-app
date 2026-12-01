@@ -15,6 +15,7 @@ import type {
   Quotation,
   QuotationStatus,
 } from './types';
+import { themedList, themedMap } from '@/theme/pastel';
 
 /** Design-tool-editable defaults in the source file — pinned here since the mobile app has no settings panel for them. */
 export const VAT_RATE = 13;
@@ -41,14 +42,15 @@ export const ACCOUNTS: Account[] = [
   { id: 'nabil', code: '1027', label: 'Nabil 2210' },
 ];
 
-export const PILL: Record<InvoiceStatus, { label: string; bg: string; fg: string; dot: string; accent: string }> = {
+const PILL_LIGHT: Record<InvoiceStatus, { label: string; bg: string; fg: string; dot: string; accent: string }> = {
   accepted: { bg: '#F1EEE5', fg: '#3B4F47', dot: '#8C9A92', label: 'Accepted', accent: '#DCD6C8' },
   collected: { bg: '#E2F6EC', fg: '#0E5E43', dot: '#22A97A', label: 'Collected', accent: '#5FD2A0' },
   cancelled: { bg: '#F8E7DF', fg: '#8E4327', dot: '#C0603C', label: 'Cancelled', accent: '#C0603C' },
 };
+export const PILL = themedMap(PILL_LIGHT);
 
 /** The 6-state IRD status model (item 14). */
-export const INVOICE_PILL: Record<InvoiceStatusFull, { label: string; bg: string; fg: string; dot: string; accent: string }> = {
+const INVOICE_PILL_LIGHT: Record<InvoiceStatusFull, { label: string; bg: string; fg: string; dot: string; accent: string }> = {
   Draft: { bg: '#EDEAE0', fg: '#5B6C64', dot: '#8C9A92', label: 'Draft', accent: '#DCD6C8' },
   Sent: { bg: '#F1EEE5', fg: '#3B4F47', dot: '#8C9A92', label: 'Sent', accent: '#DCD6C8' },
   Partial: { bg: '#F7EEDA', fg: '#7A5709', dot: '#DBB55C', label: 'Partial', accent: '#DBB55C' },
@@ -56,15 +58,17 @@ export const INVOICE_PILL: Record<InvoiceStatusFull, { label: string; bg: string
   Overdue: { bg: '#F8E7DF', fg: '#8E4327', dot: '#C0603C', label: 'Overdue', accent: '#C0603C' },
   Cancelled: { bg: '#F8E7DF', fg: '#8E4327', dot: '#C0603C', label: 'Cancelled', accent: '#C0603C' },
 };
+export const INVOICE_PILL = themedMap(INVOICE_PILL_LIGHT);
 
 /** IRD rule: a tax invoice above this NPR value must carry the buyer's PAN. */
 export const PAN_REQUIRED_ABOVE_NPR = 50000;
 
-export const METHODS: { id: PaymentMethod; label: string; badge: string; badgeBg: string; badgeFg: string }[] = [
+const METHODS_LIGHT: { id: PaymentMethod; label: string; badge: string; badgeBg: string; badgeFg: string }[] = [
   { id: 'cash', label: 'Cash', badge: 'CRV', badgeBg: '#F1EEE5', badgeFg: '#3B4F47' },
   { id: 'bank', label: 'Bank', badge: 'BRV', badgeBg: '#E2F6EC', badgeFg: '#0E5E43' },
   { id: 'credit', label: 'Credit', badge: 'CN', badgeBg: '#F7EEDA', badgeFg: '#7A5709' },
 ];
+export const METHODS = themedList(METHODS_LIGHT);
 
 export const seedInvoices: Invoice[] = [
   {
@@ -164,7 +168,7 @@ export const QUOTATION_TERMS_DEFAULT =
   '1. Prices valid for 30 days.\n2. 50% advance, 50% on delivery.\n3. Delivery within 2–4 weeks.';
 
 /** Status → pill colours, keyed by label (shared by challan + quotation). Tones match the invoice `PILL`. */
-export const DOC_STATUS_PILL: Record<string, { bg: string; fg: string; dot: string }> = {
+const DOC_STATUS_PILL_LIGHT: Record<string, { bg: string; fg: string; dot: string }> = {
   Draft: { bg: '#F1EEE5', fg: '#3B4F47', dot: '#8C9A92' },
   Sent: { bg: '#F7EEDA', fg: '#7A5709', dot: '#DBB55C' },
   Dispatched: { bg: '#F7EEDA', fg: '#7A5709', dot: '#DBB55C' },
@@ -173,6 +177,7 @@ export const DOC_STATUS_PILL: Record<string, { bg: string; fg: string; dot: stri
   Rejected: { bg: '#F8E7DF', fg: '#8E4327', dot: '#C0603C' },
   Cancelled: { bg: '#F8E7DF', fg: '#8E4327', dot: '#C0603C' },
 };
+export const DOC_STATUS_PILL = themedMap(DOC_STATUS_PILL_LIGHT);
 
 export const seedChallans: Challan[] = [
   {

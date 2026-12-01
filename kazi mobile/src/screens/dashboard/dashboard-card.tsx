@@ -16,6 +16,7 @@ import { useScrollTop } from '@/lib/use-scroll-top';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
+import { useDockInset } from '@/components/tab-bar/tab-bar-visibility';
 
 export interface DashboardCardProps {
   title: string;
@@ -63,6 +64,7 @@ export interface DashboardScrollProps {
 export function DashboardScroll({ isRefetching, onRefresh, loading, children }: DashboardScrollProps) {
   const theme = useTheme();
   const scrollRef = useScrollTop();
+  const dock = useDockInset();
 
   if (loading) {
     return (
@@ -75,7 +77,7 @@ export function DashboardScroll({ isRefetching, onRefresh, loading, children }: 
   return (
     <ScrollView
       ref={scrollRef}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 32 + dock }]}
       refreshControl={
         <RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={theme.accent} />
       }
@@ -120,7 +122,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   meta: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
 });

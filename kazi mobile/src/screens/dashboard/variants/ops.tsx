@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   rowMeta: {
-    fontFamily: fontFamily.mono,
+    fontFamily: fontFamily.medium,
     fontSize: 12,
   },
 });

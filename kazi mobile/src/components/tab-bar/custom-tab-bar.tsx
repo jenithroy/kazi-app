@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect } from 'react';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
@@ -7,8 +7,9 @@ import { useAuth } from '@/auth/auth-context';
 import { tabLayoutFor } from '@/auth/tab-layout';
 import { prefetchTab } from '@/data/prefetch';
 import { useTheme } from '@/theme/theme-provider';
-import { fontFamily, radii } from '@/theme';
+import { fontFamily } from '@/theme';
 import { duration, easeOut } from '@/theme/motion';
+import { GlassPane } from '@/components/ui/glass-pane';
 import {
   BillingIcon,
   ChatIcon,
@@ -22,7 +23,7 @@ import {
   type NavIconProps,
 } from '@/components/ui/icon';
 
-import { useTabBarHidden } from './tab-bar-visibility';
+import { useSetDockHeight, useTabBarHidden } from './tab-bar-visibility';
 
 // Rendered via `Tabs`' `tabBar` prop, which replaces React Navigation's
 // default bar entirely (unlike `layout`, which wraps the whole navigator
@@ -130,9 +131,13 @@ function TabCell({ focused, label, Icon, onPress, onPressIn }: TabCellProps) {
 }
 
 export function CustomTabBar({ state, navigation, insets }: CustomTabBarProps) {
-  const theme = useTheme();
   const { canView, profile, role } = useAuth();
   const hidden = useTabBarHidden();
+  const setDock = useSetDockHeight();
+
+  // Tell the screens how much of the bottom the dock covers, and that it is gone when it goes (they pad by it).
+  const onLayout = useCallback((event: LayoutChangeEvent) => setDock(event.nativeEvent.layout.height), [setDock]);
+  useEffect(() => () => setDock(0), [setDock]);
 
   const activeName = state.routes[state.index]?.name;
 
@@ -148,59 +153,62 @@ export function CustomTabBar({ state, navigation, insets }: CustomTabBarProps) {
   // otherwise sit on top of a second bottom row.
   if (hidden) return null;
 
+  // A floating dock: one rounded pane that lies OVER the screen. The bar around it is empty and lets touches through, so
+  // content scrolls underneath and runs to the very bottom, with no strip of background behind the dock. (It used to sit in the
+  // layout, which ended the content in a straight line above it.) Because the pane has no blur on a phone and content passes
+  // beneath it, it is nearly opaque: a see-through one would show the text going by.
   return (
-    <View
-      style={[
-        styles.bar,
-        {
-          backgroundColor: theme.surface,
-          borderTopColor: theme.border,
-          paddingBottom: insets.bottom + 10,
-        },
-      ]}
-    >
-      {slots.map(({ name, route }) => {
-        const isFocused = name === activeName;
-        const IconComponent = TAB_ICONS[name] ?? MoreIcon;
-        const label = TAB_LABELS[name] ?? name;
+    <View pointerEvents="box-none" onLayout={onLayout} style={[styles.bar, { paddingBottom: insets.bottom > 0 ? insets.bottom - 6 : 12 }]}>
+      <GlassPane tone="strong" shadow="raised" radius={26} style={styles.pane}>
+        {slots.map(({ name, route }) => {
+          const isFocused = name === activeName;
+          const IconComponent = TAB_ICONS[name] ?? MoreIcon;
+          const label = TAB_LABELS[name] ?? name;
 
-        const onPress = () => {
-          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!isFocused && !event.defaultPrevented) {
-            navigation.navigate(route.name);
-          }
-        };
+          const onPress = () => {
+            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
 
-        return (
-          <TabCell
-            key={route.key}
-            focused={isFocused}
-            label={label}
-            Icon={IconComponent}
-            onPress={onPress}
-            // Warms the tab's reads while the finger is still down. Skipped for
-            // the tab you are already on, which has nothing to arrive at.
-            onPressIn={isFocused ? undefined : () => prefetchTab(name)}
-          />
-        );
-      })}
+          return (
+            <TabCell
+              key={route.key}
+              focused={isFocused}
+              label={label}
+              Icon={IconComponent}
+              onPress={onPress}
+              // Warms the tab's reads while the finger is still down. Skipped for
+              // the tab you are already on, which has nothing to arrive at.
+              onPressIn={isFocused ? undefined : () => prefetchTab(name)}
+            />
+          );
+        })}
+      </GlassPane>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 14,
+    paddingTop: 6,
+  },
+  pane: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 2,
+    padding: 6,
   },
   cell: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: radii.md,
+    borderRadius: 20,
     justifyContent: 'center',
   },
   // Fills the cell behind the icon and label; only its opacity and scale move.
@@ -210,7 +218,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: radii.md,
+    borderRadius: 20,
   },
   cellContent: {
     alignItems: 'center',

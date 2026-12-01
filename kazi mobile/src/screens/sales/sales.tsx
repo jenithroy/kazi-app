@@ -31,7 +31,7 @@ export function Sales() {
   const active = orders.filter((o) => o.stage !== 'delivered').length;
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Sales"
         subtitle={`Pipeline overview · ${active} active`}

@@ -109,7 +109,7 @@ export interface SaveDayStatusInput {
  * Set one staffer's status for one date. Keyed `{date}_{staffId}` exactly as the
  * web does, and — like the web — the late fields are cleared whenever the status
  * moves off Late, so a stale 25% cut can't survive a correction. The cut only
- * exists for days the old rule judged (before 1 December 2026); later days never
+ * exists for days the old rule judged (before 4 November 2026); later days never
  * carry one (`work-rules.ts`).
  */
 export async function saveDayStatus(input: SaveDayStatusInput): Promise<void> {

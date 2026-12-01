@@ -166,11 +166,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   status: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
-    flexShrink: 1,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    flexShrink: 1
   },
   fallbackTitle: {
     flex: 1,

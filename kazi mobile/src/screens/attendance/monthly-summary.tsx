@@ -12,10 +12,12 @@ export interface MonthlySummaryProps {
 
 export function MonthlySummary({ summary, onRaiseCorrection }: MonthlySummaryProps) {
   const theme = useTheme();
-  // From December 2026 (`work-rules.ts`): lateness is counted in minutes and costs nothing, and every seven unapproved absences cost a
-  // day of salary. Before it, the old allowance of late marks and the quarter-day cut.
-  const memo = summary.rules === 'new';
+  // From the switch day (`work-rules.ts`): lateness is counted in minutes and costs nothing, and every seven unapproved absences cost a
+  // day of salary. Before it, the old allowance of late marks and the quarter-day cut. The month that holds the switch day reads as the
+  // new rules (its absences count from that day) and its deduction note says what each rule took.
+  const memo = summary.rules === 'new' || summary.rules === 'mixed';
   const perDay = summary.absencesPerDay ?? 7;
+  const absences = summary.absencesCounted ?? summary.absentDays;
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}>
@@ -52,7 +54,7 @@ export function MonthlySummary({ summary, onRaiseCorrection }: MonthlySummaryPro
         <View style={styles.row}>
           <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>{memo ? `Absences · ${perDay} cost a day` : 'Absent · unpaid'}</Text>
           <Text style={[styles.rowValue, tabularNums, { color: theme.textPrimary }]}>
-            {memo ? `${summary.absentDays} of ${perDay}` : `${summary.absentDays} day${summary.absentDays === 1 ? '' : 's'}`}
+            {memo ? `${absences} of ${perDay}` : `${summary.absentDays} day${summary.absentDays === 1 ? '' : 's'}`}
           </Text>
         </View>
         <View style={styles.row}>
@@ -95,20 +97,20 @@ const styles = StyleSheet.create({
   gap4: { gap: 4, flex: 1 },
   gap3: { gap: 3 },
   statValue: { fontSize: 24, fontWeight: '600', letterSpacing: -0.02 * 24 },
-  statCaption: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
-  statCaveat: { fontFamily: fontFamily.mono, fontSize: 10, lineHeight: 10 * 1.4 },
+  statCaption: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  statCaveat: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.4 },
   divider: { height: 1 },
   rowsWrap: { gap: 9 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rowLabel: { fontSize: 14 },
   rowValueGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowValue: { fontSize: 14, fontWeight: '600' },
-  rowMeta: { fontFamily: fontFamily.mono, fontSize: 11 },
+  rowMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   deductionCard: { borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   deductionLabel: { fontSize: 13.5, fontWeight: '600' },
   deductionNote: { fontSize: 11.5, opacity: 0.85 },
   deductionValue: { fontSize: 18, fontWeight: '600' },
-  deductionPending: { fontFamily: fontFamily.mono, fontSize: 10.5, textAlign: 'right', lineHeight: 14 },
+  deductionPending: { fontFamily: fontFamily.medium, fontSize: 11.5, textAlign: 'right', lineHeight: 14 },
   correctionButton: { height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   correctionLabel: { fontFamily: fontFamily.semibold, fontSize: 14 },
 });

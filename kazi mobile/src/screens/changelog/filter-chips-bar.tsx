@@ -1,7 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/theme/theme-provider';
-import { fontFamily } from '@/theme';
+import { FilterChips } from '@/components/ui/filter-chips';
 import type { FilterChipData, FilterKey } from '@/data/changelog/types';
 
 export interface FilterChipsBarProps {
@@ -10,62 +9,20 @@ export interface FilterChipsBarProps {
   onPick: (key: FilterKey) => void;
 }
 
+/** The changelog's category filter: the shared filter control, not a row that scrolls sideways. */
 export function FilterChipsBar({ filters, active, onPick }: FilterChipsBarProps) {
-  const theme = useTheme();
-
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.row}
-      style={[styles.wrap, { borderBottomColor: theme.border, backgroundColor: theme.background }]}
-    >
-      {filters.map((f) => {
-        const on = f.key === active;
-        return (
-          <Pressable
-            key={f.key}
-            onPress={() => onPick(f.key)}
-            style={[
-              styles.chip,
-              { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border },
-            ]}
-          >
-            <Text style={[styles.label, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-            <Text style={[styles.count, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={styles.wrap}>
+      <FilterChips
+        title="Show changes"
+        chips={filters.map((f) => ({ id: f.key, label: f.label, count: f.count }))}
+        active={active}
+        onChange={onPick}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    flexGrow: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: 7,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    height: 34,
-    paddingHorizontal: 13,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  label: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 12.5,
-  },
-  count: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10.5,
-  },
+  wrap: { flexGrow: 0, paddingHorizontal: 20, paddingVertical: 10 },
 });

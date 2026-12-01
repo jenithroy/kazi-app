@@ -205,7 +205,7 @@ export function OrderDetail({
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Order details</Text>
         <View style={styles.factsGrid}>
           {facts.map((f) => (
-            <View key={f.label} style={[styles.factCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
+            <View key={f.label} style={[styles.factCard, { backgroundColor: theme.draftWash, borderColor: theme.border }]}>
               <Text style={[styles.factLabel, { color: theme.textSecondary }]}>{f.label}</Text>
               <Text style={[styles.factValue, tabularNums, { color: theme.textPrimary }]}>{f.value}</Text>
             </View>
@@ -219,7 +219,7 @@ export function OrderDetail({
           <Text style={[styles.mutedNote, { color: theme.textSecondary }]}>No notes yet.</Text>
         ) : (
           order.notes.map((n) => (
-            <View key={n.id} style={[styles.noteCard, { backgroundColor: theme.background, borderColor: theme.border }]}>
+            <View key={n.id} style={[styles.noteCard, { backgroundColor: theme.draftWash, borderColor: theme.border }]}>
               <Text style={[styles.noteBody, { color: theme.textPrimary }]}>{n.body}</Text>
               <Text style={[styles.noteMeta, tabularNums, { color: theme.textSecondary }]}>
                 {n.who} · {when(n.at)}
@@ -234,7 +234,7 @@ export function OrderDetail({
               onChangeText={setNote}
               placeholder="Add a note…"
               placeholderTextColor={theme.textSecondary}
-              style={[styles.noteInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.textPrimary }]}
+              style={[styles.noteInput, { backgroundColor: theme.draftWash, borderColor: theme.border, color: theme.textPrimary }]}
             />
             <Button label="Add" size="small" onPress={submitNote} disabled={!note.trim()} />
           </View>
@@ -251,11 +251,11 @@ const styles = StyleSheet.create({
   alignEnd: { alignItems: 'flex-end' },
   trackerCard: { padding: 16, gap: 14 },
   trackerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  eyebrow: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.12 * 9.5, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   trackerValue: { fontFamily: fontFamily.semibold, fontSize: 18, letterSpacing: -0.015 * 18 },
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   chip: { height: 22, paddingHorizontal: 9, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  chipText: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.08 * 9.5, textTransform: 'uppercase' },
+  chipText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   dueText: { fontSize: 12, flexShrink: 1 },
   section: { padding: 16, gap: 10 },
   sectionTitle: { fontFamily: fontFamily.semibold, fontSize: 15, paddingHorizontal: 0, letterSpacing: -0.01 * 15 },
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   embText: { fontFamily: fontFamily.semibold, fontSize: 13 },
   factsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   factCard: { width: '47%', flexGrow: 1, borderRadius: 14, borderWidth: 1, padding: 12, gap: 5 },
-  factLabel: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.11 * 9, textTransform: 'uppercase' },
+  factLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   factValue: { fontSize: 13.5, fontWeight: '600' },
   histRow: { flexDirection: 'row', gap: 11 },
   histMarkCol: { alignItems: 'center', width: 10 },
@@ -276,10 +276,10 @@ const styles = StyleSheet.create({
   histLine: { width: 1.5, flex: 1, marginTop: 3, minHeight: 14 },
   histText: { flex: 1, gap: 3, paddingBottom: 12 },
   histStage: { fontSize: 13.5, fontFamily: fontFamily.medium },
-  histMeta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  histMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   noteCard: { borderRadius: 12, borderWidth: 1, padding: 11, gap: 5 },
   noteBody: { fontSize: 13, lineHeight: 13 * 1.45 },
-  noteMeta: { fontFamily: fontFamily.mono, fontSize: 9.5 },
+  noteMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   noteInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   noteInput: { flex: 1, height: 44, paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, fontSize: 14 },
 });

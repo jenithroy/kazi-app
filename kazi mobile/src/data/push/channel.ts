@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+
+import { Notifications } from './notifications-module';
 
 export const DEFAULT_CHANNEL_ID = 'default';
 
@@ -14,7 +15,7 @@ export const CHAT_REPLY_ACTION_ID = 'reply';
  * runtime permission at all, yet still need this channel to exist.
  */
 export async function ensureAndroidChannel(): Promise<void> {
-  if (Platform.OS !== 'android') return;
+  if (Platform.OS !== 'android' || !Notifications) return;
   await Notifications.setNotificationChannelAsync(DEFAULT_CHANNEL_ID, {
     name: 'General',
     importance: Notifications.AndroidImportance.HIGH,
@@ -30,6 +31,7 @@ export async function ensureAndroidChannel(): Promise<void> {
  * runs unconditionally alongside it for the same reason.
  */
 export async function ensureChatReplyCategory(): Promise<void> {
+  if (!Notifications) return;
   await Notifications.setNotificationCategoryAsync(CHAT_REPLY_CATEGORY_ID, [
     {
       identifier: CHAT_REPLY_ACTION_ID,

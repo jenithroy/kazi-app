@@ -20,10 +20,18 @@ function failed(where: string, error: { message: string; code?: string }): Error
   return new Error(`${where}: ${error.message}${error.code ? ` [${error.code}]` : ''}`);
 }
 
-/** ISO timestamp at the start of this range, or null for "everything". */
+/**
+ * ISO timestamp at the start of this range, or null for "everything".
+ *
+ * Rounded down to the start of the (UTC) day. This string is part of the query key, and the hooks call this on every render: with
+ * the current time to the millisecond in it, every render asked for a brand-new query, so the Usage screen sat on its spinner
+ * for ever with the phone's processor flat out (and, on live data, sent request after request to the database).
+ */
 export function sinceForRange(range: RangeOption): string | null {
   if (!range.days) return null;
-  return new Date(Date.now() - range.days * 24 * 60 * 60 * 1000).toISOString();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const startOfToday = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  return new Date(startOfToday - range.days * DAY_MS).toISOString();
 }
 
 type Row = Record<string, unknown>;

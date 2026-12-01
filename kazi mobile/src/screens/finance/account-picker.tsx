@@ -72,12 +72,12 @@ export function AccountPicker({ label, value, accounts, onPick, excludeName }: A
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1 },
   value: { flex: 1, fontSize: 15, fontWeight: '600' },
   list: { maxHeight: 240, borderWidth: 1, borderRadius: 14 },
   listContent: { paddingVertical: 4 },
-  groupHeader: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.12 * 9.5, textTransform: 'uppercase', paddingHorizontal: 14, paddingVertical: 6 },
+  groupHeader: { fontFamily: fontFamily.medium, fontSize: 11.5, paddingHorizontal: 14, paddingVertical: 6 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 11 },
   rowText: { fontSize: 13.5, fontWeight: '500' },
 });

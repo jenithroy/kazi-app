@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { useToast } from '@/components/toast/toast-provider';
@@ -7,13 +7,13 @@ import { HeaderAccount } from '@/components/ui/header-account';
 import { Icon } from '@/components/ui/icon';
 import { PermissionNotice } from '@/components/ui/permission-notice';
 import { RiseIn } from '@/components/ui/rise-in';
+import { Segmented } from '@/components/ui/segmented';
 import { isBlocked, ScreenGate } from '@/components/ui/screen-gate';
 import { useModulePresentation } from '@/components/tab-bar/use-own-tab';
 import { useBackHandler } from '@/lib/use-back-handler';
 import { useScrollTop } from '@/lib/use-scroll-top';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { useTheme } from '@/theme/theme-provider';
-import { fontFamily } from '@/theme';
 import { useAddEntry, useEntries, useRemoveEntry, useRestoreEntry, useUpdateEntry } from '@/data/marketing/hooks';
 import { MONTHS_SHORT, TODAY } from '@/data/marketing/mock';
 import type { CalendarEntry, KindFilter, MarketingView, MonthCursor, SelectedDay } from '@/data/marketing/types';
@@ -113,31 +113,28 @@ export function Marketing() {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Marketing"
         subtitle={`${monthEntries.length} planned · ${MONTHS_SHORT[cursor.m]} ${cursor.y}`}
         showBack={showBack}
-        rightSlot={
-          <View style={styles.headerRight}>
-            <View style={[styles.viewTabs, { backgroundColor: theme.draftWash, borderColor: theme.border }]}>
-              <Pressable
-                onPress={() => setView('calendar')}
-                style={[styles.viewTab, { backgroundColor: view === 'calendar' ? theme.surface : 'transparent' }]}
-              >
-                <Text style={[styles.viewTabLabel, { color: view === 'calendar' ? theme.textPrimary : theme.textSecondary }]}>Month</Text>
-              </Pressable>
-              <Pressable onPress={() => setView('list')} style={[styles.viewTab, { backgroundColor: view === 'list' ? theme.surface : 'transparent' }]}>
-                <Text style={[styles.viewTabLabel, { color: view === 'list' ? theme.textPrimary : theme.textSecondary }]}>List</Text>
-              </Pressable>
-            </View>
-            <HeaderAccount size="md" />
-          </View>
-        }
+        rightSlot={<HeaderAccount size="md" />}
       />
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: 100 + bottomInset }]}>
         <PermissionNotice section="marketing" />
+        {/* Month | List used to sit in the header beside the bell and avatar and
+            squeezed the title down to "Market…"; it is a view switch for the
+            page, so it lives at the top of the page. */}
+        <Segmented
+          fill
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'calendar', label: 'Month' },
+            { value: 'list', label: 'List' },
+          ]}
+        />
         {/* Month and List are alternatives in the same frame, so they rise in
             place rather than travelling — the same treatment the attendance
             tabs get. */}
@@ -188,10 +185,6 @@ const styles = StyleSheet.create({
   // The calendar's two blocks used to be a fragment, so `content`'s gap sat
   // between them; wrapped for the transition, they need it here instead.
   viewBody: { gap: 16 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  viewTabs: { flexDirection: 'row', padding: 3, borderRadius: 13, borderWidth: 1, gap: 2 },
-  viewTab: { height: 32, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  viewTabLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
   fab: {
     position: 'absolute',
     right: 20,

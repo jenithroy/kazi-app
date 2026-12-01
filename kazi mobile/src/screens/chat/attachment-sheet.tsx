@@ -53,8 +53,8 @@ export function AttachmentSheet({ visible, onClose, onPick }: AttachmentSheetPro
 const styles = StyleSheet.create({
   actions: { gap: 2 },
   note: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10.5,
-    lineHeight: 10.5 * 1.6,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    lineHeight: 11.5 * 1.6,
   },
 });

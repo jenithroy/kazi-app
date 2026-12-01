@@ -87,9 +87,9 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
   count: { minWidth: 22, paddingHorizontal: 6, height: 20, borderRadius: 99, alignItems: 'center', justifyContent: 'center' },
-  countText: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  countText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   flex1: { flex: 1 },
-  toggle: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  toggle: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   // Closed records read as an archive, not as live work.
   rows: { gap: 12, opacity: 0.62 },
 });

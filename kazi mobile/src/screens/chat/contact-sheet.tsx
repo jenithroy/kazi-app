@@ -183,10 +183,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   role: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   shiftPill: {
     flexDirection: 'row',
@@ -200,10 +198,8 @@ const styles = StyleSheet.create({
   },
   dot: { width: 6, height: 6, borderRadius: 99 },
   shiftText: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   shiftDetail: { fontSize: 12.5 },
   details: { gap: 8 },
@@ -218,16 +214,14 @@ const styles = StyleSheet.create({
   },
   detailText: { flex: 1, gap: 2, minWidth: 0 },
   detailLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.1 * 9.5,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   detailValue: { fontSize: 14.5 },
   locked: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10.5,
-    lineHeight: 10.5 * 1.6,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    lineHeight: 11.5 * 1.6,
   },
   actions: { gap: 2 },
 });

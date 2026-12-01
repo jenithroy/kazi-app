@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
+import { FilterChips } from '@/components/ui/filter-chips';
 import { Money } from '@/components/ui/money';
-import { TextField } from '@/components/ui/text-field';
+import { SearchField } from '@/components/ui/search-field';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
 import type { PurchaseFilter } from '@/data/purchases/types';
@@ -59,23 +60,9 @@ export function ListSummary({
         </Card>
       ) : null}
 
-      <TextField value={search} onChangeText={onSearchChange} placeholder="Search party, category or EXP id" />
+      <SearchField value={search} onChange={onSearchChange} placeholder="Search party, category or EXP id" />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {filters.map((f) => {
-          const on = activeFilter === f.id;
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => onFilterChange(f.id)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <FilterChips chips={filters} active={activeFilter} onChange={onFilterChange} />
     </View>
   );
 }
@@ -87,15 +74,15 @@ const styles = StyleSheet.create({
   },
   wrapInset: { paddingHorizontal: 20 },
   summaryCard: { padding: 17, gap: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  gap5: { gap: 5 },
-  eyebrow: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
-  monthValue: { fontFamily: fontFamily.semibold, fontSize: 28, letterSpacing: -0.025 * 28, lineHeight: 28 },
-  statsRow: { flexDirection: 'row', gap: 16 },
+  // `flex: 1`: the headline amount gets the room left beside the stats as a definite width. Shrink-wrapped, the column came out
+  // narrower than the amount and "रु 23.6L" was cut to "रु 23…." with 400px of the card empty beside it.
+  gap5: { gap: 5, flex: 1, minWidth: 0 },
+  eyebrow: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  // No negative letter-spacing or tight line height here: with them Android measured this headline narrower than it drew, and
+  // "रु 23.6L" was cut to "रु 23…." inside a card that was mostly empty (checked on the phone: without them it is whole).
+  monthValue: { fontFamily: fontFamily.semibold, fontSize: 28 },
+  statsRow: { flexDirection: 'row', gap: 16, flexShrink: 0 },
   statCell: { alignItems: 'flex-end', gap: 3 },
   statValue: { fontSize: 16, fontWeight: '600', lineHeight: 16 },
-  statLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
-  chipsRow: { gap: 7 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
-  chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 10.5, opacity: 0.85 },
+  statLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

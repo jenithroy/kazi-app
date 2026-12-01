@@ -16,6 +16,7 @@ import { liveWrite } from '@/lib/supabase/write';
 import * as live from './supabase';
 import * as writeLive from './supabase-write';
 import * as mock from './mock-api';
+import type { SavedPay } from './types';
 
 export { fetchApprovals, approveMonth } from './mock-api';
 
@@ -26,6 +27,11 @@ export const fetchEmployees = isSupabaseConfigured
 export const fetchPayMonths = isSupabaseConfigured
   ? liveRead('employees-hr/payroll', live.fetchPayMonths)
   : mock.fetchPayMonths;
+
+/** The filed payroll records. None offline: a payroll record is real money paid to a real person, and inventing one would be worse than showing nothing. */
+export const fetchPayrollRecords: () => Promise<SavedPay[]> = isSupabaseConfigured
+  ? liveRead('employees-hr/payroll-records', live.fetchPayrollRecords)
+  : async () => [];
 
 /** Reference data, not a module collection — falls back to the mock list itself. */
 export const fetchPositions = live.fetchPositions;

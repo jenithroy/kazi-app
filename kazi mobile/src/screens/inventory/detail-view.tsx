@@ -52,7 +52,7 @@ export function DetailView({ item, movements, linkedFabric, onBack, onRaisePO, o
   ];
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title={item.name} subtitle={[item.sku, item.supplier].filter(Boolean).join(' · ')} onBack={onBack} />
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
@@ -187,10 +187,10 @@ const styles = StyleSheet.create({
   gap5: { gap: 5 },
   gap2: { gap: 2 },
   alignEnd: { alignItems: 'flex-end' },
-  eyebrow: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   baselineRow: { flexDirection: 'row', alignItems: 'baseline', gap: 7 },
   onHandValue: { fontFamily: fontFamily.semibold, fontSize: 32, letterSpacing: -0.03 * 32 },
-  onHandUnit: { fontFamily: fontFamily.mono, fontSize: 12 },
+  onHandUnit: { fontFamily: fontFamily.medium, fontSize: 12 },
   reorderValue: { fontFamily: fontFamily.semibold, fontSize: 17 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   statusLine: { fontSize: 13, lineHeight: 13 * 1.4 },
@@ -200,12 +200,12 @@ const styles = StyleSheet.create({
   noMoves: { fontSize: 12.5, lineHeight: 12.5 * 1.5 },
   factsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   factCard: { width: '47%', flexGrow: 1, borderRadius: 16, padding: 13, gap: 5 },
-  factLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.11 * 9.5, textTransform: 'uppercase' },
+  factLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   factValue: { fontSize: 14.5, fontWeight: '600' },
   section: { padding: 16, gap: 14 },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   sectionTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  sectionMeta: { fontFamily: fontFamily.mono, fontSize: 11 },
+  sectionMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   movementRow:{ flexDirection: 'row', gap: 12, paddingVertical: 11 },
   movementIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   movementSign: { fontFamily: fontFamily.mono, fontSize: 15, fontWeight: '600' },
@@ -214,9 +214,9 @@ const styles = StyleSheet.create({
   movementTitle: { fontSize: 14, fontWeight: '600' },
   movementAmount: { fontSize: 14, fontWeight: '600', flexShrink: 0 },
   movementRef: { flex: 1, fontFamily: fontFamily.mono, fontSize: 10.5 },
-  movementBalance: { fontFamily: fontFamily.mono, fontSize: 10.5, flexShrink: 0 },
+  movementBalance: { fontFamily: fontFamily.medium, fontSize: 10.5, flexShrink: 0 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   linkThumb: { width: 38, height: 46, borderRadius: 10, borderWidth: 1, flexShrink: 0 },
   linkName: { fontSize: 13.5, fontWeight: '600' },
-  linkMeta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  linkMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

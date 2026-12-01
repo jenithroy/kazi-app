@@ -141,7 +141,7 @@ export function Tasks({ taskId }: TasksProps = {}) {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title="Tasks" subtitle={`${openCount} open`} showBack={showBack} />
 
       <View style={styles.searchWrap}>
@@ -241,7 +241,8 @@ export function Tasks({ taskId }: TasksProps = {}) {
 }
 
 function groupDotColor(theme: ReturnType<typeof useTheme>, status: Task['status']): string {
-  return { blocked: theme.danger, progress: theme.accent, inactive: theme.draftDot, done: theme.onDark.accent }[status];
+  // `done` was `onDark.accent`, the pale mint made for dark surfaces: 1.4:1 on the light page. `accent` works on both.
+  return { blocked: theme.danger, progress: theme.accent, inactive: theme.draftDot, done: theme.accent }[status];
 }
 
 const styles = StyleSheet.create({
@@ -294,8 +295,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   toggleCount: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   list: {
     paddingHorizontal: 20,
@@ -317,14 +318,12 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   groupLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   groupCount: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   groupLine: {
     flex: 1,

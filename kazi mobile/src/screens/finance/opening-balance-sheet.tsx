@@ -49,7 +49,7 @@ export function OpeningBalanceSheet({ visible, accountName, current, onClose, on
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 64, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   rupeeSign: { fontFamily: fontFamily.mono, fontSize: 15 },
   amountInput: { flex: 1, fontSize: 28, fontWeight: '600', letterSpacing: -0.02 * 28, padding: 0 },

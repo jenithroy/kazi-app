@@ -223,11 +223,9 @@ const styles = StyleSheet.create({
   filterInput: { flex: 1, fontSize: 13, padding: 0 },
   bulkRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 2 },
   bulkLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
-    marginRight: 2,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    marginRight: 2
   },
   bulkButton: {
     height: 30,
@@ -239,7 +237,7 @@ const styles = StyleSheet.create({
   },
   bulkButtonLabel: { fontFamily: fontFamily.semibold, fontSize: 12 },
   card: { borderRadius: radii.lg, overflow: 'hidden' },
-  empty: { fontFamily: fontFamily.mono, fontSize: 11, padding: 16 },
+  empty: { fontFamily: fontFamily.medium, fontSize: 11.5, padding: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 13 },
   rowText: { flex: 1, gap: 5, minWidth: 0, alignItems: 'flex-start' },
   rowLabel: { fontFamily: fontFamily.semibold, fontSize: 14 },
@@ -251,8 +249,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  personalLabel: { fontFamily: fontFamily.mono, fontSize: 9 },
+  personalLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   superRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 13 },
-  superNote: { fontFamily: fontFamily.mono, fontSize: 10, lineHeight: 10 * 1.55 },
-  superState: { fontFamily: fontFamily.mono, fontSize: 11 },
+  superNote: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.55 },
+  superState: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

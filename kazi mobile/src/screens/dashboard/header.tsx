@@ -30,7 +30,7 @@ export function DashboardHeader({
     <View
       style={[
         styles.row,
-        { paddingTop: insets.top + 12, backgroundColor: theme.surfaceRaised, borderBottomColor: theme.border },
+        { paddingTop: insets.top + 12 },
       ]}
     >
       <View style={styles.textWrap}>
@@ -40,11 +40,11 @@ export function DashboardHeader({
       <View style={styles.actions}>
         <Pressable
           onPress={onPressNotifications}
-          style={[styles.bellButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[styles.bellButton, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
         >
           <Icon name="bell" size={18} color={theme.textPrimary} />
           {unreadCount > 0 ? (
-            <View style={[styles.badge, { backgroundColor: theme.danger, borderColor: theme.surfaceRaised }]}>
+            <View style={[styles.badge, { backgroundColor: theme.danger, borderColor: theme.background }]}>
               <Text style={styles.badgeText}>{unreadCount}</Text>
             </View>
           ) : null}
@@ -69,7 +69,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   textWrap: {
     gap: 3,
@@ -80,10 +79,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.02 * 22,
   },
   role: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   actions: {
     flexDirection: 'row',
@@ -94,7 +91,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 14,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

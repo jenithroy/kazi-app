@@ -74,8 +74,8 @@ export function TextField({
               backgroundColor: theme.surface,
               color: compact ? theme.textSecondary : theme.textPrimary,
               fontFamily: compact ? fontFamily.mono : fontFamily.regular,
-              borderColor: focused ? theme.accent : theme.border,
-              boxShadow: focused ? `0 0 0 3px ${theme.scheme === 'light' ? 'rgba(95,210,160,0.22)' : 'rgba(111,221,169,0.18)'}` : undefined,
+              borderColor: focused ? theme.accent : theme.borderStrong,
+              boxShadow: focused ? `0 0 0 3px ${theme.scheme === 'light' ? 'rgba(31,110,76,0.18)' : 'rgba(125,211,168,0.2)'}` : undefined,
               paddingRight: showToggle ? 56 : 16,
             },
           ]}
@@ -101,18 +101,17 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'space-between',
   },
+  // The web's field label: 12.5px semibold in the secondary ink, a sentence.
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.semibold,
+    fontSize: 12.5,
   },
   inputWrap: {
     position: 'relative',
     justifyContent: 'center',
   },
   input: {
-    height: 52,
+    height: 50,
     paddingLeft: 16,
     borderRadius: radii.md,
     borderWidth: 1,
@@ -132,8 +131,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     letterSpacing: 0.08 * 10,
   },
 });

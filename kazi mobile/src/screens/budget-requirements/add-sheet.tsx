@@ -196,9 +196,9 @@ export function AddSheet({ visible, draft, who, onClose, onChange, onSubmit }: A
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   categoryButton: { width: '47%', flexGrow: 1, height: 46, paddingHorizontal: 13, borderRadius: 13, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
   categoryMark: { width: 7, height: 7, borderRadius: 2, flexShrink: 0 },
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   amountInput: { flex: 1, fontSize: 28, fontWeight: '600', letterSpacing: -0.02 * 28, padding: 0 },
   gbpRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   gbpInput: { flex: 1, fontSize: 18, fontWeight: '600', letterSpacing: -0.02 * 18, padding: 0 },
-  autoTag: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.12 * 9, textTransform: 'uppercase', borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  autoTag: { fontFamily: fontFamily.medium, fontSize: 11.5, borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   priorityRow: { flexDirection: 'row', gap: 8 },
   priorityButton: { flex: 1, height: 58, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   byButton: { flex: 1, height: 46, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   byLabel: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
   textarea: { minHeight: 96, paddingHorizontal: 15, paddingVertical: 13, borderRadius: 14, borderWidth: 1, fontSize: 14.5, lineHeight: 14.5 * 1.5, textAlignVertical: 'top' },
-  noteCount: { fontFamily: fontFamily.mono, fontSize: 10, alignSelf: 'flex-end' },
+  noteCount: { fontFamily: fontFamily.medium, fontSize: 11.5, alignSelf: 'flex-end' },
   quoteZone: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', padding: 18 },
   quoteIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   quoteTextWrap: { flex: 1, gap: 3, minWidth: 0 },

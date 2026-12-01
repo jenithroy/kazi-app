@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   detail: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10.5,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
 });

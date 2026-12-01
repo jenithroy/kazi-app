@@ -57,7 +57,7 @@ export function DayBookView({ days }: DayBookViewProps) {
           </View>
 
           {d.rows.map((r) => (
-            <View key={r.key} style={[styles.tr, { borderBottomColor: theme.background }]}>
+            <View key={r.key} style={[styles.tr, { borderBottomColor: theme.border }]}>
               <View style={styles.tdParticulars}>
                 <Text style={[styles.rowTitle, { color: theme.textPrimary }]} numberOfLines={1}>
                   {r.particulars}
@@ -83,16 +83,16 @@ export function DayBookView({ days }: DayBookViewProps) {
 const styles = StyleSheet.create({
   wrap: { gap: 14 },
   grand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12 },
-  grandLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
+  grandLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   grandFigs: { alignItems: 'flex-end', gap: 2 },
   grandFig: { fontFamily: fontFamily.mono, fontSize: 11 },
   card: { borderRadius: 18, padding: 15, gap: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   cardTitle: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  dayTotals: { fontFamily: fontFamily.mono, fontSize: 9.5, flexShrink: 0 },
+  dayTotals: { fontFamily: fontFamily.medium, fontSize: 9.5, flexShrink: 0 },
   tableHead: { flexDirection: 'row', borderBottomWidth: 1, paddingBottom: 6 },
-  thParticulars: { flex: 1, fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.1 * 9, textTransform: 'uppercase' },
-  thNum: { width: 70, textAlign: 'right', fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.1 * 9, textTransform: 'uppercase' },
+  thParticulars: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
+  thNum: { width: 70, textAlign: 'right', fontFamily: fontFamily.medium, fontSize: 11.5 },
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1 },
   tdParticulars: { flex: 1, gap: 2, minWidth: 0, paddingRight: 6 },
   rowTitle: { fontSize: 12.5, fontWeight: '600' },

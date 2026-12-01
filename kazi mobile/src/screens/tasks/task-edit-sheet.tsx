@@ -131,10 +131,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   optionsRow: {
     flexDirection: 'row',

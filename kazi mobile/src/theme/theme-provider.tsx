@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useColorScheme } from 'react-native';
 
 import { themeFor, type Theme } from './index';
+import { setPastelScheme } from './pastel';
 
 /** What the user picked in Settings. `system` follows the OS, which is the default. */
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -47,6 +48,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const scheme: 'light' | 'dark' = mode === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : mode;
+  // The palette tables of Billing, Production and Finance are written in light colours and adapt themselves to the dark scheme
+  // when they are read (see `pastel.ts`). This is a plain assignment of what is being painted, so it is safe to repeat.
+  setPastelScheme(scheme);
   const theme = useMemo(() => themeFor(scheme), [scheme]);
   const modeValue = useMemo<ThemeModeValue>(() => ({ mode, scheme, setMode }), [mode, scheme, setMode]);
 

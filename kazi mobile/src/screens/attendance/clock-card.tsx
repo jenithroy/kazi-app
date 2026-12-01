@@ -23,6 +23,8 @@ export interface ClockCardProps {
   lastPunch?: PunchSummary;
   /** Open the OS settings so the user can re-enable location (shown when denied/blocked). */
   onOpenSettings?: () => void;
+  /** Where today's overtime stands (approved, waiting, declined), said under the time; left out when there is none. */
+  overtimeNote?: string;
 }
 
 function lateLine(p: PunchSummary): string {
@@ -45,7 +47,7 @@ function blockedMessage(geoState: GeoState, geo: GeofenceEval | null): string | 
   return null;
 }
 
-export function ClockCard({ clockedIn, inTime, outTime, elapsedSeconds, onToggle, geoState, geo, lastPunch, onOpenSettings }: ClockCardProps) {
+export function ClockCard({ clockedIn, inTime, outTime, elapsedSeconds, onToggle, geoState, geo, lastPunch, onOpenSettings, overtimeNote }: ClockCardProps) {
   const theme = useTheme();
 
   const locating = !clockedIn && geoState === 'locating';
@@ -83,6 +85,12 @@ export function ClockCard({ clockedIn, inTime, outTime, elapsedSeconds, onToggle
         </View>
       ) : null}
 
+      {overtimeNote ? (
+        <View style={styles.geoRow}>
+          <Text style={[styles.geoCaption, { color: theme.onHero.textMuted }]}>{overtimeNote}</Text>
+        </View>
+      ) : null}
+
       {blocked ? (
         <View style={[styles.blockedBox, { backgroundColor: theme.onHero.warningWash }]}>
           <Text style={[styles.blockedText, { color: theme.onHero.warningWashText }]}>{blocked}</Text>
@@ -99,9 +107,10 @@ export function ClockCard({ clockedIn, inTime, outTime, elapsedSeconds, onToggle
       <Pressable
         onPress={onToggle}
         disabled={locating}
-        style={[styles.clockButton, { backgroundColor: clockedIn ? theme.onHero.track : theme.onHero.solid, opacity: locating ? 0.6 : 1 }]}
+        // Clocked in, the button is the stop action in the clay wash: the muted track colour it had read as a disabled slab (1.1:1 on the card).
+        style={[styles.clockButton, { backgroundColor: clockedIn ? theme.onHero.dangerWash : theme.onHero.solid, opacity: locating ? 0.6 : 1 }]}
       >
-        <Text style={[styles.clockButtonLabel, { color: clockedIn ? theme.onHero.text : theme.onHero.solidText }]}>
+        <Text style={[styles.clockButtonLabel, { color: clockedIn ? theme.onHero.dangerWashText : theme.onHero.solidText }]}>
           {clockedIn ? 'Clock Out' : locating ? 'Locating…' : 'Clock In'}
         </Text>
       </Pressable>
@@ -116,11 +125,11 @@ const styles = StyleSheet.create({
   hoursValue: { fontSize: 44, fontWeight: '600', letterSpacing: -0.03 * 44, lineHeight: 44 },
   hoursCaption: { fontSize: 13 },
   inOutCol: { alignItems: 'flex-end', gap: 4 },
-  inOutLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  inOutLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   inOutValue: { fontSize: 17, fontWeight: '600' },
   outLabelSpacing: { paddingTop: 4 },
   geoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  geoCaption: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase', flexShrink: 1 },
+  geoCaption: { fontFamily: fontFamily.medium, fontSize: 11.5, flexShrink: 1 },
   blockedBox: { borderRadius: 14, padding: 14, gap: 8 },
   blockedText: { fontSize: 13, lineHeight: 18 },
   blockedActions: { flexDirection: 'row', gap: 18 },

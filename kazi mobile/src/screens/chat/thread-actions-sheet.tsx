@@ -123,10 +123,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.01 * 16,
   },
   role: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.08 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   members: {
     fontSize: 12.5,

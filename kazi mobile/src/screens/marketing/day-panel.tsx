@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 10 },
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2 },
   label: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  count: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  count: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   emptyCard: { borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', padding: 22, alignItems: 'center', gap: 6 },
   emptyTitle: { fontSize: 14, fontWeight: '600' },
   emptyHint: { fontSize: 13 },

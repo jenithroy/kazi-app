@@ -52,7 +52,7 @@ export function TopCustomers({ orders }: TopCustomersProps) {
                 {r.orders} {r.orders === 1 ? 'order' : 'orders'} · {r.units.toLocaleString('en-US')} pcs
               </Text>
               <View style={[styles.track, { backgroundColor: theme.draftWash }]}>
-                <View style={[styles.fill, { width: `${Math.round((r.value / top) * 100)}%`, backgroundColor: theme.accentWash }]} />
+                <View style={[styles.fill, { width: `${Math.round((r.value / top) * 100)}%`, backgroundColor: theme.accent }]} />
               </View>
             </View>
             <Text style={[styles.value, tabularNums, { color: theme.textPrimary }]}>{lakh(r.value)}</Text>
@@ -69,8 +69,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10 },
   textWrap: { flex: 1, gap: 4, minWidth: 0 },
   name: { fontFamily: fontFamily.semibold, fontSize: 14.5, letterSpacing: -0.01 * 14.5 },
-  sub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   track: { height: 5, borderRadius: 99, overflow: 'hidden', marginTop: 1 },
   fill: { height: '100%', borderRadius: 99 },
-  value: { fontSize: 13.5, fontWeight: '600', flexShrink: 0 },
+  // A fixed-width column, right-aligned: each row's bar used to end where its own amount began, so no two bars shared an edge.
+  value: { fontSize: 13.5, fontWeight: '600', flexShrink: 0, minWidth: 76, textAlign: 'right' },
 });

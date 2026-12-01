@@ -283,9 +283,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   authorRole: {
-    fontFamily: fontFamily.mono,
-    fontSize: 9.5,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   bubble: {
     paddingVertical: 11,
@@ -335,12 +334,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   chipCount: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   meta: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     paddingHorizontal: 4,
   },
 });

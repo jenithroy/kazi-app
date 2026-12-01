@@ -111,7 +111,7 @@ export function ReportSheet({ visible, draft, onClose, onChange, onSubmit }: Rep
 
 const styles = StyleSheet.create({
   group: { gap: 9 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.14 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { height: 34, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chipLabel: { fontFamily: fontFamily.medium, fontSize: 12.5 },
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   textarea: { minHeight: 96, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 14, borderWidth: 1, fontSize: 15, lineHeight: 15 * 1.5, textAlignVertical: 'top' },
   attachRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 14, borderRadius: 13, borderWidth: 1 },
   attachLabel: { flex: 1, fontFamily: fontFamily.medium, fontSize: 13 },
-  attachNote: { fontFamily: fontFamily.mono, fontSize: 9.5, textTransform: 'uppercase', letterSpacing: 0.08 * 9.5 },
+  attachNote: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   footer: { paddingTop: 4, gap: 9 },
   footNote: { fontSize: 12, textAlign: 'center' },
   submit: { height: 54 },

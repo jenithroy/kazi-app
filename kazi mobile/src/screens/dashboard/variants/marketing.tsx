@@ -105,13 +105,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   rowMeta: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   rowKind: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
 });

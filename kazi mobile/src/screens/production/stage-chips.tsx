@@ -60,6 +60,7 @@ const styles = StyleSheet.create({
   count: {
     fontFamily: fontFamily.regular,
     fontSize: 13,
-    opacity: 0.65,
+    // 0.65 on top of an already secondary colour measured 2.8:1 (1.9:1 on the selected chip) in light mode.
+    opacity: 0.9,
   },
 });

@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
   seg: { flex: 1, height: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   label: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  count: { fontFamily: fontFamily.mono, fontSize: 10 },
+  count: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

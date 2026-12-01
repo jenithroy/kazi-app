@@ -29,11 +29,14 @@ export interface ScreenHeaderProps {
  * Two shapes, chosen by whether there is a back chevron:
  *
  * - **Root** — you are at a module's front door, so the title is the page's
- *   own name and carries it at full size, with no rule under it and no gap
- *   held open on the left. There used to be an empty bordered box standing in
- *   for the missing chevron, which read as a dead button.
- * - **Back** — a pushed screen or a detail view: chevron, smaller title, and a
- *   hairline separating it from the content it belongs to.
+ *   own name and carries it at full size, with no gap held open on the left.
+ * - **Back** — a pushed screen or a detail view: a glass chevron button and a
+ *   smaller title.
+ *
+ * It paints nothing of its own: the page light shows straight through, so the
+ * title sits on the same glass world as the panes below it instead of on a
+ * band of its own colour. The subtitle is a plain sentence in the secondary ink
+ * (the web's "sentence-case rule"), not a tracked-out mono caption.
  *
  * Back falls through to the dashboard when there is nothing to pop. Some
  * modules — Production, Billing, Marketing, Chat — are tab routes for the
@@ -46,30 +49,23 @@ export function ScreenHeader({ title, subtitle, showBack = true, onBack, rightSl
   const insets = useSafeAreaInsets();
 
   return (
-    <View
-      style={[
-        styles.row,
-        {
-          paddingTop: insets.top + 12,
-          backgroundColor: theme.background,
-          borderBottomColor: theme.border,
-          borderBottomWidth: showBack ? StyleSheet.hairlineWidth : 0,
-        },
-      ]}
-    >
+    <View style={[styles.row, { paddingTop: insets.top + 10 }]}>
       {showBack ? (
         <Pressable
           onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.navigate('/')))}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Back"
-          style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={({ pressed }) => [
+            styles.backButton,
+            { backgroundColor: theme.surface, boxShadow: theme.shadows.card, opacity: pressed ? 0.7 : 1 },
+          ]}
         >
           <Icon name="chevron-left" size={18} color={theme.textPrimary} />
         </Pressable>
       ) : null}
       <View style={styles.titleWrap}>
-        <Text style={[styles.title, { color: theme.textPrimary, fontSize: showBack ? 18 : 26 }]} numberOfLines={1}>
+        <Text style={[styles.title, { color: theme.textPrimary, fontSize: showBack ? 18 : 25 }]} numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
@@ -92,10 +88,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: 38,
+    height: 38,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -109,9 +104,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.02 * 20,
   },
   subtitle: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.regular,
+    fontSize: 12.5,
   },
 });

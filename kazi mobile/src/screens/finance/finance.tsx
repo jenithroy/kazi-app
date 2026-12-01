@@ -381,17 +381,20 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         { id: 'balance-sheet' as const, label: 'Balance sheet' },
       ]
     : [
-        { id: 'overview', label: 'Overview' },
-        ...(financeTab('expenses') ? [{ id: 'expenses' as const, label: 'Expenses', count: expenses.filter((e) => e.status === 'Unpaid').length }] : []),
-        ...(financeTab('purchases') ? [{ id: 'purchases' as const, label: 'Purchases' }] : []),
-        ...(financeTab('vat-bills') ? [{ id: 'vat-bills' as const, label: 'VAT bills', count: vatBills.length }] : []),
-        ...(financeTab('journal') ? [{ id: 'journal' as const, label: 'Journal', count: journal.length }] : []),
-        ...(financeTab('ledger') ? [{ id: 'ledger' as const, label: 'Ledger' }] : []),
-        ...(financeTab('day-book') ? [{ id: 'day-book' as const, label: 'Day Book', count: dayBookRows.length }] : []),
-        ...(financeTab('bank') ? [{ id: 'bank' as const, label: 'Bank', count: bankTransactions.length }] : []),
-        ...(financeTab('pnl') ? [{ id: 'pnl' as const, label: 'P&L' }] : []),
-        ...(financeTab('balance-sheet') ? [{ id: 'balance-sheet' as const, label: 'Balance sheet' }] : []),
-        ...(financeTab('order-pnl') ? [{ id: 'order-pnl' as const, label: 'Order P&L' }] : []),
+        // Grouped by what you are doing: money coming and going, the books it is
+        // written into, and the reports read off them. There are up to ten, so
+        // the strip is a section list (see `TabStrip`) and these are its headings.
+        { id: 'overview', label: 'Overview', group: 'Money' },
+        ...(financeTab('expenses') ? [{ id: 'expenses' as const, label: 'Expenses', group: 'Money', count: expenses.filter((e) => e.status === 'Unpaid').length }] : []),
+        ...(financeTab('purchases') ? [{ id: 'purchases' as const, label: 'Purchases', group: 'Money' }] : []),
+        ...(financeTab('vat-bills') ? [{ id: 'vat-bills' as const, label: 'VAT bills', group: 'Money', count: vatBills.length }] : []),
+        ...(financeTab('journal') ? [{ id: 'journal' as const, label: 'Journal', group: 'Books', count: journal.length }] : []),
+        ...(financeTab('ledger') ? [{ id: 'ledger' as const, label: 'Ledger', group: 'Books' }] : []),
+        ...(financeTab('day-book') ? [{ id: 'day-book' as const, label: 'Day Book', group: 'Books', count: dayBookRows.length }] : []),
+        ...(financeTab('bank') ? [{ id: 'bank' as const, label: 'Bank', group: 'Books', count: bankTransactions.length }] : []),
+        ...(financeTab('pnl') ? [{ id: 'pnl' as const, label: 'P&L', group: 'Reports' }] : []),
+        ...(financeTab('balance-sheet') ? [{ id: 'balance-sheet' as const, label: 'Balance sheet', group: 'Reports' }] : []),
+        ...(financeTab('order-pnl') ? [{ id: 'order-pnl' as const, label: 'Order P&L', group: 'Reports' }] : []),
       ];
 
   // ---- FY transactions drill-down (item 18): 6 sources + breakdown + in/out/net + year nav ----
@@ -786,7 +789,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   // ---- Drill-down views ----
   if (drill === 'years') {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader title="Browse by fiscal year" subtitle="Shrawan – Ashad · Nepal" onBack={() => setDrill(null)} />
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           <YearsView
@@ -804,7 +807,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
 
   if (drill === 'fy-transactions') {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader
           title={year?.label ?? ''}
           subtitle={year ? `${year.records.toLocaleString()} records · net ${money(year.net)}` : ''}
@@ -844,7 +847,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
 
   // ---- Tabbed hub ----
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         showBack={showBack}
         title={isAccounting ? 'Accounting' : 'Finance'}

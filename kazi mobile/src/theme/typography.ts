@@ -49,19 +49,22 @@ export const textStyles = {
     lineHeight: 14 * 1.45,
     letterSpacing: 0,
   },
+  // A plain sentence in the secondary ink, per the web's sentence-case rule.
+  // Uppercase is kept only for tiny group headings (see `MoreGroup`).
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
-    lineHeight: 11 * 1.3,
-    letterSpacing: 0.14 * 11,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 12.5,
+    lineHeight: 12.5 * 1.3,
+    letterSpacing: 0,
   },
-} satisfies Record<string, TextRole & { textTransform?: TextStyle['textTransform'] }>;
+} satisfies Record<string, TextRole>;
 
-// Applied to any numeric value (currency, quantities, dates) so columns align
-// and figures don't jitter horizontally while polling — style guide rule.
-export const tabularNums: TextStyle = {
-  fontVariant: ['tabular-nums'],
-};
+// Applied to any numeric value (currency, quantities, dates). It used to switch on the font's tabular figures
+// (`fontVariant: ['tabular-nums']`) so columns align, but in Schibsted Grotesk that feature also makes the comma, full
+// stop and colon as wide as a digit (measured with the app's own font file: 11 px becomes 25 px at 40 px type), so every
+// amount read "8 , 615", "3 . 0 mm", "10 : 30" and was a third wider. Proportional figures with a right edge that lines up
+// look right everywhere; the name stays so the 260-odd call sites do not change. Do not put 'tabular-nums' back without
+// checking a number with a comma in it on a phone.
+export const tabularNums: TextStyle = {};
 
 export type TextStyleKey = keyof typeof textStyles;

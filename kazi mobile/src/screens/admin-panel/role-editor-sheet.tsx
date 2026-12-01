@@ -165,7 +165,7 @@ function RoleEditorForm({
 const styles = StyleSheet.create({
   body: { gap: 10 },
   fieldLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  hint: { fontFamily: fontFamily.mono, fontSize: 10.5, lineHeight: 10.5 * 1.5, marginTop: -4 },
+  hint: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.5, marginTop: -4 },
   scopeBlock: { gap: 8, marginTop: 4 },
   scopeRow: { flexDirection: 'row', gap: 8 },
   scopeButton: {

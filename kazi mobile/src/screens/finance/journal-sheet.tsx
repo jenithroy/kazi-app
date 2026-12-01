@@ -111,12 +111,12 @@ export function JournalSheet({ visible, draft, accounts, onClose, onChange, onSa
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 60, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   rupeeSign: { fontFamily: fontFamily.mono, fontSize: 15 },
   amountInput: { flex: 1, fontSize: 26, fontWeight: '600', letterSpacing: -0.02 * 26, padding: 0 },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
   errorText: { flex: 1, fontSize: 12, fontWeight: '600' },
-  hint: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  hint: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

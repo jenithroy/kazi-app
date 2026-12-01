@@ -89,7 +89,7 @@ export function BugReports() {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title="Bug Report" subtitle={`${openCount} open · ${reports.length} total`} />
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>

@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
-import { fontFamily, radii, tabularNums } from '@/theme';
+import { fontFamily, tabularNums } from '@/theme';
 
+import { GlassPane } from './glass-pane';
 import { Sparkline } from './sparkline';
 
 export type DeltaArrow = 'up' | 'down' | 'flat';
@@ -47,18 +48,10 @@ export function KpiCard({ label, value, delta, context, sparkline, inverted = fa
   const deltaPalette = delta ? tonePalette[delta.tone] : null;
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: inverted ? theme.surfaceHero : theme.surface,
-          borderWidth: theme.scheme === 'dark' ? 1 : 0,
-          borderColor: theme.border,
-          boxShadow: theme.shadows.card,
-        },
-      ]}
-    >
-      <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
+    <GlassPane tone={inverted ? 'wash' : 'default'} style={styles.card}>
+      <Text style={[styles.label, { color: labelColor }]} numberOfLines={1}>
+        {label}
+      </Text>
       <View style={styles.valueRow}>
         <Text style={[styles.value, tabularNums, { color: surfaceText }]} numberOfLines={1}>
           {value}
@@ -85,21 +78,23 @@ export function KpiCard({ label, value, delta, context, sparkline, inverted = fa
       ) : context ? (
         <Text style={[styles.context, { color: labelColor }]}>{context}</Text>
       ) : null}
-    </View>
+    </GlassPane>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radii.lg,
-    padding: 15,
-    gap: 9,
+    padding: 14,
+    gap: 7,
+    // The grids that hold these cards stretch every cell of a row to the tallest one; without this the card inside stopped
+    // at its own content and the bottoms of two neighbours ended at different heights.
+    flexGrow: 1,
   },
+  // A plain sentence in the secondary ink, not a tracked-out mono caption: the
+  // web's rule is that uppercase is only for tiny group labels.
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 12.5,
   },
   valueRow: {
     flexDirection: 'row',
@@ -109,13 +104,17 @@ const styles = StyleSheet.create({
   },
   value: {
     fontFamily: fontFamily.semibold,
-    fontSize: 28,
-    letterSpacing: -0.02 * 28,
+    fontSize: 26,
+    letterSpacing: -0.03 * 26,
   },
   deltaRow: {
     flexDirection: 'row',
+    // Wraps: a chip plus a sentence ("past delivery date" + "5 of 7 dated") is wider than a half-width card, and a row that
+    // cannot wrap ran out of the card's edge.
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 7,
+    columnGap: 7,
+    rowGap: 4,
   },
   deltaChip: {
     flexDirection: 'row',
@@ -134,5 +133,6 @@ const styles = StyleSheet.create({
   },
   context: {
     fontSize: 11.5,
+    flexShrink: 1,
   },
 });

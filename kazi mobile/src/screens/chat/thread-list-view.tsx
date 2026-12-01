@@ -14,6 +14,7 @@ import { previewOf, threadMemberNames, threadRole, threadTitle, useTimeTick } fr
 
 import { ThreadActionsSheet } from './thread-actions-sheet';
 import { ThreadRow } from './thread-row';
+import { useDockInset } from '@/components/tab-bar/tab-bar-visibility';
 
 export interface ThreadListViewProps {
   /** Already sorted — pinned first, then most recent. */
@@ -51,6 +52,7 @@ export function ThreadListView({
   onDeleteThread,
   tabStrip,
 }: ThreadListViewProps) {
+  const dock = useDockInset();
   const theme = useTheme();
   const scrollRef = useScrollTop();
   // One timer for the whole list rather than one per row.
@@ -119,7 +121,7 @@ export function ThreadListView({
       {tabStrip}
 
       {searching ? (
-        <View style={[styles.searchBarWrap, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
+        <View style={[styles.searchBarWrap, { backgroundColor: theme.screen, borderBottomColor: theme.border }]}>
           <View style={[styles.searchBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Icon name="search" size={16} color={theme.textSecondary} />
             <TextInput
@@ -142,7 +144,7 @@ export function ThreadListView({
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 100 + dock }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >
@@ -187,7 +189,7 @@ export function ThreadListView({
       {canCompose ? (
         <Pressable
           onPress={onCompose}
-          style={[styles.fab, { backgroundColor: theme.accent, boxShadow: theme.shadows.floating }]}
+          style={[styles.fab, { bottom: 24 + dock, backgroundColor: theme.accent, boxShadow: theme.shadows.floating }]}
         >
           <Icon name="edit" size={21} color={theme.accentText} />
         </Pressable>
@@ -267,24 +269,23 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
   emptyNote: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     textAlign: 'center',
     paddingVertical: 24,
   },
   content: {
-    padding: 16,
+    // 20 at the sides, like the header, the Team/Leads switch and the add button (it was 16, so the rows stood wider than them).
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 100,
     gap: 10,
   },
   syncNote: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     textAlign: 'center',
-    paddingTop: 8,
+    paddingTop: 8
   },
   fab: {
     position: 'absolute',

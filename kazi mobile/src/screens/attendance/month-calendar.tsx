@@ -94,8 +94,7 @@ export function MonthCalendar({ monthLabel, monthISOStart, monthISOEnd, workingD
                     styles.dayCell,
                     {
                       backgroundColor: bg,
-                      borderWidth: d.isToday ? 2 : 0,
-                      borderColor: theme.selectedBorder,
+                      borderColor: d.isToday ? theme.selectedBorder : 'transparent',
                       opacity: pressed ? 0.55 : 1,
                     },
                   ]}
@@ -115,7 +114,7 @@ export function MonthCalendar({ monthLabel, monthISOStart, monthISOEnd, workingD
       <View style={styles.legendRow}>
         {LEGEND_STATUSES.map((s) => (
           <View key={s} style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: ramp[s].cellBg }]} />
+            <View style={[styles.legendSwatch, { backgroundColor: ramp[s].cellBg, borderColor: ramp[s].dot }]} />
             <Text style={[styles.legendLabel, { color: theme.textPrimary }]}>{STATUS_LABELS[s]}</Text>
           </View>
         ))}
@@ -129,17 +128,20 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   titleWrap: { gap: 2, flexShrink: 1 },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  bsLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.08 * 10 },
-  workingDays: { fontFamily: fontFamily.mono, fontSize: 11, flexShrink: 0 },
+  bsLabel: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.08 * 10 },
+  workingDays: { fontFamily: fontFamily.medium, fontSize: 11.5, flexShrink: 0 },
   grid: { gap: 5 },
   week: { flexDirection: 'row', gap: 5 },
   weekdayCell: { flex: 1, alignItems: 'center', paddingBottom: 2 },
-  weekdayLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
-  dayCell: { flex: 1, aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  weekdayLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  // Every cell, the empty padding ones included, carries the same transparent 2dp border (today's is coloured inline): a border
+  // on some cells only changed their flex base, so a short last row came out with bigger tiles than the rest.
+  dayCell: { flex: 1, aspectRatio: 1, borderRadius: 10, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   dayLabel: { fontSize: 12.5 },
-  hint: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.08 * 9.5, marginTop: -4 },
+  hint: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.08 * 9.5, marginTop: -4 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendSwatch: { width: 9, height: 9, borderRadius: 3 },
+  // Ringed in the status colour: the pale cell tints alone were 1.1:1 against a light card.
+  legendSwatch: { width: 11, height: 11, borderRadius: 4, borderWidth: 1.5 },
   legendLabel: { fontSize: 11.5 },
 });

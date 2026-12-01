@@ -115,11 +115,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   role: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
-    flexShrink: 0,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    flexShrink: 0
   },
   preview: {
     fontSize: 13.5,

@@ -50,5 +50,5 @@ const styles = StyleSheet.create({
   segmentButton: { flex: 1, height: 38, borderRadius: 11, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   payrollButton: { flexDirection: 'row', gap: 7 },
   segmentLabel: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
-  adminBadge: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.08 * 10, opacity: 0.7 },
+  adminBadge: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.08 * 10, opacity: 0.7 },
 });

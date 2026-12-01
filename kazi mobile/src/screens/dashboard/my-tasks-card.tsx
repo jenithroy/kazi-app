@@ -74,9 +74,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   taskStatus: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
 });

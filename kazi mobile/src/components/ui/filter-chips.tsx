@@ -1,7 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/theme/theme-provider';
-import { fontFamily, tabularNums } from '@/theme';
+import { OptionSheet } from './option-sheet';
+import { fitsOnARow, Segmented } from './segmented';
+import { SwitcherButton } from './switcher-button';
 
 export interface FilterChip<T extends string> {
   id: T;
@@ -13,39 +15,50 @@ export interface FilterChipsProps<T extends string> {
   chips: FilterChip<T>[];
   active: T;
   onChange: (id: T) => void;
+  /** What is being filtered, shown on the bar when the filters collapse into one ("Filter", "Status"). */
+  label?: string;
+  /** Title of the filter list. Defaults to `label`. */
+  title?: string;
 }
 
-/** A scrolling row of count-bearing filter chips, sitting under a search field. */
-export function FilterChips<T extends string>({ chips, active, onChange }: FilterChipsProps<T>) {
-  const theme = useTheme();
+/**
+ * Count-bearing filters, sitting under a search field.
+ *
+ * The same idea as `TabStrip`, for the same reason: a few short filters share
+ * one row, and a longer set is one "Filter" bar that opens the full list. The
+ * old row of chips scrolled sideways and put the "Unpaid" you were looking for
+ * off the edge of the screen. The first chip is the unfiltered view, so the bar
+ * lights up whenever something else is chosen.
+ */
+export function FilterChips<T extends string>({ chips, active, onChange, label = 'Filter', title = label }: FilterChipsProps<T>) {
+  const [open, setOpen] = useState(false);
+
+  const current = chips.find((c) => c.id === active) ?? chips[0];
+  if (!current) return null;
+
+  if (fitsOnARow(chips.map((c) => (c.count ? `${c.label} ${c.count}` : c.label)))) {
+    return (
+      <View style={styles.wrap}>
+        <Segmented fill value={active} onChange={onChange} options={chips.map((c) => ({ value: c.id, label: c.label, count: c.count }))} />
+      </View>
+    );
+  }
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.row}>
-      {chips.map((c) => {
-        const on = c.id === active;
-        return (
-          <Pressable
-            key={c.id}
-            onPress={() => onChange(c.id)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-          >
-            <Text style={[styles.label, { color: on ? theme.selectedText : theme.textPrimary }]}>{c.label}</Text>
-            {typeof c.count === 'number' ? (
-              <Text style={[styles.count, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{c.count}</Text>
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={styles.wrap}>
+      <SwitcherButton
+        label={label}
+        icon="sliders"
+        value={current.label}
+        count={current.count}
+        lit={current.id !== chips[0]?.id}
+        onPress={() => setOpen(true)}
+      />
+      <OptionSheet visible={open} onClose={() => setOpen(false)} title={title} options={chips} active={active} onSelect={onChange} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  strip: { flexGrow: 0, flexShrink: 0 },
-  row: { gap: 7, alignItems: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
-  label: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  count: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  wrap: { flexGrow: 0, flexShrink: 0 },
 });

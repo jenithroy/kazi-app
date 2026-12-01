@@ -278,5 +278,5 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, gap: 2, minWidth: 0 },
   name: { fontFamily: fontFamily.semibold, fontSize: 14, color: '#FFFFFF' },
-  meta: { fontFamily: fontFamily.mono, fontSize: 10, color: 'rgba(255,255,255,0.62)' },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5, color: 'rgba(255,255,255,0.62)' },
 });

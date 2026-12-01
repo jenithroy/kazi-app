@@ -23,6 +23,6 @@ module.exports = defineConfig([
     },
   },
   {
-    ignores: ["dist/*"],
+    ignores: ["dist/*", "phone-build-2026-11-27/**"],
   }
 ]);

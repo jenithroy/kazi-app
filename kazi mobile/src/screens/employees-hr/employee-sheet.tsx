@@ -540,13 +540,13 @@ export function EmployeeSheet({
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   group: { gap: 8 },
   flex1: { flex: 1 },
-  sectionTitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  sectionTitle: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   smallLabel: { fontSize: 12.5 },
-  hint: { fontFamily: fontFamily.mono, fontSize: 10.5, lineHeight: 10.5 * 1.5 },
-  fieldHint: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  hint: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.5 },
+  fieldHint: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 
   chipRow: { gap: 7, paddingTop: 2 },
   chip: { height: 34, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -554,21 +554,21 @@ const styles = StyleSheet.create({
 
   card: { borderRadius: radii.lg, padding: 15, gap: 14 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardHeaderLabel: { flex: 1, fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
-  acctInput: { height: 48, paddingHorizontal: 14, borderRadius: 13, borderWidth: 1, fontFamily: fontFamily.mono, fontSize: 15, letterSpacing: 0.06 * 15 },
-  acctHint: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  cardHeaderLabel: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
+  acctInput: { height: 48, paddingHorizontal: 14, borderRadius: 13, borderWidth: 1, fontFamily: fontFamily.medium, fontSize: 15, letterSpacing: 0.06 * 15 },
+  acctHint: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   rowGroup: { flexDirection: 'row', gap: 10 },
   smallInput: { height: 48, paddingHorizontal: 14, borderRadius: 13, borderWidth: 1, fontSize: 14.5 },
 
   segment: { flexDirection: 'row', gap: 10 },
   segmentItem: { flex: 1, height: 58, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
   segmentLabel: { fontSize: 14.5, fontWeight: '600' },
-  segmentNote: { fontFamily: fontFamily.mono, fontSize: 10 },
+  segmentNote: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 
   toggleCard: { minHeight: 66, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   toggleTextWrap: { flex: 1, gap: 3, minWidth: 0 },
   toggleTitle: { fontSize: 14.5, fontWeight: '600' },
-  toggleHint: { fontFamily: fontFamily.mono, fontSize: 10.5, lineHeight: 10.5 * 1.4 },
+  toggleHint: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.4 },
 
   dayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   dayChip: { height: 32, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -591,12 +591,12 @@ const styles = StyleSheet.create({
 
   dirtyPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1 },
   dirtyDot: { width: 6, height: 6, borderRadius: 3 },
-  dirtyPillLabel: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  dirtyPillLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 
   saveBar: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 13, borderRadius: 14, borderWidth: 1 },
   saveBarText: { flex: 1, gap: 2, minWidth: 0 },
   saveBarTitle: { fontSize: 13.5, fontWeight: '600' },
-  saveBarNote: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  saveBarNote: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   discardButton: { height: 32, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   discardLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
 

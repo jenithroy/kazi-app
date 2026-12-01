@@ -56,7 +56,7 @@ export function Dashboard() {
   const Variant: DashboardVariant = BY_POSITION[profile?.positionId ?? ''] ?? byRole;
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <DashboardHeader
         name={profile ? profile.name.split(' ')[0] : 'there'}
         roleLine={profile ? profile.jobRole?.trim() || ROLE_LABEL[profile.role] : ''}

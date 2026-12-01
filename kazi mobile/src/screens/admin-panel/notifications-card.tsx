@@ -64,10 +64,10 @@ const styles = StyleSheet.create({
   card: { borderRadius: radii.lg, borderWidth: 1, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 14, paddingHorizontal: 14 },
   title: { flex: 1, fontFamily: fontFamily.semibold, fontSize: 14 },
-  note: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  note: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   rowText: { flex: 1, gap: 3, minWidth: 0 },
   rowLabel: { fontFamily: fontFamily.regular, fontSize: 14 },
-  rowHint: { fontFamily: fontFamily.mono, fontSize: 10, lineHeight: 10 * 1.6 },
+  rowHint: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.6 },
   disabled: { opacity: 0.45 },
 });

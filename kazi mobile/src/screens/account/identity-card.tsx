@@ -79,10 +79,8 @@ const styles = StyleSheet.create({
   facts: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 9 },
   factRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   factLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   factValue: { fontFamily: fontFamily.medium, fontSize: 13, flexShrink: 1, textAlign: 'right' },
 });

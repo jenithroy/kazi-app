@@ -91,10 +91,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   eyebrow: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   grid: {
     flexDirection: 'row',
@@ -112,6 +110,8 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 9,
     minHeight: 84,
+    // Fill the stretched cell: "Budget & requirements" wraps to two lines and used to leave its row-mates 30px short.
+    flexGrow: 1,
   },
   iconWrap: {
     width: 30,

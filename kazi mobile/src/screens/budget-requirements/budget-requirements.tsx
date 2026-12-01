@@ -281,7 +281,7 @@ export function BudgetRequirements() {
   // ---- Detail views ----
   if (view === 'detail' && tab === 'requirements' && selected) {
     return (
-      <ViewSwap viewKey="requirement" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+      <ViewSwap viewKey="requirement" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader title={selected.item} subtitle={`${selected.ref} · ${selected.cat}`} onBack={backToList} />
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           <DetailView
@@ -298,7 +298,7 @@ export function BudgetRequirements() {
 
   if (view === 'detail' && tab === 'requests' && selectedRequest) {
     return (
-      <ViewSwap viewKey="request" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+      <ViewSwap viewKey="request" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader title={selectedRequest.title} subtitle={`${selectedRequest.ref} · ${selectedRequest.category}`} onBack={backToList} />
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           <RequestDetailView
@@ -314,7 +314,7 @@ export function BudgetRequirements() {
   }
 
   return (
-    <ViewSwap viewKey="list" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+    <ViewSwap viewKey="list" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Budget & Requirements"
         subtitle={`${pendingRequests.length + pendingReqs.length} awaiting a decision`}
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
   requestStatCell: { flex: 1, gap: 4 },
   requestStatDivider: { width: 1, alignSelf: 'stretch', marginHorizontal: 14 },
   requestStatValue: { fontFamily: fontFamily.semibold, fontSize: 20, letterSpacing: -0.02 * 20 },
-  requestStatLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.08 * 10, textTransform: 'uppercase' },
+  requestStatLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   fab: {
     position: 'absolute',
     right: 20,

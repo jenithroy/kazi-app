@@ -45,15 +45,20 @@ export function TaskRow({ task, index, onPress }: TaskRowProps) {
           size="md"
         />
         <View style={styles.textWrap}>
-          <Text
-            style={[
-              styles.title,
-              { color: isDone ? theme.textSecondary : theme.textPrimary, textDecorationLine: isDone ? 'line-through' : 'none' },
-            ]}
-            numberOfLines={2}
-          >
-            {task.title}
-          </Text>
+          {/* The status pill sits beside the title, so the line under it (who, and when) gets the whole width of the card
+              instead of what is left after the pill: a name used to be cut ("Rabin Bhand…") with room to spare. */}
+          <View style={styles.topRow}>
+            <Text
+              style={[
+                styles.title,
+                { color: isDone ? theme.textSecondary : theme.textPrimary, textDecorationLine: isDone ? 'line-through' : 'none' },
+              ]}
+              numberOfLines={2}
+            >
+              {task.title}
+            </Text>
+            <StatusPill status={PILL_KIND[task.status]} label={STATUS_LABEL[task.status]} />
+          </View>
           <View style={styles.metaRow}>
             <Text style={[styles.assignee, { color: theme.textSecondary }]} numberOfLines={1}>
               {task.assignee || 'Unassigned'}
@@ -70,7 +75,6 @@ export function TaskRow({ task, index, onPress }: TaskRowProps) {
             </View>
           </View>
         </View>
-        <StatusPill status={PILL_KIND[task.status]} label={STATUS_LABEL[task.status]} />
       </Pressable>
     </Animated.View>
   );
@@ -89,7 +93,14 @@ const styles = StyleSheet.create({
     gap: 5,
     minWidth: 0,
   },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   title: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: fontFamily.semibold,
     fontSize: 15,
     lineHeight: 15 * 1.25,

@@ -112,11 +112,9 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 999 },
   text: { fontSize: 12.5, lineHeight: 12.5 * 1.4 },
   meta: {
-    fontFamily: fontFamily.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.1 * 9.5,
-    textTransform: 'uppercase',
-    marginTop: 1,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    marginTop: 1
   },
   why: {
     fontSize: 11.5,

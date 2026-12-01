@@ -77,6 +77,7 @@ const ROUTE_SECTIONS: [prefix: string, section: string][] = [
   ['/roles', 'directors'],
   ['/marketing', 'marketing'],
   ['/module/marketing', 'marketing'],
+  ['/reddit-leads', 'marketing'], // the website's /marketing/reddit-leads falls under /marketing too
   ['/chat', 'messenger'],
   ['/admin-panel', 'admin'],
   ['/usage', USAGE_SECTION],

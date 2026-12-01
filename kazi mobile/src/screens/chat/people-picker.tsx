@@ -138,14 +138,12 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
   },
   personRole: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.08 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   empty: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     textAlign: 'center',
     paddingVertical: 20,
   },

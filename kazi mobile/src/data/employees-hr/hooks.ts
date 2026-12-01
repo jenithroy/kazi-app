@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { daysInMonth } from '@/data/attendance/live-shared';
+import { fetchOvertimeDays, type OvertimeDay } from '@/data/attendance/overtime';
 import { notify } from '@/data/notifications/notify';
 
 import { employeesKeys } from './keys';
@@ -121,6 +123,31 @@ export function useRestoreEmployees() {
 /** The stored payroll periods, newest first. Empty when nothing has been filed. */
 export function usePayMonths() {
   return useQuery({ queryKey: employeesKeys.payMonths(), queryFn: api.fetchPayMonths });
+}
+
+/** Every filed payroll record: what a slip prints. Re-read on mount, since the accountant files them from the website. */
+export function usePayrollRecords() {
+  return useQuery({ queryKey: employeesKeys.payrollRecords(), queryFn: api.fetchPayrollRecords, refetchOnMount: 'always' });
+}
+
+/**
+ * The overtime approved in a month (`YYYY-MM`), everyone's: what an estimate of the open month prices. Quiet when the overtime tables are
+ * not on the database or the reader may not see them (a month with none).
+ */
+export function useMonthOvertime(monthISO: string, enabled: boolean) {
+  return useQuery({
+    queryKey: employeesKeys.monthOvertime(monthISO),
+    queryFn: async (): Promise<OvertimeDay[]> => {
+      const last = String(daysInMonth(Number(monthISO.slice(0, 4)), Number(monthISO.slice(5, 7)))).padStart(2, '0');
+      try {
+        return await fetchOvertimeDays({ from: `${monthISO}-01`, to: `${monthISO}-${last}` });
+      } catch {
+        return [];
+      }
+    },
+    enabled,
+    refetchOnMount: 'always',
+  });
 }
 
 export function useApprovals() {

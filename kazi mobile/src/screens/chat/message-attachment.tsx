@@ -168,8 +168,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(10,21,18,0.62)',
   },
   durationLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     color: '#FFFFFF',
   },
   file: {
@@ -191,5 +191,5 @@ const styles = StyleSheet.create({
   },
   fileText: { flex: 1, gap: 2, minWidth: 0 },
   fileName: { fontFamily: fontFamily.semibold, fontSize: 13 },
-  fileMeta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  fileMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

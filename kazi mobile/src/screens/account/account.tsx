@@ -23,7 +23,7 @@ export function Account() {
   const { profile } = useAuth();
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title="Account" subtitle={profile?.email} />
       {profile ? (
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>

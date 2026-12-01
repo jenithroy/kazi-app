@@ -187,16 +187,14 @@ export function NewChatSheet({
 
 const styles = StyleSheet.create({
   sectionLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
-    marginBottom: -8,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    marginBottom: -8
   },
   error: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
-    lineHeight: 11 * 1.5,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    lineHeight: 11.5 * 1.5,
   },
   footer: {
     gap: 8,

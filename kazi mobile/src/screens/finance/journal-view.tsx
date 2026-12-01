@@ -74,15 +74,15 @@ export function JournalView({ entries, canEdit, onOpen }: JournalViewProps) {
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
   totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2 },
-  totalLabel: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.12 * 10.5, textTransform: 'uppercase' },
+  totalLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   row: { borderRadius: 16, padding: 14, gap: 9 },
   headRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   desc: { flex: 1, fontSize: 14, fontWeight: '600' },
   amount: { flexShrink: 0 },
   legs: { flexDirection: 'row', gap: 7 },
   legChip: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 9, borderRadius: 8, minWidth: 0 },
-  legTag: { fontFamily: fontFamily.mono, fontSize: 9.5, fontWeight: '700' },
+  legTag: { fontFamily: fontFamily.medium, fontSize: 11.5, fontWeight: '700' },
   legName: { flex: 1, fontSize: 11.5, fontWeight: '600' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  meta: { flex: 1, fontFamily: fontFamily.mono, fontSize: 10 },
+  meta: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

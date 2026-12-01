@@ -59,9 +59,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, padding: 18, gap: 14 },
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  onRoll: { fontFamily: fontFamily.mono, fontSize: 11 },
+  onRoll: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   chipsRow: { gap: 7 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
   chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 10.5, opacity: 0.7 },
+  chipCount: { fontFamily: fontFamily.medium, fontSize: 11.5, opacity: 0.7 },
 });

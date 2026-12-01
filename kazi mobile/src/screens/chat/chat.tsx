@@ -289,7 +289,7 @@ export function Chat({ threadId }: ChatProps = {}) {
 
   if (tab === 'leads' && activeLead) {
     return (
-      <ViewSwap viewKey="thread" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+      <ViewSwap viewKey="thread" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
         <LeadThreadView
           // Keyed by conversation so the draft and recording reset moving between leads, same as Team's thread key.
           key={activeLead.convo}
@@ -315,7 +315,7 @@ export function Chat({ threadId }: ChatProps = {}) {
 
   if (view === 'thread' && activeThread) {
     return (
-      <ViewSwap viewKey="thread" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+      <ViewSwap viewKey="thread" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ThreadView
           // Keyed by thread so the draft, reply and selection reset when you
           // move between conversations rather than leaking across them.
@@ -362,11 +362,13 @@ export function Chat({ threadId }: ChatProps = {}) {
 
   if (tab === 'leads') {
     return (
-      <ViewSwap viewKey="list" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+      <ViewSwap viewKey="list" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
         <LeadsListView
           tabStrip={tabStrip}
           leads={leads}
           loading={leadsQuery.isLoading}
+          error={leadsQuery.isError ? messageOf(leadsQuery.error) : null}
+          onRetry={() => void leadsQuery.refetch()}
           activeConvo={activeConvo}
           refreshing={leadsRefreshing}
           onRefresh={handleLeadsRefresh}
@@ -379,7 +381,7 @@ export function Chat({ threadId }: ChatProps = {}) {
   }
 
   return (
-    <ViewSwap viewKey="list" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+    <ViewSwap viewKey="list" order={CHAT_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ThreadListView
         tabStrip={tabStrip}
         threads={ordered}

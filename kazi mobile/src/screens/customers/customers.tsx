@@ -219,7 +219,7 @@ export function Customers() {
     : '';
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Customers"
         subtitle={`${customers.length} client${customers.length === 1 ? '' : 's'}`}

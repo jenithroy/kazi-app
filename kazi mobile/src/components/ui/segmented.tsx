@@ -6,6 +6,8 @@ import { fontFamily } from '@/theme';
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  /** A small count beside the label (e.g. unpaid bills). Omit, or 0, for none. */
+  count?: number;
 }
 
 export interface SegmentedProps<T extends string> {
@@ -17,9 +19,26 @@ export interface SegmentedProps<T extends string> {
 }
 
 /**
- * The design's pill-track segmented control: a recessed `draftWash` track with
- * the active option lifted onto a `surface` card. Extracted from the currency
- * toggle once Settings needed the same shape three times over.
+ * Would these labels sit side by side on a phone-width row without being cut
+ * off? The segments are equal width, so the longest label sets the width of
+ * all of them: about 7pt a character at 12.5px semibold, plus the segment's
+ * own padding, inside the ~346pt a 390pt phone has left after its side margins.
+ * Four segments hold labels up to nine characters ("Pending 3"), three up to
+ * thirteen. Past that, use a `SwitcherButton`: a row that scrolls sideways hides half of its
+ * own options, and one that squeezes cuts them off.
+ */
+export function fitsOnARow(labels: string[]): boolean {
+  const n = labels.length;
+  if (n < 2 || n > 4) return false;
+  const longest = Math.max(...labels.map((l) => l.length));
+  return n * (longest * 7 + 16) + 3 * (n - 1) + 6 <= 346;
+}
+
+/**
+ * The pill-track segmented control: a recessed well with the active option
+ * lifted onto a pane of glass. It is for a handful of short choices that fit on
+ * one row — anything longer belongs in a `SwitcherButton`, because a row that
+ * scrolls sideways hides half of its own options.
  */
 export function Segmented<T extends string>({ options, value, onChange, fill = false }: SegmentedProps<T>) {
   const theme = useTheme();
@@ -37,12 +56,25 @@ export function Segmented<T extends string>({ options, value, onChange, fill = f
             style={[
               styles.item,
               fill && styles.itemFill,
-              active && { backgroundColor: theme.surface, boxShadow: theme.shadows.card },
+              active && {
+                backgroundColor: theme.segmentSurface,
+                borderColor: theme.segmentBorder,
+                boxShadow:
+                  theme.scheme === 'light'
+                    ? '0 1px 2px rgba(15,46,34,0.10), 0 4px 10px -5px rgba(15,46,34,0.28)'
+                    : undefined,
+              },
             ]}
           >
-            <Text style={[styles.text, { color: active ? theme.textPrimary : theme.textSecondary }]} numberOfLines={1}>
+            <Text
+              style={[styles.text, { color: active ? theme.segmentText : theme.textSecondary }]}
+              numberOfLines={1}
+            >
               {opt.label}
             </Text>
+            {opt.count ? (
+              <Text style={[styles.count, { color: active ? theme.segmentText : theme.textSecondary }]}>{opt.count}</Text>
+            ) : null}
           </Pressable>
         );
       })}
@@ -51,9 +83,21 @@ export function Segmented<T extends string>({ options, value, onChange, fill = f
 }
 
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', borderRadius: 10, padding: 3, gap: 3 },
+  track: { flexDirection: 'row', borderRadius: 13, padding: 3, gap: 3 },
   trackFill: { alignSelf: 'stretch' },
-  item: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, alignItems: 'center' },
-  itemFill: { flex: 1, minWidth: 0 },
-  text: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  itemFill: { flex: 1, minWidth: 0, paddingHorizontal: 6 },
+  text: { fontFamily: fontFamily.semibold, fontSize: 12.5, flexShrink: 1 },
+  // 0.7 on top of the secondary colour measured 2.8:1 on the light track; 0.9 keeps it quieter than the label without losing it.
+  count: { fontFamily: fontFamily.medium, fontSize: 11.5, opacity: 0.9 },
 });

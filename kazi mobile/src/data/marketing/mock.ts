@@ -1,12 +1,14 @@
 import type { AvatarTint } from '@/components/ui/avatar';
 import type { CalendarEntry, EntryKind } from './types';
+import { themedMap } from '@/theme/pastel';
 
-export const KINDS: Record<EntryKind, { label: string; color: string; bg: string; fg: string; border: string; tint: AvatarTint }> = {
+const KINDS_LIGHT: Record<EntryKind, { label: string; color: string; bg: string; fg: string; border: string; tint: AvatarTint }> = {
   campaign: { label: 'Campaign', color: '#0D1F19', bg: '#EDEFEC', fg: '#243731', border: '#D6DCD7', tint: 'dark' },
   post: { label: 'Social', color: '#22A97A', bg: '#E2F6EC', fg: '#0E5E43', border: '#BFE4D2', tint: 'mint' },
   email: { label: 'Newsletter', color: '#B98514', bg: '#F7EEDA', fg: '#7A5709', border: '#E7D6AE', tint: 'amber' },
   event: { label: 'Event', color: '#8A9A92', bg: '#F1EFE8', fg: '#4A5A53', border: '#DCE0DC', tint: 'draft' },
 };
+export const KINDS = themedMap(KINDS_LIGHT);
 
 export const KIND_ORDER: EntryKind[] = ['campaign', 'post', 'email', 'event'];
 

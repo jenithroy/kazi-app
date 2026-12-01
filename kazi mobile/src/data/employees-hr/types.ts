@@ -64,6 +64,12 @@ export interface Employee {
   late: number;
   /** NPR forfeited to 25% late cuts, priced off the real salary by Attendance. */
   cutNPR?: number;
+  /** The old rule's quarter-day cuts this month (the days before the switch), from the roll call. */
+  cutDays?: number;
+  /** Absences from the switch day this month: the ones that count towards a day of salary (`attendance/work-rules.ts`). */
+  absencesCounted?: number;
+  /** Approved overtime this month, in lengths of the person's own shift (minutes over that day's shift minutes). */
+  otShifts?: number;
   tax: number;
   avatarInitials: string;
   avatarTint: AvatarTint;
@@ -84,16 +90,61 @@ export interface PayMonth {
   payDate: string;
 }
 
+/**
+ * One person's month of pay, as the accountant's salary-slip sheets lay it out (`payroll-math.ts`): the pay lines, the attendance
+ * deduction, advance, "other", and TDS. `saved` says whether this is the record the accountant filed (what the slip prints) or the
+ * phone's own working-out from the month's attendance so far.
+ */
 export interface PayResult {
+  basic: number;
+  /** Allowances and any bonus: the slip's one "Allowances" line. */
+  allowances: number;
   ot: number;
   otHours: number;
+  receivable: number;
+  /** What attendance took off: late cuts, absences and leave days. */
   cut: number;
+  advance: number;
+  /** The slip's "Other Payment" (the provident-fund slot). */
+  other: number;
+  tdsRatePct: number | null;
+  tds: number;
   gross: number;
-  ssf: number;
   ded: number;
   net: number;
   absent: number;
   late: number;
+  saved: boolean;
+}
+
+/** One stored payroll record (`finance_payroll`), as the accountant filed it from the website. */
+export interface SavedPay {
+  id: string;
+  /** `people.id`; '' for an old record that only carries a name. */
+  personId: string;
+  staffName: string;
+  /** English month name as stored, e.g. `November`. */
+  month: string;
+  year: number;
+  basic: number;
+  bonus: number;
+  overtime: number;
+  receivable: number;
+  /** The attendance deduction as filed (`lateDeductionNPR`: late cuts, absences and leave days together). */
+  late: number;
+  advance: number;
+  /** `pfDeductionNPR`: the slip's "Other Payment". */
+  other: number;
+  tds: number;
+  /** `null` for an older record that has no TDS in it. */
+  tdsRatePct: number | null;
+  gross: number;
+  deductions: number;
+  net: number;
+  /** Unapproved absences counted (new rule) and leave days typed. */
+  absences: number;
+  leaveDays: number;
+  overtimeMinutes: number;
 }
 
 export interface EmployeeDraft {

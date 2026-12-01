@@ -44,7 +44,7 @@ export function HeaderAccount({ size = 'lg', leading, badgeRingColor }: HeaderAc
         onPress={() => router.push('/notifications')}
         style={[
           styles.bell,
-          { width: bell.box, height: bell.box, borderRadius: bell.radius, backgroundColor: theme.surface, borderColor: theme.border },
+          { width: bell.box, height: bell.box, borderRadius: bell.radius, backgroundColor: theme.surface, boxShadow: theme.shadows.card },
         ]}
         accessibilityRole="button"
         accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
@@ -75,7 +75,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   bell: {
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

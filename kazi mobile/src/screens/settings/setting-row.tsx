@@ -35,7 +35,7 @@ export function SettingRow({ label, meta, inline = false, children }: SettingRow
       ]}
     >
       <View style={[styles.textWrap, inline && styles.inlineTextWrap]}>
-        <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
+        <Text style={[styles.label, { color: theme.textPrimary }]}>{label}</Text>
         <Text style={[styles.meta, { color: theme.textSecondary }]}>{meta}</Text>
       </View>
       {children}
@@ -50,11 +50,10 @@ const styles = StyleSheet.create({
   // The text takes whatever the control leaves, so the meta line wraps instead
   // of pushing the control off the end of the card.
   inlineTextWrap: { flex: 1 },
+  // The title of the card. It used to be the same 11.5px secondary grey as the line under it, so a card read as two captions.
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.semibold,
+    fontSize: 14.5,
   },
   meta: { fontSize: 12, lineHeight: 12 * 1.4 },
 });

@@ -597,10 +597,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   dayLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   emptyNote: {
     fontSize: 13,
@@ -627,9 +625,7 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   typingLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
 });

@@ -178,15 +178,13 @@ const styles = StyleSheet.create({
   },
   glyph: { fontSize: 24, lineHeight: 30 },
   groupLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
-    paddingTop: 4,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    paddingTop: 4
   },
   empty: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     textAlign: 'center',
     paddingVertical: 28,
   },

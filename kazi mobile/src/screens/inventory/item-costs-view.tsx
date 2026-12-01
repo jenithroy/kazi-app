@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: fontFamily.semibold, fontSize: 15.5, letterSpacing: -0.01 * 15.5 },
   code: { fontFamily: fontFamily.mono, fontSize: 10.5 },
   totalWrap: { alignItems: 'flex-end', gap: 3 },
-  totalLabel: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.1 * 9, textTransform: 'uppercase' },
+  totalLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   parts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   part: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dot: { width: 7, height: 7, borderRadius: 99 },

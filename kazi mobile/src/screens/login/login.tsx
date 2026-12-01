@@ -25,7 +25,7 @@ export function Login() {
   });
 
   return (
-    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: theme.background }]} behavior="padding">
+    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: theme.screen }]} behavior="padding">
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"

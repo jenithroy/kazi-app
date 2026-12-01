@@ -133,9 +133,9 @@ export function AddExpenseSheet({ visible, draft, onClose, onChange, onSave }: A
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 64, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   rupeeSign: { fontFamily: fontFamily.mono, fontSize: 15 },
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   // 15 categories, several of them long ("Software & Subscriptions") — the
   // pills size to their label and wrap rather than sitting on a 2-column grid.
   categoryButton: { height: 40, paddingHorizontal: 12, borderRadius: 13, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  categoryTag: { fontFamily: fontFamily.mono, fontSize: 10 },
+  categoryTag: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   categoryLabel: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
   sourceRow: { flexDirection: 'row', gap: 8 },
   sourceButton: { flex: 1, height: 48, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

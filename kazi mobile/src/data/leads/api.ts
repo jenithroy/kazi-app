@@ -11,13 +11,17 @@
  * error shape — so the two stay easy to compare.
  */
 
-import { getSupabaseAccessToken } from '@/lib/supabase';
+import { getSupabaseAccessToken, isSupabaseConfigured } from '@/lib/supabase';
 
+import * as sample from './mock';
 import type { Lead, LeadConvoId, LeadMessage } from './types';
 
 const BASE_URL = (process.env.EXPO_PUBLIC_DM_BOT_URL ?? '').replace(/\/+$/, '');
 
 export const isLeadsBotConfigured = Boolean(BASE_URL);
+
+/** The whole app is on mock data (no Supabase) and there is no bot either: use the in-memory sample inbox (`mock.ts`). */
+const SAMPLE = !isSupabaseConfigured && !isLeadsBotConfigured;
 
 /** A local file about to go up as a lead's photo or voice-note reply. */
 export interface LeadUploadFile {
@@ -57,22 +61,23 @@ async function call<T>(path: string, options: { method?: string; body?: unknown;
 }
 
 /** Every conversation, most recently active first. */
-export const fetchLeads = (): Promise<Lead[]> => call('/dashboard/leads');
+export const fetchLeads = (): Promise<Lead[]> => (SAMPLE ? sample.fetchLeads() : call('/dashboard/leads'));
 
 /** Full history for one conversation, oldest first. */
 export const fetchLeadMessages = (convo: LeadConvoId): Promise<LeadMessage[]> =>
-  call(`/dashboard/leads/${encodeURIComponent(convo)}/messages`);
+  SAMPLE ? sample.fetchLeadMessages(convo) : call(`/dashboard/leads/${encodeURIComponent(convo)}/messages`);
 
 /** Send a text reply via Instagram and log it — mutes the bot on this thread. */
 export const sendLeadReply = (convo: LeadConvoId, text: string): Promise<void> =>
-  call(`/dashboard/leads/${encodeURIComponent(convo)}/reply`, { method: 'POST', body: JSON.stringify({ text }) });
+  SAMPLE ? sample.sendLeadReply(convo, text) : call(`/dashboard/leads/${encodeURIComponent(convo)}/reply`, { method: 'POST', body: JSON.stringify({ text }) });
 
 /** Take over a conversation (mute the bot) or hand it back (unmute). */
 export const setLeadTakeover = (convo: LeadConvoId, muted: boolean): Promise<void> =>
-  call(`/dashboard/leads/${encodeURIComponent(convo)}/takeover`, { method: 'POST', body: JSON.stringify({ muted }) });
+  SAMPLE ? sample.setLeadTakeover(convo, muted) : call(`/dashboard/leads/${encodeURIComponent(convo)}/takeover`, { method: 'POST', body: JSON.stringify({ muted }) });
 
 /** Send an image or a recorded voice note via Instagram — mutes the bot, same as a text reply. */
 export const sendLeadAttachment = (convo: LeadConvoId, file: LeadUploadFile): Promise<void> => {
+  if (SAMPLE) return sample.sendLeadAttachment(convo, file);
   const form = new FormData();
   // React Native's FormData accepts this `{ uri, name, type }` shape in place
   // of a Blob for a local file — the RN bridge streams it from disk itself.

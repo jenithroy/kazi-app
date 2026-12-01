@@ -1,10 +1,12 @@
 import type { BudgetCategory, BudgetRequest, Category, Priority, RequestStatus, Requirement, ReviewStatus } from './types';
+import { themedMap } from '@/theme/pastel';
 
-export const STATUS: Record<RequestStatus, { label: string; dot: string; bg: string; fg: string; accent: string }> = {
+const STATUS_LIGHT: Record<RequestStatus, { label: string; dot: string; bg: string; fg: string; accent: string }> = {
   pending: { label: 'Pending', dot: '#B98514', bg: '#F7EEDA', fg: '#7A5709', accent: '#B98514' },
   approved: { label: 'Approved', dot: '#22A97A', bg: '#E2F6EC', fg: '#0E5E43', accent: '#FFFFFF' },
   declined: { label: 'Declined', dot: '#C0603C', bg: '#F8E7DF', fg: '#8E4327', accent: '#C0603C' },
 };
+export const STATUS = themedMap(STATUS_LIGHT);
 
 export const PRIORITY: Record<Priority, { rank: number; hue: string }> = {
   Low: { rank: 1, hue: '#8A9A92' },
@@ -12,7 +14,7 @@ export const PRIORITY: Record<Priority, { rank: number; hue: string }> = {
   High: { rank: 3, hue: '#C0603C' },
 };
 
-export const CATEGORY: Record<Category, { mark: string; bg: string; fg: string }> = {
+const CATEGORY_LIGHT: Record<Category, { mark: string; bg: string; fg: string }> = {
   'Raw Materials': { mark: '#B98514', bg: '#F7EEDA', fg: '#7A5709' },
   Tools: { mark: '#147A57', bg: '#E2F6EC', fg: '#0E5E43' },
   Machinery: { mark: '#0D1F19', bg: '#E9EFEC', fg: '#147A57' },
@@ -21,6 +23,7 @@ export const CATEGORY: Record<Category, { mark: string; bg: string; fg: string }
   'Safety Equipment': { mark: '#8E4327', bg: '#F8E7DF', fg: '#8E4327' },
   Other: { mark: '#3C6E9E', bg: '#E6EEF6', fg: '#2C4E70' },
 };
+export const CATEGORY = themedMap(CATEGORY_LIGHT);
 
 export const CAP = 800000;
 
@@ -28,7 +31,7 @@ export const CAP = 800000;
 
 export const BUDGET_CATEGORIES: BudgetCategory[] = ['Equipment', 'Materials', 'Services', 'Training', 'Travel', 'Other'];
 
-export const BUDGET_CATEGORY: Record<BudgetCategory, { mark: string; bg: string; fg: string }> = {
+const BUDGET_CATEGORY_LIGHT: Record<BudgetCategory, { mark: string; bg: string; fg: string }> = {
   Equipment: { mark: '#147A57', bg: '#E2F6EC', fg: '#0E5E43' },
   Materials: { mark: '#B98514', bg: '#F7EEDA', fg: '#7A5709' },
   Services: { mark: '#0D1F19', bg: '#E9EFEC', fg: '#147A57' },
@@ -36,13 +39,15 @@ export const BUDGET_CATEGORY: Record<BudgetCategory, { mark: string; bg: string;
   Travel: { mark: '#8E4327', bg: '#F8E7DF', fg: '#8E4327' },
   Other: { mark: '#8A9A92', bg: '#F1EEE5', fg: '#5B6C64' },
 };
+export const BUDGET_CATEGORY = themedMap(BUDGET_CATEGORY_LIGHT);
 
 /** Review-state pill colours, shared by the Budget Requests tab (Requirements uses `STATUS`). */
-export const REVIEW_STATUS: Record<ReviewStatus, { label: string; dot: string; bg: string; fg: string; accent: string }> = {
+const REVIEW_STATUS_LIGHT: Record<ReviewStatus, { label: string; dot: string; bg: string; fg: string; accent: string }> = {
   Pending: { label: 'Pending', dot: '#B98514', bg: '#F7EEDA', fg: '#7A5709', accent: '#B98514' },
   Approved: { label: 'Approved', dot: '#22A97A', bg: '#E2F6EC', fg: '#0E5E43', accent: '#22A97A' },
   Rejected: { label: 'Rejected', dot: '#C0603C', bg: '#F8E7DF', fg: '#8E4327', accent: '#C0603C' },
 };
+export const REVIEW_STATUS = themedMap(REVIEW_STATUS_LIGHT);
 
 export const seedBudgetRequests: BudgetRequest[] = [
   { id: 'b1', ref: 'BR-0042', title: 'Reconditioned Juki bartack (spare)', category: 'Equipment', amountGBP: 1450, amountNPR: 290000, urgency: 'High', status: 'Pending', justification: 'A backup bartack head so a breakdown on Line 2 is a swap, not a three-day rental. Quote from the Balaju vendor attached.', requestedBy: 'Ramesh B.', requestedByRole: 'Nepal ops', date: '23 Aug' },

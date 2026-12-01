@@ -4,15 +4,16 @@
  * no-ops when Supabase isn't configured.
  */
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
 import { ensureAndroidChannel, ensureChatReplyCategory } from './channel';
+import { Notifications } from './notifications-module';
 
 export async function registerForPushNotifications(): Promise<void> {
   if (Platform.OS === 'web') return; // not in scope this pass
+  if (!Notifications) return; // Android Expo Go has no push — see notifications-module.ts
 
   try {
     await ensureAndroidChannel();

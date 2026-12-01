@@ -1,12 +1,14 @@
 import type { AvatarTint } from '@/components/ui/avatar';
 import type { Customer, CustomerDraft, OrderStageId } from './types';
+import { themedMap } from '@/theme/pastel';
 
-export const STAGE: Record<OrderStageId, { label: string; bg: string; fg: string; dot: string }> = {
+const STAGE_LIGHT: Record<OrderStageId, { label: string; bg: string; fg: string; dot: string }> = {
   sourcing: { label: 'Sourcing', bg: '#F1EEE5', fg: '#3B4F47', dot: '#8C9A92' },
   cutting: { label: 'Cutting', bg: '#F7EEDA', fg: '#7A5709', dot: '#B98514' },
   finishing: { label: 'Finishing', bg: '#E9EFEC', fg: '#0E5E43', dot: '#147A57' },
   packing: { label: 'Packing', bg: '#E2F6EC', fg: '#0E5E43', dot: '#22A97A' },
 };
+export const STAGE = themedMap(STAGE_LIGHT);
 
 /** Row avatars cycle through these tints by row position, matching the design's positional AVATARS cycling. */
 export const AVATAR_TINTS: AvatarTint[] = ['mint', 'clay', 'amber', 'dark', 'draft'];

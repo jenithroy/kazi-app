@@ -108,10 +108,8 @@ export function DayRosterSheet({ visible, label, entries, loading, onClose }: Da
 const styles = StyleSheet.create({
   body: { gap: 12 },
   summary: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10.5,
-    letterSpacing: 0.08 * 10.5,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   pending: { paddingVertical: 48, alignItems: 'center' },
   // Capped so a long roster scrolls inside the sheet rather than pushing it
@@ -129,11 +127,11 @@ const styles = StyleSheet.create({
   },
   identity: { flex: 1, gap: 2 },
   name: { fontSize: 14, fontWeight: '600' },
-  role: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.06 * 10 },
+  role: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.06 * 10 },
   times: { alignItems: 'flex-end', gap: 4 },
   punch: { fontSize: 13, fontWeight: '600' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  worked: { fontFamily: fontFamily.mono, fontSize: 10 },
+  worked: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   pill: { height: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
   pillLabel: { fontSize: 10.5, fontWeight: '600' },
 });

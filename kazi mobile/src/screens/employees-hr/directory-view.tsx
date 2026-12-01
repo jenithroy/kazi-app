@@ -1,7 +1,8 @@
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { FilterChips } from '@/components/ui/filter-chips';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
@@ -73,21 +74,7 @@ export function DirectoryView({
         ) : null}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {filters.map((f) => {
-          const on = activeFilter === f.id;
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => onFilterChange(f.id)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <FilterChips title="Show staff" chips={filters} active={activeFilter} onChange={onFilterChange} />
 
       <View style={styles.peopleGroup}>
         {people.map((p, i) => (
@@ -108,22 +95,17 @@ const styles = StyleSheet.create({
   summaryTopRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 14 },
   gap6: { gap: 6 },
   alignEnd: { alignItems: 'flex-end' },
-  eyebrow: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   activeValue: { fontSize: 30, fontWeight: '600', letterSpacing: -0.03 * 30, lineHeight: 30 },
   netValue: { fontSize: 19, fontWeight: '600', letterSpacing: -0.02 * 19, lineHeight: 19 },
   divider: { height: 1 },
   rollRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rollNote: { flex: 1, fontFamily: fontFamily.mono, fontSize: 10.5, lineHeight: 10.5 * 1.4 },
+  rollNote: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.4 },
   runStatus: { fontSize: 11.5, fontWeight: '600', flexShrink: 0 },
 
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1 },
   searchInput: { flex: 1, fontSize: 14.5, padding: 0 },
   clearButton: { width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-
-  chipsRow: { gap: 7 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
-  chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 10.5, opacity: 0.85 },
 
   peopleGroup: { gap: 8 },
 

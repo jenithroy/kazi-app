@@ -75,8 +75,8 @@ const styles = StyleSheet.create({
   card: { padding: 18, gap: 14 },
   headerRow: { gap: 2 },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   empty: { fontSize: 13, paddingVertical: 8 },
   dayGap: { marginTop: 14 },
-  dayLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.1 * 10, textTransform: 'uppercase', marginBottom: 4 },
+  dayLabel: { fontFamily: fontFamily.medium, fontSize: 11.5, marginBottom: 4 },
 });

@@ -123,9 +123,9 @@ export function RequestSheet({ visible, draft, who, onClose, onChange, onSubmit 
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   categoryButton: { width: '47%', flexGrow: 1, height: 46, paddingHorizontal: 13, borderRadius: 13, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
   categoryMark: { width: 7, height: 7, borderRadius: 2, flexShrink: 0 },
@@ -133,14 +133,14 @@ const styles = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 64, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   sign: { fontFamily: fontFamily.mono, fontSize: 15 },
   amountInput: { flex: 1, fontSize: 28, fontWeight: '600', letterSpacing: -0.02 * 28, padding: 0 },
-  convert: { fontFamily: fontFamily.mono, fontSize: 11 },
+  convert: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   priorityRow: { flexDirection: 'row', gap: 8 },
   priorityButton: { flex: 1, height: 58, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   bar: { width: 3, borderRadius: 1 },
   priorityLabel: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
   textarea: { minHeight: 96, paddingHorizontal: 15, paddingVertical: 13, borderRadius: 14, borderWidth: 1, fontSize: 14.5, lineHeight: 14.5 * 1.5, textAlignVertical: 'top' },
-  noteCount: { fontFamily: fontFamily.mono, fontSize: 10, alignSelf: 'flex-end' },
+  noteCount: { fontFamily: fontFamily.medium, fontSize: 11.5, alignSelf: 'flex-end' },
   saveButton: { height: 54, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   saveLabel: { fontSize: 16, fontWeight: '600' },
 });

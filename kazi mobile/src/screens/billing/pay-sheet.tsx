@@ -177,7 +177,7 @@ export function PaySheet({ visible, invoice: v, draft, onClose, onChange, onSave
           <Text style={[styles.balanceLabel, { color: theme.textSecondary }]}>Balance now</Text>
           <Text style={[styles.balanceValue, tabularNums, { color: theme.textPrimary }]}>{money(v.cur, bal)}</Text>
         </View>
-        <View style={[styles.balanceRow, styles.balanceAfterRow, { borderTopColor: theme.background }]}>
+        <View style={[styles.balanceRow, styles.balanceAfterRow, { borderTopColor: theme.border }]}>
           <Text style={[styles.balanceAfterLabel, { color: theme.textPrimary }]}>Balance after</Text>
           <Text style={[styles.balanceAfterValue, tabularNums, { color: after < 0.5 ? theme.accentWashText : theme.textPrimary }]}>{money(v.cur, after)}</Text>
         </View>
@@ -199,9 +199,9 @@ export function PaySheet({ visible, invoice: v, draft, onClose, onChange, onSave
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amountHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   settleButton: { height: 26, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   settleLabel: { fontSize: 11.5, fontWeight: '600' },
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   acctLabel: { fontFamily: fontFamily.semibold, fontSize: 13 },
   conversionCard: { borderRadius: 16, padding: 15, gap: 10 },
   conversionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  conversionLabel: { flex: 1, fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
+  conversionLabel: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
   rateNote: { fontFamily: fontFamily.mono, fontSize: 10 },
   conversionLine: { fontSize: 13.5, lineHeight: 13.5 * 1.4 },
   fxBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, padding: 10 },

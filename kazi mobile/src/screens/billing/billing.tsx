@@ -16,7 +16,7 @@ import { useBackHandler } from '@/lib/use-back-handler';
 import { useScrollTop } from '@/lib/use-scroll-top';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { ViewSwap } from '@/components/ui/view-swap';
-import { TextField } from '@/components/ui/text-field';
+import { SearchField } from '@/components/ui/search-field';
 import { toCSV } from '@/lib/export/csv';
 import { challanDocData, invoiceDocData, quotationDocData } from '@/lib/pdf/doc-data';
 import { useTheme } from '@/theme/theme-provider';
@@ -787,7 +787,7 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
   }
 
   return (
-    <ViewSwap viewKey="list" order={BILLING_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+    <ViewSwap viewKey="list" order={BILLING_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Billing"
         subtitle={`Booked FX · £1 = ${SYM.NPR}${RATES.GBP.toLocaleString()}`}
@@ -797,9 +797,11 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
             {docType === 'invoice' ? (
               <Pressable
                 onPress={handleExportCsv}
-                style={[styles.pdfIconButton, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                accessibilityRole="button"
+                accessibilityLabel="Export invoices as CSV"
+                style={[styles.pdfIconButton, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
               >
-                <Icon name="download" size={15} color={theme.textPrimary} />
+                <Icon name="download" size={18} color={theme.textPrimary} />
               </Pressable>
             ) : null}
             <HeaderAccount />
@@ -841,12 +843,7 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
           vatMeta={vatInvoices.length ? `${npr(vatCollectedNpr)} collected` : 'no VAT invoices'}
         />
 
-        <TextField
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search client, number, SO or status"
-          compact
-        />
+        <SearchField value={query} onChange={setQuery} placeholder="Search client, number, SO or status" />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
           {filters.map((f) => {
@@ -935,7 +932,8 @@ const styles = StyleSheet.create({
   actionBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, borderTopWidth: StyleSheet.hairlineWidth },
   actionPrimary: { flex: 1.5, height: 50 },
   actionSecondary: { flex: 1, height: 50 },
-  pdfIconButton: { height: 34, width: 34, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  // The same 40dp tile as the notifications bell beside it (it was a 34dp outlined square with a smaller icon).
+  pdfIconButton: { height: 40, width: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   chipsRow: { gap: 7, paddingTop: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },

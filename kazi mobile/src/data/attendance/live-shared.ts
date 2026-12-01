@@ -9,7 +9,7 @@
  * the app matches the same figure on the site:
  *   - a shift comes from `scheduleStart` / `scheduleEnd`, narrowed by
  *     `scheduleWorkingDays` and then by `scheduleDayOverrides[weekday]`
- *   - before 1 December 2026, 15+ minutes past shift start → Late **with** a 25% salary cut for the day (see `work-rules.ts` for the memo's rules after it);
+ *   - before 4 November 2026, 15+ minutes past shift start → Late **with** a 25% salary cut for the day (see `work-rules.ts` for the memo's rules after it);
  *     1–14 minutes → Late on grace, no cut
  *   - the cut is `basicSalaryNPR / 30 × 0.25` per cut day
  *
@@ -576,7 +576,7 @@ export function gradeArrival(employee: EmployeeRecord | null, at: Date): LateGra
   // are the Nepal wall clock, and a Nepal-local punch grades exactly as before.
   const nepal = new Date(at.getTime() + NEPAL_OFFSET_MS);
   const shift = employee?.hasSchedule ? shiftForDay(employee.schedule, DAY_NAMES[nepal.getUTCDay()]) : null;
-  // Which rule judges it follows the day it happened (`work-rules.ts`): the old 15-minute quarter-day cut before 1 December 2026, the
+  // Which rule judges it follows the day it happened (`work-rules.ts`): the old 15-minute quarter-day cut before 4 November 2026, the
   // memo's 10-minute grace with no cut from then on.
   return judgeArrival(shift, nepal);
 }

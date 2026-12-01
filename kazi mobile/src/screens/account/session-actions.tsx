@@ -93,11 +93,9 @@ const styles = StyleSheet.create({
   rowHint: { fontSize: 11.5 },
   divider: { height: StyleSheet.hairlineWidth },
   version: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     textAlign: 'center',
-    paddingTop: 4,
+    paddingTop: 4
   },
 });

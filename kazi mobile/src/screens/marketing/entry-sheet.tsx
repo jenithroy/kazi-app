@@ -113,12 +113,12 @@ export function EntrySheet({ visible, mode, draft, onClose, onChange, onSave, on
 
 const styles = StyleSheet.create({
   group: { gap: 9 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.14 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   dateHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dateNote: { fontFamily: fontFamily.mono, fontSize: 11 },
+  dateNote: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   dateRow: { gap: 7, paddingBottom: 2 },
   dateChip: { width: 48, height: 60, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  dateWeekday: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.08 * 9.5, textTransform: 'uppercase' },
+  dateWeekday: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   dateDay: { fontSize: 17, fontWeight: '600' },
   kindGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   kindButton: { width: '47%', flexGrow: 1, height: 46, borderRadius: 13, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

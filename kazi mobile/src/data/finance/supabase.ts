@@ -75,7 +75,9 @@ function mapExpenseDoc(id: string, d: DocData): Expense | null {
     date: str(d.date).trim() || tsToISO(d.createdAt).slice(0, 10),
     source: 'Cash',
     vatBill: bool(d.vatBill),
-    status: /unpaid|payable/i.test(str(d.status)) ? 'Unpaid' : 'Paid',
+    // The website saves an unpaid expense with a null status and counts anything that is not "Paid" as unpaid
+    // (`expenseStats`, `financeWrites.addExpense`); reading null as Paid hid every unpaid expense and took it out of Cash.
+    status: str(d.status).trim().toLowerCase() === 'paid' ? 'Paid' : 'Unpaid',
     loggedBy: str(d.loggedBy).trim(),
   };
 }

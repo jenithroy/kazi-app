@@ -1,10 +1,12 @@
 import type { PurchaseEntry, PurchaseStatus } from './types';
+import { themedMap } from '@/theme/pastel';
 
-export const STATUS: Record<PurchaseStatus, { label: string; dot: string; bg: string; fg: string; accent: string }> = {
+const STATUS_LIGHT: Record<PurchaseStatus, { label: string; dot: string; bg: string; fg: string; accent: string }> = {
   paid: { label: 'Paid', dot: '#22A97A', bg: '#E2F6EC', fg: '#0E5E43', accent: '#FFFFFF' },
   partial: { label: 'Partial', dot: '#B98514', bg: '#F7EEDA', fg: '#7A5709', accent: '#B98514' },
   unpaid: { label: 'Unpaid', dot: '#C0603C', bg: '#F8E7DF', fg: '#8E4327', accent: '#C0603C' },
 };
+export const STATUS = themedMap(STATUS_LIGHT);
 
 export const SUPPLIERS = ['Sunrise Mills', 'Kathmandu Trims', 'Bagmati Knits', 'Print House KTM', 'Highland Yarn (UK)'];
 

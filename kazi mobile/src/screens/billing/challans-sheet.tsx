@@ -52,7 +52,7 @@ export function ChallansSheet({ visible, challans, onClose, onRaise }: ChallansS
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   emptyCard: { padding: 26, alignItems: 'center', gap: 8 },
   emptyTitle: { fontSize: 15, fontWeight: '600' },
   emptyHint: { fontSize: 13, textAlign: 'center' },
@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   textWrap: { flex: 1, gap: 3, minWidth: 0 },
   client: { fontSize: 15, fontWeight: '600', lineHeight: 15 * 1.25 },
-  meta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   value: { fontSize: 14, fontWeight: '600', flexShrink: 0 },
 });

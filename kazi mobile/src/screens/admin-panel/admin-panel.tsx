@@ -518,7 +518,7 @@ export function AdminPanel() {
 
   if (!selectedRole) {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader
           title="Roles & permissions"
           subtitle={`${roles.length} roles · ${sections.length} pages`}
@@ -589,7 +589,7 @@ export function AdminPanel() {
   // ---- One role's matrix ---------------------------------------------------
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title={selectedRole.label}
         subtitle={`${holders.length} ${holders.length === 1 ? 'person' : 'people'} · ${
@@ -747,5 +747,5 @@ const styles = StyleSheet.create({
   },
   noteCard: { borderRadius: radii.lg, borderWidth: 1, padding: 15, gap: 6 },
   noteTitle: { fontFamily: fontFamily.semibold, fontSize: 13 },
-  noteBody: { fontFamily: fontFamily.mono, fontSize: 11, lineHeight: 11 * 1.65 },
+  noteBody: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.65 },
 });

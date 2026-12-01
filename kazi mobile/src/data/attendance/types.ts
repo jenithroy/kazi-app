@@ -135,6 +135,8 @@ export interface MemberMonth {
   cutDays: number;
   /** NPR forfeited to late cuts this month — 0 when the salary isn't readable. */
   cutNPR: number;
+  /** Absences on days the memo judges: the ones that count towards a day of salary (an earlier absence never does). */
+  absentCounted?: number;
 }
 
 export interface TeamMember {
@@ -169,11 +171,13 @@ export interface MySummary {
   leaveAllowed: number;
   /** NPR forfeited to late cuts. 0 when there are no cuts *or* no salary on file. */
   deduction: number;
-  /** Days marked Late with the 25% cut applied (old rules), or days of salary the absences cost (from December 2026): the card shows whenever this is > 0. */
+  /** Days marked Late with the 25% cut applied (old rules), plus days of salary the absences cost (from the switch day, `work-rules.ts`): the card shows whenever this is > 0. */
   deductionDays: number;
   deductionNote: string;
-  /** Which rules the month is under (`work-rules.ts`). Absent means the old ones. */
-  rules?: 'old' | 'new';
+  /** Which rules the month is under (`work-rules.ts`): one of the two, or both for the month that holds the switch day. Absent means the old ones. */
+  rules?: 'old' | 'new' | 'mixed';
+  /** The absences that count towards a day of salary: those on days the memo judges (all of them while the month is under the old rules). */
+  absencesCounted?: number;
   /** New rules: minutes late across the month. Lateness is recorded in minutes and costs nothing. */
   lateMinutes?: number;
   /** New rules: unapproved absences that cost one day of salary. */
@@ -199,7 +203,7 @@ export interface TeamMonthStats {
    * not that there were no cuts.
    */
   unpricedCutDays: number;
-  /** False for a month the memo's rules judge, which has no cuts (`work-rules.ts`). Absent means show them. */
+  /** False for a month wholly under the memo's rules, which has no cuts (`work-rules.ts`). Absent means show them. */
   showCuts?: boolean;
 }
 

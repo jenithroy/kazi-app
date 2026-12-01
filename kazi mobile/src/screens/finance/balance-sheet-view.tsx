@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   rowName: { flex: 1, fontSize: 13, minWidth: 0 },
   rowValue: { fontSize: 12.5, fontFamily: fontFamily.mono, flexShrink: 0 },
   totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderTopWidth: 1.5, paddingTop: 8, marginTop: 3 },
-  totalLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.08 * 10, textTransform: 'uppercase' },
+  totalLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   totalValue: { fontSize: 13.5, fontWeight: '700', fontFamily: fontFamily.mono },
   checkCard: { padding: 16, gap: 9 },
   checkRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },

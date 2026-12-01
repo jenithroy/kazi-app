@@ -71,9 +71,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 17, fontWeight: '600', letterSpacing: -0.015 * 17 },
   statusPill: { height: 22, paddingHorizontal: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   statusPillText: { fontSize: 11 },
-  range: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  range: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   statsRow: { flexDirection: 'row', gap: 18 },
   statWrap: { gap: 3 },
-  statLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.11 * 9.5, textTransform: 'uppercase' },
+  statLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   statValue: { fontSize: 15, fontWeight: '600' },
 });

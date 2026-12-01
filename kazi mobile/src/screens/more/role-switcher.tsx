@@ -51,10 +51,8 @@ const styles = StyleSheet.create({
   card: { borderRadius: 18, padding: 15, gap: 11 },
   textWrap: { gap: 3 },
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   meta: { fontSize: 12, lineHeight: 12 * 1.4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },

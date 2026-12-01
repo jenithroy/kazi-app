@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import * as Notifications from 'expo-notifications';
+import type { NotificationResponse } from 'expo-notifications';
 import { useRootNavigationState } from 'expo-router';
 
 import { markOneRead } from '@/data/notifications/supabase';
@@ -7,6 +7,7 @@ import { openNotificationLink } from '@/data/notifications/open-notification';
 import { sendMessage } from '@/data/chat/api';
 
 import { CHAT_REPLY_ACTION_ID } from './channel';
+import { Notifications } from './notifications-module';
 
 /** '/chat?thread=<id>' → '<id>' — the shape 0118's trigger writes. Anything else is null. */
 function threadIdFromDeepLink(deepLink: string | undefined): string | null {
@@ -16,7 +17,7 @@ function threadIdFromDeepLink(deepLink: string | undefined): string | null {
   return new URLSearchParams(query).get('thread');
 }
 
-function handle(response: Notifications.NotificationResponse): void {
+function handle(response: NotificationResponse): void {
   const data = response.notification.request.content.data as { deepLink?: string; id?: string } | undefined;
   if (data?.id) void markOneRead(data.id);
 
@@ -46,20 +47,22 @@ function handle(response: Notifications.NotificationResponse): void {
  */
 export function usePushResponseListener(): void {
   useEffect(() => {
+    if (!Notifications) return;
     const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();
   }, []);
 
   const navState = useRootNavigationState();
   useEffect(() => {
-    if (!navState?.key) return;
+    const notifications = Notifications;
+    if (!notifications || !navState?.key) return;
     // The root Stack resolving (auth) vs (app) is not the same moment the
     // (app) group's own tab navigator has finished mounting underneath it —
     // routerReady here can fire a beat before `/chat?thread=…` has anywhere
     // real to land, which is what a blank screen on a cold-start tap was.
     // Same fix, same reasoning as `use-push-registration.ts`'s 600ms wait.
     const timer = setTimeout(() => {
-      Notifications.getLastNotificationResponseAsync()
+      notifications.getLastNotificationResponseAsync()
         .then((response) => {
           if (!response) return;
           handle(response);

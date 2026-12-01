@@ -46,7 +46,7 @@ export function Overview({ expenses, totals, onBrowseYears }: OverviewProps) {
       </Card>
 
       <View style={styles.pairRow}>
-        <Card elevation="raised" style={[styles.pairCard, { borderLeftColor: theme.danger }]}>
+        <Card elevation="raised" style={styles.pairCard}>
           <Text style={[styles.pairLabel, { color: theme.textSecondary }]}>Payable</Text>
           <Text style={[styles.pairValue, tabularNums, { color: theme.textPrimary }]}>{lakh(totals.payable.total)}</Text>
           <Text style={[styles.pairMeta, tabularNums, { color: theme.textSecondary }]}>
@@ -55,7 +55,7 @@ export function Overview({ expenses, totals, onBrowseYears }: OverviewProps) {
               : 'nothing recorded as unpaid'}
           </Text>
         </Card>
-        <Card elevation="raised" style={[styles.pairCard, { borderLeftColor: theme.accent }]}>
+        <Card elevation="raised" style={styles.pairCard}>
           <Text style={[styles.pairLabel, { color: theme.textSecondary }]}>Receivable</Text>
           <Text style={[styles.pairValue, tabularNums, { color: theme.textPrimary }]}>{lakh(totals.receivable.total)}</Text>
           {totals.receivable.overdue > 0 ? (
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   gap6: { gap: 6 },
   gap5: { gap: 5 },
   alignEnd: { alignItems: 'flex-end' },
-  eyebrow: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   baselineRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   marginValue: { fontFamily: fontFamily.semibold, fontSize: 34, letterSpacing: -0.03 * 34 },
   marginDelta: { fontSize: 13, fontWeight: '600' },
@@ -134,29 +134,29 @@ const styles = StyleSheet.create({
   marginBarWrap: { flex: 1, justifyContent: 'flex-end', height: '100%' },
   marginBar: { borderTopLeftRadius: 3, borderTopRightRadius: 3 },
   marginLabels: { flexDirection: 'row', justifyContent: 'space-between' },
-  marginLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.08 * 9.5, textTransform: 'uppercase' },
+  marginLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   pairRow: { flexDirection: 'row', gap: 10 },
-  pairCard: { flex: 1, padding: 15, gap: 9, borderLeftWidth: 4 },
-  pairLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.11 * 9.5, textTransform: 'uppercase' },
+  pairCard: { flex: 1, padding: 15, gap: 9 },
+  pairLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   pairValue: { fontFamily: fontFamily.semibold, fontSize: 26, letterSpacing: -0.03 * 26 },
   pairPill: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 22, paddingHorizontal: 8, borderRadius: 999, alignSelf: 'flex-start' },
   pairDot: { width: 5, height: 5, borderRadius: 99 },
   pairPillText: { fontSize: 11, fontWeight: '600' },
-  pairMeta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  pairMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   browseCard: { flexDirection: 'row', alignItems: 'center', gap: 13, borderRadius: 18, padding: 15 },
   browseIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   browseTextWrap: { flex: 1, gap: 3, minWidth: 0 },
   browseTitle: { fontSize: 15, fontWeight: '600' },
-  browseMeta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  browseMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   expensesHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2, paddingTop: 6 },
-  expensesTitle: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.12 * 10.5, textTransform: 'uppercase' },
-  expensesTotal: { fontFamily: fontFamily.mono, fontSize: 11 },
+  expensesTitle: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  expensesTotal: { fontFamily: fontFamily.medium, fontSize: 11 },
   expenseRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14 },
   expenseTag: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  expenseTagText: { fontFamily: fontFamily.mono, fontSize: 11, letterSpacing: 0.04 * 11 },
+  expenseTagText: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.04 * 11 },
   expenseTextWrap: { flex: 1, gap: 4, minWidth: 0 },
   expenseName: { fontSize: 14.5, fontWeight: '600' },
-  expenseMeta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  expenseMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   expenseRight: { alignItems: 'flex-end', gap: 4 },
   expenseAmount: { fontSize: 15, fontWeight: '600' },
   statusPill: { height: 22, paddingHorizontal: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
