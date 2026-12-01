@@ -3,6 +3,9 @@
     "name": "kazi-mobile",
     "slug": "kazi-mobile",
     "version": "2.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
