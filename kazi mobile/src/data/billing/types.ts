@@ -75,6 +75,13 @@ export interface Invoice {
   bankName?: string;
   /** User-set part of the status model — `Draft` or `Sent`; everything else is derived. */
   explicitStatus?: Extract<InvoiceStatusFull, 'Draft' | 'Sent'>;
+  /** The website's stored columns, as filed: its money rules add these up, not the lines above. */
+  storedTotalNPR?: number;
+  storedStatus?: string;
+  storedDate?: string;
+  storedDueDate?: string;
+  /** The website's region tag ('nepal' or 'uk'); null when untagged. */
+  region?: string | null;
   relatedChallan?: string;
   relatedQuotation?: string;
   /** Free-text note on the live doc — shown on the invoice and the PDF. */

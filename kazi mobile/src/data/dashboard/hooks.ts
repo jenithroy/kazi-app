@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 
 import { useAuth } from '@/auth/auth-context';
 import { useMoneySignature } from '@/lib/money';
+import { useRegion } from '@/lib/region-store';
 import { useTeamRoster } from '@/data/attendance/hooks';
 import { useInvoices } from '@/data/billing/hooks';
 import { useExpenses } from '@/data/finance/hooks';
@@ -86,15 +87,17 @@ export function useOpsDashboard() {
 export function useDirectorDashboard() {
   // The selectors format money, so a currency change has to re-derive the figures.
   const currency = useMoneySignature();
+  // The Nepal / UK switch: the owner's figures follow it, as on the website.
+  const region = useRegion();
   const invoices = useInvoices();
   const orders = useOrders();
   const roster = useTeamRoster();
 
   const data = useMemo(
-    () => deriveDirector({ invoices: invoices.data, orders: orders.data, roster: roster.data }),
+    () => deriveDirector({ invoices: invoices.data, orders: orders.data, roster: roster.data, region }),
     // `currency` is a real input — the selectors format money with it, invisibly to this rule.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [invoices.data, orders.data, roster.data, currency],
+    [invoices.data, orders.data, roster.data, currency, region],
   );
 
   return { data, ...combine([invoices, orders, roster]) };

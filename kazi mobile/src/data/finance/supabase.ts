@@ -79,6 +79,7 @@ function mapExpenseDoc(id: string, d: DocData): Expense | null {
     // (`expenseStats`, `financeWrites.addExpense`); reading null as Paid hid every unpaid expense and took it out of Cash.
     status: str(d.status).trim().toLowerCase() === 'paid' ? 'Paid' : 'Unpaid',
     loggedBy: str(d.loggedBy).trim(),
+    region: str(d.region).trim() || null,
   };
 }
 
@@ -126,6 +127,7 @@ function mapJournalDoc(id: string, d: DocData): JournalEntry | null {
     amountNPR,
     reference: str(d.reference).trim(),
     createdBy: str(d.createdBy).trim(),
+    region: str(d.region).trim() || null,
   };
 }
 
@@ -181,6 +183,7 @@ function mapPayrollDoc(id: string, d: DocData): PayrollRun | null {
     netNPR: num(d.netNPR),
     staffName: str(d.staffName).trim(),
     date: `${year}-${String(monthIdx + 1).padStart(2, '0')}-01`,
+    region: str(d.region).trim() || null,
   };
 }
 

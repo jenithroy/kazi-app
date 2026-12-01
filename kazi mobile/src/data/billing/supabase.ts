@@ -147,6 +147,11 @@ function mapInvoiceDoc(id: string, d: DocData): Invoice | null {
     dueISO,
     paymentTerms: str(d.paymentTerms).trim() || undefined,
     explicitStatus: status === 'Draft' ? 'Draft' : status === 'Sent' ? 'Sent' : undefined,
+    storedTotalNPR: num(d.totalNPR),
+    storedStatus: status,
+    storedDate: str(d.date).trim(),
+    storedDueDate: str(d.dueDate).trim(),
+    region: str(d.region).trim() || null,
     relatedChallan: str(d.relatedChallan).trim() || undefined,
     relatedQuotation: str(d.relatedQuotation).trim() || undefined,
     // The web app writes these inconsistently (`CASH` and `Bank` both occur).

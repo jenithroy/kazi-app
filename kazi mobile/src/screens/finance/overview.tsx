@@ -17,32 +17,33 @@ export interface OverviewTotals {
 export interface OverviewProps {
   expenses: Expense[];
   totals: OverviewTotals;
+  /** The P&L net, as the website shows it: income less everything spent. */
+  netProfit: number;
   onBrowseYears: () => void;
 }
 
-export function Overview({ expenses, totals, onBrowseYears }: OverviewProps) {
+export function Overview({ expenses, totals, netProfit, onBrowseYears }: OverviewProps) {
   const theme = useTheme();
   const expenseSum = expenses.reduce((n, e) => n + e.amountNPR, 0);
-  const net = totals.receivable.total - totals.payable.total;
 
   return (
     <View style={styles.group}>
       <Card elevation="hero" style={styles.marginCard}>
         <View style={styles.marginTopRow}>
           <View style={styles.gap6}>
-            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Net position</Text>
+            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Net profit / loss</Text>
             <Text style={[styles.marginValue, tabularNums, { color: theme.onHero.text }]}>
-              {`${net < 0 ? '−' : '+'}${lakh(Math.abs(net))}`}
+              {`${netProfit < 0 ? '−' : '+'}${lakh(Math.abs(netProfit))}`}
             </Text>
           </View>
           <View style={[styles.gap5, styles.alignEnd]}>
-            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Owed to you</Text>
+            <Text style={[styles.eyebrow, { color: theme.onHero.textMuted }]}>Still owed</Text>
             <Text style={[styles.netValue, tabularNums, { color: theme.onHero.text }]}>
               {lakh(totals.receivable.total)}
             </Text>
           </View>
         </View>
-        <Text style={[styles.marginLabel, { color: theme.onHero.textMuted }]}>Receivable minus payable, across all recorded documents</Text>
+        <Text style={[styles.marginLabel, { color: theme.onHero.textMuted }]}>Income less everything spent</Text>
       </Card>
 
       <View style={styles.pairRow}>
@@ -51,12 +52,12 @@ export function Overview({ expenses, totals, onBrowseYears }: OverviewProps) {
           <Text style={[styles.pairValue, tabularNums, { color: theme.textPrimary }]}>{lakh(totals.payable.total)}</Text>
           <Text style={[styles.pairMeta, tabularNums, { color: theme.textSecondary }]}>
             {totals.payable.total > 0
-              ? `${totals.payable.bills} unpaid bill${totals.payable.bills === 1 ? '' : 's'}`
-              : 'nothing recorded as unpaid'}
+              ? `${totals.payable.bills} not marked paid`
+              : 'nothing not marked paid'}
           </Text>
         </Card>
         <Card elevation="raised" style={styles.pairCard}>
-          <Text style={[styles.pairLabel, { color: theme.textSecondary }]}>Receivable</Text>
+          <Text style={[styles.pairLabel, { color: theme.textSecondary }]}>Still owed</Text>
           <Text style={[styles.pairValue, tabularNums, { color: theme.textPrimary }]}>{lakh(totals.receivable.total)}</Text>
           {totals.receivable.overdue > 0 ? (
             <View style={[styles.pairPill, { backgroundColor: theme.dangerWash }]}>
@@ -84,7 +85,7 @@ export function Overview({ expenses, totals, onBrowseYears }: OverviewProps) {
       </Pressable>
 
       <View style={styles.expensesHeader}>
-        <Text style={[styles.expensesTitle, { color: theme.textSecondary }]}>Expenses · this month</Text>
+        <Text style={[styles.expensesTitle, { color: theme.textSecondary }]}>Expenses</Text>
         <Text style={[styles.expensesTotal, tabularNums, { color: theme.textPrimary }]}>{lakh(expenseSum)}</Text>
       </View>
 

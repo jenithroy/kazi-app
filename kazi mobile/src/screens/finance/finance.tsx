@@ -58,7 +58,10 @@ import { buildFiscalYearEntries, groupByBSMonth, summariseFiscalYears, totalFisc
 import { accountLedger, accountSummaries, cashBankNames, type LedgerRow } from '@/data/finance/ledger';
 import { LAST_MONTH_UNITS_PASSED, expenseCategory } from '@/data/finance/mock';
 import { autoLabourRate, buildOrderPnl, summariseOrderPnl, type OrderPnlRow } from '@/data/finance/order-pnl';
-import { buildBalanceSheet, buildProfitAndLoss } from '@/data/finance/pnl';
+import { buildBalanceSheet } from '@/data/finance/pnl';
+import { filterByRegion, localDay, payableExpenses, payrollTile, profitAndLoss, receivables } from '@/data/finance/website-rules';
+import { RegionSwitch } from '@/components/ui/region-switch';
+import { useRegion } from '@/lib/region-store';
 import { lakh } from '@/data/finance/utils';
 import { toCSV } from '@/lib/export/csv';
 import type { Expense, ExpenseCategoryId, JournalEntry, LedgerRowType, OrderCosts, VatBill } from '@/data/finance/types';
@@ -164,19 +167,19 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const { showBack, bottomInset } = useModulePresentation(section);
 
   const expensesQuery = useExpenses();
-  const { data: expenses } = expensesQuery;
+  const { data: rawExpenses } = expensesQuery;
   const vatBillsQuery = useVatBills();
   const { data: vatBills } = vatBillsQuery;
   const accountsQuery = useAccounts();
   const { data: accounts } = accountsQuery;
   const journalQuery = useJournalEntries();
-  const { data: journal } = journalQuery;
+  const { data: rawJournal } = journalQuery;
   const bankTransactionsQuery = useBankTransactions();
   const { data: bankTransactions } = bankTransactionsQuery;
   const purchasesQuery = usePurchaseEntries();
-  const { data: purchases } = purchasesQuery;
+  const { data: rawPurchases } = purchasesQuery;
   const invoicesQuery = useInvoices();
-  const { data: invoices } = invoicesQuery;
+  const { data: rawInvoices } = invoicesQuery;
   const employeesQuery = useEmployees();
   const { data: employees } = employeesQuery;
   const ordersQuery = useOrders();
@@ -185,7 +188,14 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const { data: orderCosts } = orderCostsQuery;
   // Only the fiscal-year drill reads payroll, so it stays out of the screen gate
   // below — the tabs that are always on show must not wait on it.
-  const { data: payroll } = usePayroll();
+  const { data: rawPayroll } = usePayroll();
+  // The Nepal / UK switch: every figure and list on this screen follows the region chosen. Nepal is the website's default.
+  const region = useRegion();
+  const expenses = useMemo(() => filterByRegion(rawExpenses ?? [], region), [rawExpenses, region]);
+  const purchases = useMemo(() => filterByRegion(rawPurchases ?? [], region), [rawPurchases, region]);
+  const journal = useMemo(() => filterByRegion(rawJournal ?? [], region), [rawJournal, region]);
+  const invoices = useMemo(() => filterByRegion(rawInvoices ?? [], region), [rawInvoices, region]);
+  const payroll = useMemo(() => filterByRegion(rawPayroll ?? [], region), [rawPayroll, region]);
 
   const addExpense = useAddExpense();
   const updateExpense = useUpdateExpense();
@@ -272,26 +282,17 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   );
   const summaries = useMemo(() => accountSummaries(ledgerSources), [ledgerSources]);
 
-  const payrollNPR = useMemo(
-    () => (employees ?? []).filter((e) => e.active).reduce((n, e) => n + pay(e, MONTHS[0]).net, 0),
-    [employees],
-  );
-  const salesRevenueNPR = useMemo(
-    () => (invoices ?? []).filter((v) => !v.cancelled).reduce((n, v) => n + nprOf(v, invoicePaid(v)), 0),
-    [invoices],
-  );
-  const pnl = useMemo(
-    () =>
-      buildProfitAndLoss({
-        salesRevenueNPR,
-        payrollNPR,
-        journal: journal ?? [],
-        expenses: expenses ?? [],
-        purchases: purchases ?? [],
-        accounts: accounts ?? [],
-      }),
-    [salesRevenueNPR, payrollNPR, journal, expenses, purchases, accounts],
-  );
+  // The figures the website's accountant has validated, read the same way: see src/data/finance/website-rules.ts.
+  const website = useMemo(() => {
+    const now = new Date();
+    return {
+      pnl: profitAndLoss({ invoices, entries: journal, accounts: accounts ?? [], expenses, purchases, payroll, now }),
+      payrollTile: payrollTile(payroll, now),
+      receivables: receivables(invoices, localDay(now)),
+      payable: payableExpenses(expenses),
+    };
+  }, [invoices, journal, accounts, expenses, purchases, payroll]);
+  const pnl = website.pnl;
   const balanceSheet = useMemo(() => buildBalanceSheet(ledgerSources, pnl.netProfit), [ledgerSources, pnl.netProfit]);
 
   const labourRate = useMemo(
@@ -329,19 +330,13 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   const overviewTotals = useMemo(() => {
     // Mobile recomputes totals from line items, so a settled invoice can keep a
     // sub-rupee balance; anything under 1 NPR is paid, not outstanding.
-    const open = (invoices ?? []).filter((v) => !v.cancelled && nprOf(v, invoiceBalance(v)) >= 1);
-    const unpaid = (expenses ?? []).filter((e) => e.status === 'Unpaid');
+    const r = website.receivables;
     return {
-      receivable: {
-        total: open.reduce((n, v) => n + nprOf(v, invoiceBalance(v)), 0),
-        overdue: open.filter(isOverdue).reduce((n, v) => n + nprOf(v, invoiceBalance(v)), 0),
-        invoices: open.length,
-        customers: new Set(open.map((v) => (v.clientName ?? v.client).trim().toLowerCase())).size,
-      },
-      payable: { total: unpaid.reduce((n, e) => n + e.amountNPR, 0), bills: unpaid.length },
+      receivable: { total: r.outstandingNPR, overdue: r.overdueNPR, invoices: r.owingInvoices, customers: r.owingCustomers },
+      payable: { total: website.payable.npr, bills: website.payable.count },
       fiscalYears: fiscalYears.length,
     };
-  }, [invoices, expenses, fiscalYears]);
+  }, [website, fiscalYears]);
   const dayBookRows = useMemo(
     () =>
       buildDayBook({
@@ -851,8 +846,13 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
       <ScreenHeader
         showBack={showBack}
         title={isAccounting ? 'Accounting' : 'Finance'}
-        subtitle={isAccounting ? `Double-entry · FY ${currentFiscalYear().label}` : `${currentBSMonth()} · month to date`}
+        subtitle={isAccounting ? `Double-entry · FY ${currentFiscalYear().label}` : `${region === 'uk' ? 'UK' : 'Nepal'} · All time`}
       />
+      {isAccounting ? null : (
+        <View style={styles.regionWrap}>
+          <RegionSwitch />
+        </View>
+      )}
       <View style={styles.kpiWrap}>
         {isAccounting ? (
           <AccountingKpis
@@ -863,9 +863,11 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
           />
         ) : (
           <KpiStrip
-            payrollMTD={pnl.payroll}
-            totalExpenses={pnl.totalExpenses}
-            totalPurchases={pnl.purchases}
+            income={pnl.totalIncome}
+            purchases={pnl.purchases}
+            expenses={pnl.operatingExpenses}
+            payroll={website.payrollTile.npr}
+            payrollMonth={website.payrollTile.monthLabel}
             netProfit={pnl.netProfit}
             onPressPayroll={() => router.push('/employees-hr')}
             onPressPurchases={() => financeTab('purchases') && setTab('purchases')}
@@ -878,7 +880,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         {!canEdit ? <PermissionNotice section={section} /> : null}
 
         {tab === 'overview' ? (
-          <Overview expenses={expenses} totals={overviewTotals} onBrowseYears={() => setDrill('years')} />
+          <Overview expenses={expenses} totals={overviewTotals} netProfit={pnl.netProfit} onBrowseYears={() => setDrill('years')} />
         ) : tab === 'expenses' ? (
           <ExpensesView
             expenses={expenses}
@@ -1043,6 +1045,7 @@ function FinanceFab({ label, onPress, bottom }: { label: string; onPress: () => 
 }
 
 const styles = StyleSheet.create({
+  regionWrap: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
   flex: { flex: 1 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   kpiWrap: { paddingBottom: 8 },

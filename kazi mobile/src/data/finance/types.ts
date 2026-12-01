@@ -55,6 +55,8 @@ export interface Expense {
   vatBill: boolean;
   status: ExpenseStatus;
   loggedBy: string;
+  /** The website's region tag ('nepal' or 'uk'); null for an untagged row, which the website shows under both regions. */
+  region?: string | null;
 }
 
 export type VatBillKind = 'image' | 'pdf';
@@ -129,6 +131,8 @@ export interface JournalEntry {
   /** Required when either leg is an advance account. */
   partyName?: string;
   createdBy: string;
+  /** The website's region tag ('nepal' or 'uk'); null for an untagged row, which the website shows under both regions. */
+  region?: string | null;
 }
 
 // ---- Bank transactions (item 10) ----
@@ -194,4 +198,6 @@ export interface PayrollRun {
   staffName: string;
   /** `${year}-MM-01`, synthesised from month + year exactly as the web app does. */
   date: string;
+  /** The website's region tag ('nepal' or 'uk'); null for an untagged row, which the website shows under both regions. */
+  region?: string | null;
 }

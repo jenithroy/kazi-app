@@ -6,6 +6,8 @@
  */
 import { paid as invoicePaid, balance as invoiceBalance, isOverdue, nprOf, statusFull } from '@/data/billing/utils';
 import type { Invoice } from '@/data/billing/types';
+import { filterByRegion, localDay, paidRevenue, receivables } from '@/data/finance/website-rules';
+import type { RegionId } from '@/lib/region-store';
 import type { Expense } from '@/data/finance/types';
 import type { StockItem } from '@/data/inventory/types';
 import { STAGES } from '@/data/sales/mock';
@@ -104,6 +106,20 @@ function lowStockRows(stock: StockItem[] | undefined): LowStockRow[] {
     .map((i) => ({ id: i.id, name: i.name, qty: i.qty, threshold: i.threshold, unit: i.unit }));
 }
 
+/**
+ * The invoice figures the website's owner dashboard shows, for one region: Revenue (paid this month, or last month when
+ * nothing is paid yet) and Still owed (open and overdue invoices at their full totals). Website: `OwnerDash.jsx`, `invoiceSummary`.
+ */
+function websiteInvoiceFigures(invoices: Invoice[] | undefined, region: RegionId = 'nepal') {
+  const now = new Date();
+  const rows = filterByRegion(invoices ?? [], region);
+  return {
+    rec: receivables(rows, localDay(now)),
+    rev: paidRevenue(rows, now),
+    counts: invoiceTotals(rows).counts,
+  };
+}
+
 function financeMTD(expenses: Expense[] | undefined): number {
   const m = thisMonth();
   return (expenses ?? [])
@@ -191,10 +207,13 @@ export function deriveDirector(input: {
   invoices?: Invoice[];
   orders?: Order[];
   roster?: TeamMember[];
+  region?: RegionId;
 }): DirectorDashboard {
-  // All-time collected (reference `totalPaidNPR`) — seed/live invoices don't
-  // reliably carry an ISO issue date to filter month-to-date on.
-  const { paidNPR, outstandingNPR, overdueNPR, counts: invoiceCounts } = invoiceTotals(input.invoices);
+  // The website's owner figures: Revenue and Still owed, for the region on screen.
+  const { rec, rev, counts: invoiceCounts } = websiteInvoiceFigures(input.invoices, input.region);
+  const paidNPR = rev.totalPaidNPR;
+  const outstandingNPR = rec.outstandingNPR;
+  const overdueNPR = rec.overdueNPR;
 
   const { stages, activeTotal } = orderStages(input.orders);
   const { breakdown, onRoll } = attendanceBreakdown(input.roster);
@@ -202,14 +221,14 @@ export function deriveDirector(input: {
   const kpis: DashKpi[] = [
     {
       id: 'revenue-paid',
-      label: 'Revenue · collected',
+      label: rev.isLastMonth ? 'Revenue · last month' : 'Revenue · this month',
       value: compactNpr(paidNPR),
       route: '/finance',
       section: 'finance',
     },
     {
       id: 'outstanding',
-      label: 'Outstanding',
+      label: 'Still owed',
       value: compactNpr(outstandingNPR),
       delta:
         overdueNPR > 0
