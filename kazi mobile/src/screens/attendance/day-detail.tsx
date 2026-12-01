@@ -115,9 +115,9 @@ const styles = StyleSheet.create({
   pillDot: { width: 6, height: 6, borderRadius: 99 },
   pillLabel: { fontSize: 12.5, fontWeight: '600' },
   badge: { height: 24, paddingHorizontal: 8, borderRadius: 7, justifyContent: 'center' },
-  badgeLabel: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  badgeLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   card: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 4 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, paddingVertical: 10 },
-  rowLabel: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.08 * 10.5, textTransform: 'uppercase' },
+  rowLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   rowValue: { fontSize: 14, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
 });

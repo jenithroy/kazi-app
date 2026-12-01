@@ -81,6 +81,8 @@ export interface FieldProps {
   flex?: boolean;
   /** Marks the label with an asterisk and paints the border when empty. */
   required?: boolean;
+  /** The most characters it takes: the database's own limit for the column, so a long entry is stopped here rather than refused on save. */
+  maxLength?: number;
 }
 
 export function Field({
@@ -95,6 +97,7 @@ export function Field({
   lines = 3,
   flex = false,
   required = false,
+  maxLength,
 }: FieldProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
@@ -118,6 +121,7 @@ export function Field({
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
         multiline={multiline}
+        maxLength={maxLength}
         textAlignVertical={multiline ? 'top' : 'center'}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -467,11 +471,11 @@ export function EditorSheet({
 const styles = StyleSheet.create({
   titleWrap: { gap: 3, paddingBottom: 2 },
   title: { fontFamily: fontFamily.semibold, fontSize: 19, letterSpacing: -0.02 * 19 },
-  titleMeta: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.06 * 10.5 },
+  titleMeta: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.06 * 10.5 },
 
   section: { gap: 9 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  sectionLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.11 * 9.5, textTransform: 'uppercase' },
+  sectionLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 
   ghostAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 2 },
   ghostActionLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
@@ -479,7 +483,7 @@ const styles = StyleSheet.create({
   fieldRow: { flexDirection: 'row', gap: 10 },
   field: { gap: 6 },
   flex1: { flex: 1 },
-  fieldLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.11 * 9.5, textTransform: 'uppercase' },
+  fieldLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   input: {
     height: 48,
     paddingHorizontal: 14,
@@ -500,7 +504,7 @@ const styles = StyleSheet.create({
   imageSlot: { width: '100%', borderRadius: 14, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   imageFill: { width: '100%', height: '100%' },
   imageEmpty: { alignItems: 'center', gap: 6 },
-  imageHint: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.08 * 9.5, textTransform: 'uppercase' },
+  imageHint: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 
   pageStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   pageThumbWrap: { width: 76 },
@@ -511,13 +515,13 @@ const styles = StyleSheet.create({
 
   dirtyPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1 },
   dirtyDot: { width: 6, height: 6, borderRadius: 3 },
-  dirtyPillLabel: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  dirtyPillLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 
   footer: { gap: 11, paddingTop: 4 },
   saveBar: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 13, borderRadius: radii.md, borderWidth: 1 },
   saveBarText: { flex: 1, gap: 2, minWidth: 0 },
   saveBarTitle: { fontSize: 13.5, fontWeight: '600' },
-  saveBarNote: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  saveBarNote: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   discard: { height: 36, paddingHorizontal: 13, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   discardLabel: { fontFamily: fontFamily.semibold, fontSize: 13 },
   saveButton: { height: 50, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },

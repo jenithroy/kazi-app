@@ -24,7 +24,7 @@ export function ForgotForm({ email, onEmailChange, loading, onSubmit, onBack }: 
           We&apos;ll email a reset link. It expires in 30 minutes.
         </Text>
       </View>
-      <TextField label="Work email" value={email} onChangeText={onEmailChange} placeholder="sita@kazi.com.np" keyboardType="email-address" />
+      <TextField label="Email" value={email} onChangeText={onEmailChange} placeholder="sita@kazi.com.np" keyboardType="email-address" />
       <View style={styles.submitWrap}>
         <Button label="Send Reset Link" onPress={onSubmit} loading={loading} fullWidth />
       </View>

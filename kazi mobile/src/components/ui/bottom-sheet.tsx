@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,11 +8,13 @@ import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, radii } from '@/theme';
 import { useKeyboardInset } from '@/lib/use-keyboard-inset';
 
-import { Icon } from './icon';
-
 export interface BottomSheetProps {
   visible: boolean;
   onClose: () => void;
+  /**
+   * Not drawn: sheets have no title row or close cross. It is kept so every
+   * caller still says what the sheet is, and screen readers announce it.
+   */
   title: string;
   children: ReactNode;
   maxHeight?: number;
@@ -26,7 +28,7 @@ export interface BottomSheetProps {
    * explanation sits off-screen is just a sheet that looks broken.
    */
   blockClose?: () => boolean;
-  /** Shown in the sticky header beside the title — e.g. an "unsaved" pill. */
+  /** Shown under the grabber, e.g. an "unsaved" pill or a busy spinner. */
   headerAccessory?: ReactNode;
   /** Hands the content ScrollView back, so the caller can scroll it too. */
   scrollRef?: RefObject<ScrollView | null>;
@@ -43,6 +45,17 @@ export interface BottomSheetProps {
    * Laid out in the sheet's bottom-right, above the safe-area inset.
    */
   overlay?: ReactNode;
+  /** Reports the content's scroll offset as it moves. */
+  onScrollOffset?: (y: number) => void;
+  /** Fires when the content's height changes, once it has been laid out. */
+  onContentSizeChange?: () => void;
+  /**
+   * The Android back button, asked before the sheet would close. Return `true`
+   * to handle it here and keep the sheet open, e.g. to step back to a previous panel.
+   */
+  onBackPress?: () => boolean;
+  /** Pinned above the scrolling content, so it stays in view while the content scrolls. */
+  pinned?: ReactNode;
 }
 
 const OFF_SCREEN = 640;
@@ -62,6 +75,10 @@ export function BottomSheet({
   scrollRef,
   scrollEnabled = true,
   overlay,
+  onScrollOffset,
+  onContentSizeChange,
+  onBackPress,
+  pinned,
 }: BottomSheetProps) {
   const theme = useTheme();
   const ownScrollRef = useRef<ScrollView | null>(null);
@@ -149,13 +166,53 @@ export function BottomSheet({
       }
     });
 
+  // The content can also be dragged down to close the sheet, but only when it
+  // starts from the very top: a drag that begins lower down scrolls the list.
+  // `nativeScroll` keeps the list's own scrolling working alongside this pan.
+  const scrollY = useSharedValue(0);
+  const atTop = useSharedValue(false);
+  const nativeScroll = Gesture.Native();
+  const contentDismiss = Gesture.Pan()
+    .simultaneousWithExternalGesture(nativeScroll)
+    .activeOffsetY(10)
+    .failOffsetY(-10)
+    .onStart(() => {
+      // eslint-disable-next-line react-hooks/immutability
+      atTop.value = scrollY.value <= 0;
+    })
+    .onUpdate((e) => {
+      if (!atTop.value) return;
+      const draggedDown = Math.max(0, e.translationY);
+      // eslint-disable-next-line react-hooks/immutability -- see `springOpen` above
+      progress.value = 1 - Math.min(draggedDown / OFF_SCREEN, 1);
+    })
+    .onEnd((e) => {
+      if (!atTop.value) return;
+      const draggedDown = Math.max(0, e.translationY);
+      if (draggedDown > DRAG_DISMISS_DISTANCE || e.velocityY > DRAG_DISMISS_VELOCITY) {
+        runOnJS(handleDragEnd)();
+      } else {
+        springOpen();
+      }
+    });
+
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.value) * OFF_SCREEN }] }));
 
   if (!mounted) return null;
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={requestClose} statusBarTranslucent>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      onRequestClose={() => {
+        // Only the Android back button arrives here; the backdrop and the drag go straight to `requestClose`.
+        if (onBackPress?.()) return;
+        requestClose();
+      }}
+      statusBarTranslucent
+    >
       {/* A RN `Modal` renders into its own view hierarchy, which the app-root
           `GestureHandlerRootView` doesn't reach — same fix `MediaViewer` already
           needed for its own gestures. */}
@@ -169,37 +226,38 @@ export function BottomSheet({
           </Animated.View>
 
           <Animated.View
+            accessibilityLabel={title}
             style={[
               sheetStyle,
               styles.sheet,
               { maxHeight, backgroundColor: theme.surfaceRaised, paddingBottom: insets.bottom, boxShadow: theme.shadows.sheet },
             ]}
           >
+            {/* The grabber is the only handle: drag it down to close. The sheet also closes on a tap outside it or the Android back button. */}
             <GestureDetector gesture={dragToDismiss}>
-              <View style={[styles.header, { backgroundColor: theme.surfaceRaised, borderBottomColor: theme.border }]}>
-                <View style={[styles.grabber, { backgroundColor: theme.border }]} />
-                <View style={styles.headerRow}>
-                  <Text style={[styles.title, { color: theme.textPrimary }]} numberOfLines={1}>
-                    {title}
-                  </Text>
-                  {headerAccessory ? <View style={styles.headerAccessory}>{headerAccessory}</View> : null}
-                  <Pressable
-                    onPress={requestClose}
-                    style={[styles.closeButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                  >
-                    <Icon name="x" size={16} color={theme.textPrimary} />
-                  </Pressable>
-                </View>
+              <View style={styles.header}>
+                <View style={[styles.grabber, { backgroundColor: theme.borderStrong }]} />
+                {headerAccessory ? <View style={styles.accessoryRow}>{headerAccessory}</View> : null}
               </View>
             </GestureDetector>
-            <ScrollView
-              ref={scroll}
-              scrollEnabled={scrollEnabled}
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-            >
-              {children}
-            </ScrollView>
+            {pinned ? <View style={[styles.pinned, { borderBottomColor: theme.border }]}>{pinned}</View> : null}
+            <GestureDetector gesture={Gesture.Simultaneous(contentDismiss, nativeScroll)}>
+              <ScrollView
+                ref={scroll}
+                scrollEnabled={scrollEnabled}
+                contentContainerStyle={styles.content}
+                keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={16}
+                showsVerticalScrollIndicator={false}
+                onScroll={(e) => {
+                  scrollY.value = e.nativeEvent.contentOffset.y;
+                  onScrollOffset?.(e.nativeEvent.contentOffset.y);
+                }}
+                onContentSizeChange={() => onContentSizeChange?.()}
+              >
+                {children}
+              </ScrollView>
+            </GestureDetector>
             {overlay ? <View style={styles.overlay}>{overlay}</View> : null}
           </Animated.View>
         </Animated.View>
@@ -225,11 +283,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   header: {
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 8,
-    gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 2,
+    gap: 8,
   },
   grabber: {
     width: 44,
@@ -237,31 +294,16 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     alignSelf: 'center',
   },
-  headerRow: {
+  accessoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  headerAccessory: {
-    flexShrink: 0,
-  },
-  // Takes the slack in the header row, so the close button is pinned to the
-  // right edge whether or not an accessory sits between them.
-  title: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fontFamily.semibold,
-    fontSize: 18,
-    letterSpacing: -0.015 * 18,
-  },
-  closeButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0,
+  },
+  pinned: {
+    paddingHorizontal: 22,
+    paddingTop: 4,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   content: {
     paddingHorizontal: 22,

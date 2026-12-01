@@ -4,12 +4,12 @@ import { useAuth } from '@/auth/auth-context';
 import type { SectionId } from '@/auth/permissions';
 import { tabLayoutFor } from '@/auth/tab-layout';
 
-import { useHideTabBar, useInTabs } from './tab-bar-visibility';
+import { useDockInset, useHideTabBar, useInTabs } from './tab-bar-visibility';
 
 /**
  * Is this module one of the signed-in person's bottom-bar buttons?
  *
- * Production, Billing, Marketing and Chat are tabs for some positions and
+ * Production, Billing, Marketing and Tasks are tabs for some positions and
  * More-hub screens for the rest, so their headers can't decide statically
  * whether a back chevron belongs. When the module is your tab it is a root
  * destination and the chevron is noise; when you arrived from More or a
@@ -26,11 +26,11 @@ export interface ModulePresentation {
   /** Pass straight to `ScreenHeader`. */
   showBack: boolean;
   /**
-   * Extra bottom padding a pushed presentation needs. These screens live in
-   * `(tabs)`, so their scene normally stops above the bar and anything pinned
-   * to the bottom can sit at a flat offset. With the bar folded away the scene
-   * runs to the edge of the display, and that offset would put a FAB or an
-   * action bar under the gesture area.
+   * What the bottom of the screen is taken up by, so a floating button and the
+   * end of a list can clear it. In a tab that is the floating dock, which lies
+   * over the scene (the scene runs to the edge of the display, with content
+   * scrolling underneath). Pushed, with the bar folded away, it is the gesture
+   * area: without it a FAB or an action bar would sit under that.
    */
   bottomInset: number;
 }
@@ -57,8 +57,9 @@ export function useModulePresentation(section: SectionId): ModulePresentation {
   const inTabs = useInTabs();
   const isOwnTab = useIsOwnTab(section) && inTabs;
   const insets = useSafeAreaInsets();
+  const dock = useDockInset();
 
   useHideTabBar(!isOwnTab);
 
-  return { isOwnTab, showBack: !isOwnTab, bottomInset: isOwnTab ? 0 : insets.bottom };
+  return { isOwnTab, showBack: !isOwnTab, bottomInset: isOwnTab ? dock : insets.bottom };
 }

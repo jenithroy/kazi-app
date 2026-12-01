@@ -73,7 +73,7 @@ export function Notifications() {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Notifications"
         subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
@@ -146,11 +146,9 @@ const styles = StyleSheet.create({
   markAll: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
   group: { gap: 8 },
   groupLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
-    paddingHorizontal: 4,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    paddingHorizontal: 4
   },
   banner: {
     flexDirection: 'row',

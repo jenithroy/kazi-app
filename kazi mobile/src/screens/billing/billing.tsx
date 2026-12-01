@@ -69,6 +69,7 @@ import { InvoiceSheet, draftFromInvoice, draftFromQuotation, emptyInvoiceDraft, 
 import { InvoiceRow } from './invoice-row';
 import { PaySheet, type PayDraft } from './pay-sheet';
 import { Summary } from './summary';
+import { FilterChips } from '@/components/ui/filter-chips';
 
 const SHOW_FX = true;
 
@@ -787,7 +788,7 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
   }
 
   return (
-    <ViewSwap viewKey="list" order={BILLING_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.background }]}>
+    <ViewSwap viewKey="list" order={BILLING_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Billing"
         subtitle={`Booked FX · £1 = ${SYM.NPR}${RATES.GBP.toLocaleString()}`}
@@ -841,28 +842,7 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
           vatMeta={vatInvoices.length ? `${npr(vatCollectedNpr)} collected` : 'no VAT invoices'}
         />
 
-        <TextField
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search client, number, SO or status"
-          compact
-        />
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          {filters.map((f) => {
-            const on = filter === f.id;
-            return (
-              <Pressable
-                key={f.id}
-                onPress={() => setFilter(f.id)}
-                style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-              >
-                <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-                <Text style={[styles.chipCount, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <FilterChips chips={filters} active={filter} onChange={setFilter} query={query} onQueryChange={setQuery} searchPlaceholder="Search client, number, SO or status" />
 
         {openChallans.length > 0 ? (
           <Pressable onPress={() => setSheet('challans')} style={[styles.challanBanner, { backgroundColor: theme.accentWash, borderColor: theme.scheme === 'light' ? '#C7E7D6' : theme.border }]}>

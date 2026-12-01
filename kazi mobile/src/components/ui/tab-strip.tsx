@@ -1,61 +1,67 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/theme/theme-provider';
-import { fontFamily, tabularNums } from '@/theme';
+import { OptionSheet } from './option-sheet';
+import { fitsOnARow, Segmented } from './segmented';
+import { SwitcherButton } from './switcher-button';
 
 export interface TabDef<T extends string> {
   id: T;
   label: string;
   /** Optional count badge (e.g. unpaid expenses, VAT bills). */
   count?: number;
+  /** The heading this tab sits under in the section list, when there are too many to show side by side. */
+  group?: string;
 }
 
 export interface TabStripProps<T extends string> {
   tabs: TabDef<T>[];
   active: T;
   onChange: (id: T) => void;
+  /** Title of the section list. */
+  title?: string;
 }
 
 /**
- * The horizontal pill tab strip used by every multi-tab hub screen — Finance
- * and Inventory both mirror a wide reference page whose tabs cannot fit across
- * a phone, so the strip scrolls instead of wrapping or collapsing.
+ * The tabs of a multi-tab hub screen — Finance, Inventory.
+ *
+ * These used to be a strip of pills that scrolled sideways, because the
+ * reference page's tabs cannot fit across a phone; that left Finance with ten
+ * pills of which three showed. Now a few short tabs share one row as a
+ * segmented control, and anything longer collapses into one bar that names the
+ * section you are in and opens the whole list, grouped, on a press.
  */
-export function TabStrip<T extends string>({ tabs, active, onChange }: TabStripProps<T>) {
-  const theme = useTheme();
+export function TabStrip<T extends string>({ tabs, active, onChange, title = 'Sections' }: TabStripProps<T>) {
+  const [open, setOpen] = useState(false);
+
+  const current = tabs.find((t) => t.id === active) ?? tabs[0];
+  if (!current) return null;
+
+  if (fitsOnARow(tabs.map((t) => (t.count ? `${t.label} ${t.count}` : t.label)))) {
+    return (
+      <View style={styles.wrap}>
+        <Segmented fill value={active} onChange={onChange} options={tabs.map((t) => ({ value: t.id, label: t.label, count: t.count }))} />
+      </View>
+    );
+  }
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.row}>
-      {tabs.map((t) => {
-        const on = t.id === active;
-        return (
-          <Pressable
-            key={t.id}
-            onPress={() => onChange(t.id)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={[styles.tab, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-          >
-            <Text style={[styles.label, { color: on ? theme.selectedText : theme.textPrimary }]}>{t.label}</Text>
-            {typeof t.count === 'number' && t.count > 0 ? (
-              <View style={[styles.badge, { backgroundColor: on ? theme.selectedBadge : theme.draftWash }]}>
-                <Text style={[styles.badgeText, tabularNums, { color: on ? theme.selectedBadgeText : theme.textSecondary }]}>{t.count}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={styles.wrap}>
+      <SwitcherButton label="Section" value={current.label} count={current.count} onPress={() => setOpen(true)} />
+      <OptionSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        options={tabs}
+        active={active}
+        onSelect={onChange}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Without this the strip is a flex sibling of the tab body's ScrollView and gets
-  // squeezed, clipping the bottom of the pills — size it to its content instead.
-  strip: { flexGrow: 0, flexShrink: 0 },
-  row: { alignItems: 'center', gap: 7, paddingHorizontal: 20, paddingBottom: 12 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
-  label: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: fontFamily.mono, fontSize: 10 },
+  // Sized to its content: as a flex sibling of the tab body's ScrollView it would
+  // otherwise be squeezed and clip the bottom of the control.
+  wrap: { flexGrow: 0, flexShrink: 0, paddingHorizontal: 20, paddingBottom: 12 },
 });

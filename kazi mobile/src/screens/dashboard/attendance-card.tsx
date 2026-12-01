@@ -1,16 +1,19 @@
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/ui/card';
 import { SegmentedProportionBar } from '@/components/ui/segmented-proportion-bar';
 import { useTheme } from '@/theme/theme-provider';
-import { fontFamily, tabularNums } from '@/theme';
+import { tabularNums } from '@/theme';
 import type { AttendanceBreakdown } from '@/data/dashboard/types';
+
+import { DashboardCard } from './dashboard-card';
 
 export interface AttendanceCardProps {
   breakdown: AttendanceBreakdown;
   onRoll: number;
 }
 
+/** Today's attendance. The whole card opens the attendance page, with the same arrow as the other cards. */
 export function AttendanceCard({ breakdown, onRoll }: AttendanceCardProps) {
   const theme = useTheme();
 
@@ -22,12 +25,7 @@ export function AttendanceCard({ breakdown, onRoll }: AttendanceCardProps) {
   ];
 
   return (
-    <Card elevation="raised" style={styles.card}>
-      <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Attendance today</Text>
-        <Text style={[styles.totalText, tabularNums, { color: theme.textSecondary }]}>{onRoll} on roll</Text>
-      </View>
-
+    <DashboardCard title="Attendance today" meta={`${onRoll} on roll`} onPress={() => router.push('/attendance')}>
       <SegmentedProportionBar segments={segments.map((s) => ({ weight: s.value, color: s.color }))} height={8} />
 
       <View style={styles.grid}>
@@ -41,28 +39,11 @@ export function AttendanceCard({ breakdown, onRoll }: AttendanceCardProps) {
           </View>
         ))}
       </View>
-    </Card>
+    </DashboardCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: 18,
-    gap: 14,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
-  title: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 15,
-  },
-  totalText: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
-  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

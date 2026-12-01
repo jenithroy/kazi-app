@@ -35,6 +35,7 @@ export function KpiRow({ kpis, canView, invertedIndex }: KpiRowProps) {
               context={kpi.context}
               sparkline={kpi.sparkline}
               inverted={i === invertedIndex}
+              style={styles.fill}
             />
           </Pressable>
         );
@@ -52,6 +53,10 @@ const styles = StyleSheet.create({
   cell: {
     width: '47%',
     flexGrow: 1,
+  },
+  // Fills its cell, and the cell is stretched to its row: the tiles beside a taller one match it.
+  fill: {
+    flex: 1,
   },
   pressed: {
     opacity: 0.92,

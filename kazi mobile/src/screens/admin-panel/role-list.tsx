@@ -164,10 +164,8 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center', gap: 4 },
   statValue: { fontFamily: fontFamily.semibold, fontSize: 21, letterSpacing: -0.02 * 21 },
   statLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.1 * 9.5,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   statDivider: { width: 1, height: 26, opacity: 0.18 },
   searchRow: {
@@ -180,7 +178,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   searchInput: { flex: 1, fontSize: 15, padding: 0 },
-  clearLabel: { fontFamily: fontFamily.mono, fontSize: 11 },
+  clearLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   group: { gap: 9 },
   groupHead: {
     flexDirection: 'row',
@@ -189,7 +187,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   groupTitle: { fontFamily: fontFamily.semibold, fontSize: 15, letterSpacing: -0.01 * 15 },
-  groupNote: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  groupNote: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   roleCard: {
     borderRadius: radii.lg,
     borderWidth: 1,
@@ -200,5 +198,5 @@ const styles = StyleSheet.create({
   roleText: { flex: 1, gap: 3, minWidth: 0 },
   roleNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   roleName: { fontFamily: fontFamily.semibold, fontSize: 15, flexShrink: 1 },
-  roleMeta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  roleMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

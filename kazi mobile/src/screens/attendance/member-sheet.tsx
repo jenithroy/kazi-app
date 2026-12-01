@@ -209,8 +209,8 @@ export function MemberSheet({ visible, member, canEdit, onClose, onExport }: Mem
                   <Text style={[styles.tallyLabel, { color: theme.textSecondary }]}>{STATUS_LABELS[s]}</Text>
                 </View>
               ))}
-              {/* The cut is the old rule's; from December 2026 a month has none (`work-rules.ts`). */}
-              {rulesOfMonth(monthISO) === 'old' ? (
+              {/* The cut is the old rule's; a month wholly after the switch day has none (`work-rules.ts`). */}
+              {rulesOfMonth(monthISO) !== 'new' ? (
                 <View style={[styles.tally, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={[styles.tallyDot, { backgroundColor: theme.dangerWashText }]} />
                   <Text style={[styles.tallyValue, tabularNums, { color: theme.textPrimary }]}>{report.cuts}</Text>
@@ -357,7 +357,7 @@ export function MemberSheet({ visible, member, canEdit, onClose, onExport }: Mem
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10.5, marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   stepper: { flexDirection: 'row', alignItems: 'center', height: 42, borderRadius: 13, borderWidth: 1, paddingHorizontal: 6 },
   stepperButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   stepperLabel: { flex: 1, textAlign: 'center', fontFamily: fontFamily.semibold, fontSize: 14 },
@@ -365,9 +365,9 @@ const styles = StyleSheet.create({
   tally: { minWidth: 78, flexGrow: 1, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 9, gap: 3 },
   tallyDot: { width: 6, height: 6, borderRadius: 99 },
   tallyValue: { fontFamily: fontFamily.semibold, fontSize: 16 },
-  tallyLabel: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.08 * 9, textTransform: 'uppercase' },
+  tallyLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 2 },
-  sectionTitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  sectionTitle: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   pending: { paddingVertical: 28, alignItems: 'center' },
   empty: { fontSize: 13, lineHeight: 19 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -380,5 +380,5 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', gap: 10 },
   timeField: { flex: 1 },
   warn: { fontSize: 11.5, marginTop: -4 },
-  hint: { fontFamily: fontFamily.mono, fontSize: 9.5, lineHeight: 14 },
+  hint: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 14 },
 });

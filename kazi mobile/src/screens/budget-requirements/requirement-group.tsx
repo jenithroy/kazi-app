@@ -55,7 +55,7 @@ export function RequirementGroup({ title, total, rows, isAdmin, onOpen }: Requir
           <Animated.View key={r.id} entering={FadeInUp.delay(Math.min(i, 6) * 30).duration(220)}>
             <Pressable
               onPress={() => onOpen(r.id)}
-              style={[styles.row, { backgroundColor: theme.surface, boxShadow: theme.shadows.card, borderLeftColor: status.accent }]}
+              style={[styles.row, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
             >
               <View style={[styles.iconChip, { backgroundColor: cat.bg }]}>
                 <Icon name={CATEGORY_ICON[r.cat]} size={17} color={cat.fg} />
@@ -97,15 +97,15 @@ export function RequirementGroup({ title, total, rows, isAdmin, onOpen }: Requir
 const styles = StyleSheet.create({
   wrap: { gap: 9 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, paddingHorizontal: 2 },
-  title: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.12 * 10.5, textTransform: 'uppercase' },
+  title: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   total: { fontFamily: fontFamily.mono, fontSize: 11 },
-  row: { flexDirection: 'row', gap: 12, borderRadius: 18, padding: 14, borderLeftWidth: 4, marginTop: 9 },
+  row: { flexDirection: 'row', gap: 12, borderRadius: 18, padding: 14, marginTop: 9 },
   iconChip: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   textWrap: { flex: 1, gap: 6, minWidth: 0 },
   topLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   itemTextWrap: { flex: 1, gap: 3, minWidth: 0 },
   itemName: { fontFamily: fontFamily.semibold, fontSize: 15, letterSpacing: -0.01 * 15 },
-  itemSub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  itemSub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amount: { fontSize: 16, fontWeight: '600', flexShrink: 0 },
   bottomLine: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   priorityChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 24, paddingHorizontal: 9, borderRadius: 8, borderWidth: 1 },
@@ -113,5 +113,5 @@ const styles = StyleSheet.create({
   bar: { width: 2.5, borderRadius: 1 },
   priorityText: { fontSize: 11.5 },
   flex1: { flex: 1 },
-  tail: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  tail: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

@@ -4,34 +4,10 @@ import { useRootNavigationState } from 'expo-router';
 
 import { markOneRead } from '@/data/notifications/supabase';
 import { openNotificationLink } from '@/data/notifications/open-notification';
-import { sendMessage } from '@/data/chat/api';
-
-import { CHAT_REPLY_ACTION_ID } from './channel';
-
-/** '/chat?thread=<id>' → '<id>' — the shape 0118's trigger writes. Anything else is null. */
-function threadIdFromDeepLink(deepLink: string | undefined): string | null {
-  if (!deepLink) return null;
-  const [path, query] = deepLink.split('?');
-  if (path !== '/chat' || !query) return null;
-  return new URLSearchParams(query).get('thread');
-}
 
 function handle(response: Notifications.NotificationResponse): void {
   const data = response.notification.request.content.data as { deepLink?: string; id?: string } | undefined;
   if (data?.id) void markOneRead(data.id);
-
-  // The quick-reply action (channel.ts's 'chat-reply' category, only ever
-  // attached to a chat notification — see 0119) — send straight from here
-  // instead of opening the link. opensAppToForeground: false means this can
-  // fire without the app ever coming to the front.
-  if (response.actionIdentifier === CHAT_REPLY_ACTION_ID) {
-    const threadId = threadIdFromDeepLink(data?.deepLink);
-    const text = response.userText?.trim();
-    if (threadId && text) {
-      void sendMessage(threadId, text).catch((err) => console.warn('[push] quick reply failed', err));
-    }
-    return;
-  }
 
   openNotificationLink(data?.deepLink);
 }
@@ -55,7 +31,7 @@ export function usePushResponseListener(): void {
     if (!navState?.key) return;
     // The root Stack resolving (auth) vs (app) is not the same moment the
     // (app) group's own tab navigator has finished mounting underneath it —
-    // routerReady here can fire a beat before `/chat?thread=…` has anywhere
+    // routerReady here can fire a beat before the link's screen has anywhere
     // real to land, which is what a blank screen on a cold-start tap was.
     // Same fix, same reasoning as `use-push-registration.ts`'s 600ms wait.
     const timer = setTimeout(() => {

@@ -204,7 +204,7 @@ export const DUTY_LINKS: Record<string, { section: SectionId; route: string; lab
   customers: { section: 'customers', route: '/customers', label: 'Customers' },
   employees: { section: 'employees-hr', route: '/employees-hr', label: 'Employees & HR' },
   marketing: { section: 'marketing', route: '/module/marketing', label: 'Marketing' },
-  messenger: { section: 'messenger', route: '/chat', label: 'Chat' },
+  messenger: { section: 'messenger', route: '/leads-chat', label: 'Leads chat' },
   admin: { section: 'admin-panel', route: '/admin-panel', label: 'Roles & Permissions' },
   usage_analytics: { section: 'usage', route: '/usage', label: 'Usage & Activity' },
   bug_report: { section: 'bug-report', route: '/bug-report', label: 'Bug Report' },

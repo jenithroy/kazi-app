@@ -59,5 +59,5 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2, minWidth: 0 },
   label: { fontFamily: fontFamily.semibold, fontSize: 14 },
   detail: { fontSize: 11.5 },
-  note: { fontFamily: fontFamily.mono, fontSize: 10.5, lineHeight: 10.5 * 1.6, marginTop: 14 },
+  note: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.6, marginTop: 14 },
 });

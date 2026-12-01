@@ -183,7 +183,7 @@ export function AddSheet({ visible, isFabric, step, draft, uploads, uploading, o
                   { label: 'Added by', value: 'Prakash T. · today' },
                 ]
             ).map((r, i) => (
-              <View key={r.label} style={[styles.reviewRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.background }]}>
+              <View key={r.label} style={[styles.reviewRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
                 <Text style={[styles.reviewLabel, { color: theme.textSecondary }]}>{r.label}</Text>
                 <Text style={[styles.reviewValue, tabularNums, { color: theme.textPrimary }]}>{r.value}</Text>
               </View>
@@ -210,14 +210,14 @@ export function AddSheet({ visible, isFabric, step, draft, uploads, uploading, o
 
 const styles = StyleSheet.create({
   stepHeader: { gap: 8, marginTop: -8 },
-  stepLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  stepLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   progressRow: { flexDirection: 'row', gap: 4 },
   progressSegment: { flex: 1, height: 4, borderRadius: 99 },
   stepGroup: { gap: 12 },
   row2: { flexDirection: 'row', gap: 10 },
   flex1: { flex: 1 },
   optionGroup: { gap: 7 },
-  optionLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  optionLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   optionsRow: { flexDirection: 'row', gap: 7 },
   optionButton: { flex: 1, height: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   optionButtonLabel: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
@@ -229,12 +229,12 @@ const styles = StyleSheet.create({
   uploadThumb: { width: 46, height: 46, borderRadius: 12, borderWidth: 1 },
   uploadTextWrap: { flex: 1, gap: 4, minWidth: 0 },
   uploadName: { fontSize: 13.5, fontWeight: '600' },
-  uploadMeta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  uploadMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   removeButton: { width: 34, height: 34, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   footnote: { fontSize: 12.5, lineHeight: 12.5 * 1.5 },
   reviewCard: { borderRadius: 20, padding: 16 },
   reviewRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 14, paddingVertical: 11 },
-  reviewLabel: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.09 * 10.5, textTransform: 'uppercase' },
+  reviewLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   reviewValue: { fontSize: 14, fontWeight: '600' },
   actionsRow: { flexDirection: 'row', gap: 8 },
   backAction: { width: 62 },

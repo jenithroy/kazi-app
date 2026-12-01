@@ -48,5 +48,5 @@ const styles = StyleSheet.create({
   tab: { flex: 1, height: 38, borderRadius: 10, borderWidth: 1, borderColor: 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   label: { fontFamily: fontFamily.semibold, fontSize: 13 },
   badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: fontFamily.mono, fontSize: 10.5, fontWeight: '700' },
+  badgeText: { fontFamily: fontFamily.medium, fontSize: 11.5, fontWeight: '700' },
 });

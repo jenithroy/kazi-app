@@ -51,10 +51,13 @@ export default function TabsLayout() {
   const screenOptions = useMemo(
     () => ({
       headerShown: false,
-      sceneStyle: { backgroundColor: theme.background },
+      // Transparent: the `(app)` stack's card already holds the page colour and
+      // the page light (see `(app)/_layout.tsx`), and the tab bar is drawn over
+      // the same light. An opaque scene would hide it.
+      sceneStyle: { backgroundColor: theme.screen },
       // `animation` is left at its default of 'none' on purpose — see above.
     }),
-    [theme.background],
+    [theme.screen],
   );
 
   const renderTabBar = useCallback((props: BottomTabBarProps) => <CustomTabBar {...props} />, []);
@@ -95,7 +98,6 @@ export default function TabsLayout() {
         tabBar={renderTabBar}
       >
         <Tabs.Screen name="index" />
-        <Tabs.Screen name="chat" />
         <Tabs.Screen name="tasks" />
         <Tabs.Screen name="inventory" />
         <Tabs.Screen name="finance" />

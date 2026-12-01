@@ -12,6 +12,7 @@ import { dateText, isoDay } from '@/lib/date-display';
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+import { PersonLink } from '@/components/person/person-link';
 
 export interface StageTimelineProps {
   stage: StageId;
@@ -133,7 +134,14 @@ export function StageTimeline({ stage, history }: StageTimelineProps) {
                           </Text>
                           <Text style={[styles.entryMeta, tabularNums, { color: theme.textSecondary }]}>
                             {when(h.at)}
-                            {h.by ? ` · ${h.by}` : ' · who made the change wasn’t recorded'}
+                            {h.by ? (
+                              <>
+                                {' · '}
+                                <PersonLink name={h.by} />
+                              </>
+                            ) : (
+                              ' · who made the change wasn’t recorded'
+                            )}
                           </Text>
                         </View>
                       </View>
@@ -159,14 +167,14 @@ const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
   headText: { flex: 1, gap: 2 },
   label: { fontSize: 14, letterSpacing: -0.01 * 14 },
-  summary: { fontFamily: fontFamily.mono, fontSize: 10 },
+  summary: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   chip: { height: 20, paddingHorizontal: 8, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  chipText: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.08 * 9, textTransform: 'uppercase' },
+  chipText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   detail: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 9, paddingTop: 10, gap: 9 },
   detailMuted: { fontSize: 12, lineHeight: 17 },
   entry: { flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
   entryDot: { width: 7, height: 7, borderRadius: 99, marginTop: 5 },
   entryText: { flex: 1, gap: 2 },
   entryTitle: { fontSize: 12.5, fontFamily: fontFamily.medium },
-  entryMeta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  entryMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

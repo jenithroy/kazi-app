@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
@@ -28,6 +28,10 @@ export interface MineViewProps {
   onOpenSettings?: () => void;
   /** The signed-in user's live month; undefined while the live read is in flight. */
   month: MyMonth | undefined;
+  /** Where today's overtime stands, said in the clock card. */
+  overtimeNote?: string;
+  /** The door to the Overtime sheet, shown right under the clock card. */
+  overtimeRow?: ReactNode;
 }
 
 export function MineView({
@@ -42,6 +46,8 @@ export function MineView({
   lastPunch,
   onOpenSettings,
   month,
+  overtimeNote,
+  overtimeRow,
 }: MineViewProps) {
   const theme = useTheme();
   const { profile } = useAuth();
@@ -63,8 +69,10 @@ export function MineView({
             geo={geo}
             lastPunch={lastPunch}
             onOpenSettings={onOpenSettings}
+            overtimeNote={overtimeNote}
           />
         ) : null}
+        {overtimeRow}
         {month ? (
           <>
             <MonthCalendar

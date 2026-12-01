@@ -48,7 +48,7 @@ export function BankView({ transactions, canEdit, onDelete }: BankViewProps) {
             <Animated.View key={t.id} entering={FadeInUp.delay(Math.min(i, 6) * 25).duration(200)}>
               <Pressable
                 onLongPress={canEdit ? () => onDelete(t) : undefined}
-                style={[styles.row, { backgroundColor: theme.surface, boxShadow: theme.shadows.card, borderLeftColor: inbound ? theme.accent : theme.danger }]}
+                style={[styles.row, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
               >
                 <View style={styles.textWrap}>
                   <Text style={[styles.desc, { color: theme.textPrimary }]} numberOfLines={1}>
@@ -85,11 +85,11 @@ const styles = StyleSheet.create({
   wrap: { gap: 12 },
   strip: { flexDirection: 'row', padding: 15, gap: 12 },
   stripCell: { flex: 1, alignItems: 'center', gap: 4 },
-  stripLabel: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.11 * 9, textTransform: 'uppercase' },
-  row: { flexDirection: 'row', gap: 12, borderRadius: 16, padding: 13, borderLeftWidth: 4 },
+  stripLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  row: { flexDirection: 'row', gap: 12, borderRadius: 16, padding: 13 },
   textWrap: { flex: 1, gap: 3, minWidth: 0 },
   desc: { fontSize: 14, fontWeight: '600' },
-  meta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ref: { flex: 1, fontFamily: fontFamily.mono, fontSize: 9.5 },
   right: { flexDirection: 'row', alignItems: 'flex-start', gap: 3, flexShrink: 0 },

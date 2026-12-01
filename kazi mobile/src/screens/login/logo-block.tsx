@@ -1,7 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
-import { fontFamily } from '@/theme';
+
+// Kazi wordmark, white on transparent. tintColor turns it black in light mode and white in dark mode.
+const logo = require('../../../assets/images/kazi-logo-white.png');
+
+// Trimmed logo is 2435 x 1775, so height = width * 1775 / 2435.
+const LOGO_WIDTH = 200;
+const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 1775) / 2435);
 
 /** Stays fixed while the form content below it swaps states — matches the design's single-frame recovery flow. */
 export function LogoBlock() {
@@ -9,15 +15,12 @@ export function LogoBlock() {
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.mark, { backgroundColor: theme.surfaceInverted }]}>
-        <View style={[styles.markDot, { backgroundColor: theme.onDark.accent }]} />
-      </View>
-      <View style={styles.textWrap}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Kazi</Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Secure portal for Nepal and UK operations teams
-        </Text>
-      </View>
+      <Image
+        source={logo}
+        style={{ width: LOGO_WIDTH, height: LOGO_HEIGHT, tintColor: theme.textPrimary }}
+        resizeMode="contain"
+        accessibilityLabel="Kazi manufacturing"
+      />
     </View>
   );
 }
@@ -25,34 +28,6 @@ export function LogoBlock() {
 const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
-    gap: 16,
     paddingBottom: 38,
-  },
-  mark: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 7,
-  },
-  textWrap: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 32,
-    letterSpacing: -0.03 * 32,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 14 * 1.45,
-    textAlign: 'center',
-    maxWidth: 230,
   },
 });

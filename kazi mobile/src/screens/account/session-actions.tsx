@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 
 import { useAuth } from '@/auth/auth-context';
+import { closePerson } from '@/components/person/person-sheet-store';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { useToast } from '@/components/toast/toast-provider';
@@ -14,34 +14,35 @@ import { fontFamily } from '@/theme';
 interface RowProps {
   icon: IconName;
   label: string;
-  hint?: string;
   onPress: () => void;
   disabled?: boolean;
 }
 
-function Row({ icon, label, hint, onPress, disabled }: RowProps) {
+/** An icon, a label and an arrow. The icon and the arrow sit in 20px boxes and the label on a 20px line, so they share one centre. */
+function Row({ icon, label, onPress, disabled }: RowProps) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [styles.row, { opacity: disabled ? 0.5 : pressed ? 0.6 : 1 }]}
     >
-      <Icon name={icon} size={17} color={theme.textPrimary} />
-      <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>{label}</Text>
-        {hint ? <Text style={[styles.rowHint, { color: theme.textSecondary }]}>{hint}</Text> : null}
+      <View style={styles.rowSlot}>
+        <Icon name={icon} size={17} color={theme.textPrimary} />
       </View>
-      <Icon name="chevron-right" size={17} color={theme.textSecondary} />
+      <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>{label}</Text>
+      <View style={styles.rowSlot}>
+        <Icon name="chevron-right" size={17} color={theme.textSecondary} />
+      </View>
     </Pressable>
   );
 }
 
-export function AccountActions({ email }: { email: string }) {
+export function AccountActions({ email, onReportBug }: { email: string; onReportBug: () => void }) {
   const theme = useTheme();
   const toast = useToast();
   const { requestPasswordReset, signOut } = useAuth();
   const [sendingReset, setSendingReset] = useState(false);
-  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appVersion = Constants.expoConfig?.version ?? '2.0.0';
 
   async function handleResetPassword() {
     if (sendingReset) return;
@@ -63,18 +64,21 @@ export function AccountActions({ email }: { email: string }) {
   return (
     <View style={styles.wrap}>
       <View style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.raised, borderColor: theme.border }]}>
-        <Row
-          icon="key"
-          label="Change password"
-          hint={sendingReset ? 'Sending…' : 'Emails you a secure reset link'}
-          onPress={handleResetPassword}
-          disabled={sendingReset}
-        />
+        <Row icon="key" label="Change password" onPress={handleResetPassword} disabled={sendingReset} />
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
-        <Row icon="alert-triangle" label="Report a bug" onPress={() => router.push('/bug-report')} />
+        <Row icon="alert-triangle" label="Report a bug" onPress={onReportBug} />
       </View>
 
-      <Button label="Sign out" variant="dangerOutline" fullWidth onPress={signOut} />
+      <Button
+        label="Sign out"
+        variant="dangerOutline"
+        fullWidth
+        onPress={() => {
+          // Forget the open profile too, or it would reappear on the next sign-in.
+          closePerson();
+          signOut();
+        }}
+      />
 
       <Text style={[styles.version, { color: theme.textSecondary }]}>
         Kazi ERP · v{appVersion}
@@ -88,16 +92,13 @@ const styles = StyleSheet.create({
   wrap: { gap: 14 },
   card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 15 },
-  rowText: { flex: 1, gap: 2 },
-  rowLabel: { fontFamily: fontFamily.medium, fontSize: 14 },
-  rowHint: { fontSize: 11.5 },
+  rowSlot: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { flex: 1, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, includeFontPadding: false },
   divider: { height: StyleSheet.hairlineWidth },
   version: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.1 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     textAlign: 'center',
-    paddingTop: 4,
+    paddingTop: 4
   },
 });

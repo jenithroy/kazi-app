@@ -103,7 +103,7 @@ export function matchesStockFilter(item: StockItem, filter: StockFilter): boolea
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 11 },
-  valueLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.11 * 9.5, textTransform: 'uppercase' },
+  valueLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   valueContext: { flex: 1, textAlign: 'right', fontSize: 11.5 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 16, borderWidth: 1, padding: 14 },
   bannerText: { flex: 1, fontSize: 13.5, lineHeight: 13.5 * 1.4 },

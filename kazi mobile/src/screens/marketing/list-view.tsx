@@ -6,6 +6,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
 import { KINDS, KIND_ORDER, PEOPLE, WEEKDAYS } from '@/data/marketing/mock';
 import type { CalendarEntry, KindFilter, MonthCursor } from '@/data/marketing/types';
+import { FilterChips } from '@/components/ui/filter-chips';
 
 export interface ListViewProps {
   entries: CalendarEntry[];
@@ -38,21 +39,7 @@ export function ListView({ entries, cursor, kindFilter, onFilterChange, onOpen }
 
   return (
     <View style={styles.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {filters.map((f) => {
-          const on = kindFilter === f.key;
-          return (
-            <Pressable
-              key={f.key}
-              onPress={() => onFilterChange(f.key)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <FilterChips chips={filters.map((f) => ({ id: f.key, label: f.label, count: f.count }))} active={kindFilter} onChange={onFilterChange} />
 
       {filtered.length === 0 ? (
         <EmptyState icon="calendar" title="No entries match" message="Clear the filter to see the whole month." />
@@ -99,15 +86,15 @@ const styles = StyleSheet.create({
   chipsRow: { gap: 8, paddingBottom: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
   chipLabel: { fontFamily: fontFamily.semibold, fontSize: 13 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 11, opacity: 0.85 },
+  chipCount: { fontFamily: fontFamily.medium, fontSize: 11.5, opacity: 0.85 },
   group: { gap: 9 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 2 },
-  groupLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.14 * 10, textTransform: 'uppercase' },
-  groupCount: { fontFamily: fontFamily.mono, fontSize: 10 },
+  groupLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  groupCount: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   groupLine: { flex: 1, height: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 13 },
   dayCol: { width: 42, flexShrink: 0, alignItems: 'center', gap: 1 },
-  rowWeekday: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
+  rowWeekday: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   rowDay: { fontSize: 17, fontWeight: '600', letterSpacing: -0.02 * 17 },
   rowAccent: { width: 4, alignSelf: 'stretch', minHeight: 34, borderRadius: 99, flexShrink: 0 },
   rowTextWrap: { flex: 1, gap: 4, minWidth: 0 },

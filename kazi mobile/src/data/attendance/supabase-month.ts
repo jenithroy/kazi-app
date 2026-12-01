@@ -48,7 +48,7 @@ import {
   type PunchRow,
 } from './live-shared';
 import type { AttendanceStatus, DayCell, DayDetail, MyMonth, MySummary, WeekHours, WorkSchedule } from './types';
-import { effectiveAtt, ABSENCES_PER_DAY_CUT, rulesOfMonth, rulesOn } from './work-rules';
+import { effectiveAtt, ABSENCES_PER_DAY_CUT, NEW_RULES_LABEL, rulesOfMonth, rulesOn } from './work-rules';
 
 /**
  * Company policy allowances. Neither is stored anywhere in the live database —
@@ -81,6 +81,8 @@ function buildMonth({ schedule, basicSalaryNPR, records, punches }: BuildInput):
   let hoursWorked = 0;
   let overtime = 0;
   let cutDays = 0;
+  /** Absences on days the memo judges: the only ones that count towards a day of salary (an earlier one never does). */
+  let countedAbsences = 0;
   let lateMinutes = 0;
   let openPunchDays = 0;
   const tally: Record<AttendanceStatus, number> = { present: 0, late: 0, absent: 0, half: 0, leave: 0, off: 0 };
@@ -113,6 +115,7 @@ function buildMonth({ schedule, basicSalaryNPR, records, punches }: BuildInput):
       tally[record.status] += 1;
       // The cut belongs to the old rule: a day the memo judges never carries one.
       if (record.status === 'late' && record.lateCutApplied && rulesOn(iso) === 'old') cutDays += 1;
+      if (record.status === 'absent' && rulesOn(iso) === 'new') countedAbsences += 1;
       if (record.status === 'late') lateMinutes += record.lateMinutes;
     }
 
@@ -157,22 +160,23 @@ function buildMonth({ schedule, basicSalaryNPR, records, punches }: BuildInput):
     start = end + 1;
   }
 
-  // A month follows the rules of the month it is for (`work-rules.ts`): the old quarter-day cut for each late day flagged with one, or
-  // from December 2026 a day of salary for every seven unapproved absences and nothing for lateness.
+  // What the month takes off follows the rule of each DAY (`work-rules.ts`): the old quarter-day cut for each late day flagged with one
+  // before the switch, and from it a day of salary for every seven unapproved absences and nothing for lateness. A month that holds
+  // the switch day ('mixed') has both.
   const rules = rulesOfMonth(today.slice(0, 7));
-  const absenceDays = Math.floor(tally.absent / ABSENCES_PER_DAY_CUT);
-  const pricedDays = rules === 'new' ? absenceDays : cutDays;
-  const deduction =
-    rules === 'new'
-      ? Math.round((absenceDays * basicSalaryNPR) / PAYROLL_DAYS_PER_MONTH)
-      : lateCutAmountNPR(basicSalaryNPR, cutDays);
-  const deductionNote = !pricedDays
-    ? ''
-    : rules === 'new'
-      ? `${tally.absent} unapproved absences · every ${ABSENCES_PER_DAY_CUT} cost a day of salary${basicSalaryNPR ? '' : ' · no basic salary on file to price it'}`
-      : basicSalaryNPR
-        ? `${cutDays} late ${cutDays === 1 ? 'day' : 'days'} · 25% of a day's salary each`
-        : `${cutDays} late ${cutDays === 1 ? 'day' : 'days'} · no basic salary on file to price the cut`;
+  const absenceDays = Math.floor(countedAbsences / ABSENCES_PER_DAY_CUT);
+  const pricedDays = cutDays + absenceDays;
+  const absenceAmount = Math.round((absenceDays * basicSalaryNPR) / PAYROLL_DAYS_PER_MONTH);
+  const deduction = lateCutAmountNPR(basicSalaryNPR, cutDays) + absenceAmount;
+  const notes: string[] = [];
+  if (cutDays) {
+    notes.push(`${cutDays} late ${cutDays === 1 ? 'day' : 'days'}${rules === 'mixed' ? ` before ${NEW_RULES_LABEL}` : ''} · 25% of a day's salary each`);
+  }
+  if (absenceDays) {
+    notes.push(`${countedAbsences} unapproved absences · every ${ABSENCES_PER_DAY_CUT} cost a day of salary`);
+  }
+  if (pricedDays && !basicSalaryNPR) notes.push('no basic salary on file to price it');
+  const deductionNote = notes.join(' · ');
   const summary: MySummary = {
     hoursWorked: formatHours(hoursWorked),
     openPunchDays,
@@ -180,6 +184,7 @@ function buildMonth({ schedule, basicSalaryNPR, records, punches }: BuildInput):
     lateMarks: tally.late,
     lateAllowed: LATE_MARKS_ALLOWED,
     absentDays: tally.absent,
+    absencesCounted: rules === 'old' ? tally.absent : countedAbsences,
     leaveTaken: tally.leave,
     leaveAllowed: PAID_LEAVE_ALLOWED,
     deduction,

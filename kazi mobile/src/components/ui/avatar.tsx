@@ -1,12 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, type Theme } from '@/theme';
 
 export type AvatarTint = 'dark' | 'mint' | 'clay' | 'draft' | 'amber';
-export type AvatarSize = 'lg' | 'md' | 'sm';
+export type AvatarSize = 'xl' | 'lg' | 'md' | 'sm';
 
 const SIZES: Record<AvatarSize, { box: number; radius: number; font: number }> = {
+  xl: { box: 88, radius: 30, font: 30 },
   lg: { box: 44, radius: 15, font: 15 },
   md: { box: 38, radius: 13, font: 13 },
   sm: { box: 34, radius: 12, font: 12 },
@@ -43,9 +44,11 @@ export interface AvatarProps {
   borderColor?: string;
   /** 'tile' (default, per-size rounded square) or 'circle' — e.g. Customers' company-vs-individual distinction. */
   shape?: 'tile' | 'circle';
+  /** A picture to show in place of the initials, when the person has one. */
+  imageUrl?: string | null;
 }
 
-export function Avatar({ initials, size = 'lg', tint, online = false, borderColor, shape = 'tile' }: AvatarProps) {
+export function Avatar({ initials, size = 'lg', tint, online = false, borderColor, shape = 'tile', imageUrl }: AvatarProps) {
   const theme = useTheme();
   const { box, radius, font } = SIZES[size];
   const resolvedTint = tint ?? tintFromSeed(initials);
@@ -60,7 +63,15 @@ export function Avatar({ initials, size = 'lg', tint, online = false, borderColo
           borderColor ? { borderWidth: 2, borderColor } : null,
         ]}
       >
-        <Text style={[styles.initials, { color: text, fontSize: font }]}>{initials}</Text>
+        {imageUrl ? (
+          <Image
+            source={{ uri: imageUrl }}
+            style={{ width: box, height: box, borderRadius: shape === 'circle' ? box / 2 : radius }}
+            accessibilityLabel={initials}
+          />
+        ) : (
+          <Text style={[styles.initials, { color: text, fontSize: font }]}>{initials}</Text>
+        )}
       </View>
       {online ? (
         <View
@@ -121,9 +132,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Android pads a text line for the font's ascent and descent, which sits the initials low in their circle. Dropping that
+  // padding and centring the line in both directions puts them in the middle.
   initials: {
     fontFamily: fontFamily.semibold,
     letterSpacing: 0.2,
+    includeFontPadding: false,
+    textAlign: 'center',
+    textAlignVertical: 'center',
   },
   onlineDot: {
     position: 'absolute',

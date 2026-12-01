@@ -13,13 +13,14 @@ export interface SearchFieldProps {
 /**
  * The search pill used above a filtered list. Deliberately not `TextField` —
  * the pill is the chrome, so the input inside it carries no label or border of
- * its own.
+ * its own. A pane of glass like everything else; the input is 16px so iOS never
+ * zooms on focus.
  */
 export function SearchField({ value, onChange, placeholder = 'Search…' }: SearchFieldProps) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.row, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[styles.row, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}>
       <Icon name="search" size={16} color={theme.textSecondary} />
       <TextInput
         value={value}
@@ -39,7 +40,7 @@ export function SearchField({ value, onChange, placeholder = 'Search…' }: Sear
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 9, height: 46, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1 },
-  input: { flex: 1, fontSize: 14.5, fontFamily: fontFamily.regular, padding: 0 },
-  clear: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.08 * 10, textTransform: 'uppercase' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, height: 44, paddingHorizontal: 14, borderRadius: 14 },
+  input: { flex: 1, fontSize: 15, fontFamily: fontFamily.regular, padding: 0 },
+  clear: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
 });

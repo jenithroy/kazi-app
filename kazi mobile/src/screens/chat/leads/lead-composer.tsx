@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   readOnlyText: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
 });

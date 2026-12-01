@@ -141,29 +141,18 @@ export function Tasks({ taskId }: TasksProps = {}) {
   };
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title="Tasks" subtitle={`${openCount} open`} showBack={showBack} />
 
-      <View style={styles.searchWrap}>
-        <View style={[styles.searchRow, { backgroundColor: theme.surface, borderColor: theme.border, boxShadow: theme.shadows.card }]}>
-          <Icon name="search" size={17} color={theme.textSecondary} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search tasks or assignee"
-            placeholderTextColor={theme.textSecondary}
-            style={[styles.searchInput, { color: theme.textPrimary }]}
-          />
-          {query.length > 0 ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={8} style={[styles.clearButton, { backgroundColor: theme.draftWash }]}>
-              <Icon name="x" size={12} color={theme.textSecondary} />
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-
       <View style={styles.chipsWrap}>
-        <FilterChips active={filter} onChange={setFilter} countFor={countFor} />
+        <FilterChips
+          active={filter}
+          onChange={setFilter}
+          countFor={countFor}
+          query={query}
+          onQueryChange={setQuery}
+          searchPlaceholder="Search tasks or assignee"
+        />
       </View>
 
       <View style={styles.toggleRow}>
@@ -294,8 +283,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   toggleCount: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   list: {
     paddingHorizontal: 20,
@@ -317,14 +306,12 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   groupLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   groupCount: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   groupLine: {
     flex: 1,

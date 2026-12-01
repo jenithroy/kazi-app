@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10 },
   textWrap: { flex: 1, gap: 4, minWidth: 0 },
   name: { fontFamily: fontFamily.semibold, fontSize: 14.5, letterSpacing: -0.01 * 14.5 },
-  sub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   track: { height: 5, borderRadius: 99, overflow: 'hidden', marginTop: 1 },
   fill: { height: '100%', borderRadius: 99 },
   value: { fontSize: 13.5, fontWeight: '600', flexShrink: 0 },

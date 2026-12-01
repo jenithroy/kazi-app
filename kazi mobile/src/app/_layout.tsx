@@ -19,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { ToastProvider } from '@/components/toast/toast-provider';
+import { PersonSheet } from '@/components/person/person-sheet';
 import { NotificationsProvider } from '@/data/notifications/context';
 import '@/data/push/handler';
 import { usePushRegistration } from '@/data/push/use-push-registration';
@@ -144,6 +145,7 @@ export default function RootLayout() {
                 <NotificationsProvider>
                   <ToastProvider>
                     <RootNavigator />
+                    <PersonSheet />
                   </ToastProvider>
                 </NotificationsProvider>
               </AuthProvider>

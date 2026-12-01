@@ -130,7 +130,7 @@ export function BankTxSheet({ visible, draft, banks, onClose, onChange, onSave }
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   chipRow: { gap: 7, paddingVertical: 1 },
   chip: { height: 40, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chipLabel: { fontFamily: fontFamily.semibold, fontSize: 13 },

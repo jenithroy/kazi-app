@@ -1,7 +1,9 @@
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
 import { radii } from '@/theme';
+
+import { GlassPane } from './glass-pane';
 
 export type CardElevation = 'flat' | 'raised' | 'sheet' | 'hero';
 
@@ -11,36 +13,24 @@ export interface CardProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** "Cards over lists": group related numbers into a card with internal dividers, per the style guide. */
+/**
+ * "Cards over lists": group related numbers into a pane of glass with internal
+ * dividers. A `hero` is the screen's one highlight (a breath of mint glass);
+ * `flat` sits inside another pane and so draws a hairline, not a drop.
+ */
 export function Card({ elevation = 'raised', children, style }: CardProps) {
   const theme = useTheme();
 
-  const borderRadius = elevation === 'flat' ? radii.md : elevation === 'sheet' ? radii.xl : radii.lg;
-  const isHero = elevation === 'hero';
+  const radius = elevation === 'flat' ? radii.md : elevation === 'sheet' ? radii.xl : radii.lg;
 
   return (
-    <View
-      style={[
-        {
-          borderRadius,
-          // Only the background separates a hero card from a raised one: in
-          // light mode they are the same white card, and in dark mode the hero
-          // sits a step above `surface`. `darkShadows.raised` is undefined, so
-          // dark keeps lifting via its hairline border alone.
-          backgroundColor: isHero ? theme.surfaceHero : theme.surface,
-          borderWidth: elevation === 'flat' || theme.scheme === 'dark' ? 1 : 0,
-          borderColor: theme.border,
-          boxShadow:
-            elevation === 'sheet'
-              ? theme.shadows.sheet
-              : elevation === 'raised' || isHero
-                ? theme.shadows.raised
-                : undefined,
-        },
-        style,
-      ]}
+    <GlassPane
+      tone={elevation === 'hero' ? 'wash' : elevation === 'sheet' ? 'strong' : 'default'}
+      shadow={elevation === 'flat' ? 'none' : elevation === 'sheet' ? 'sheet' : elevation === 'hero' ? 'raised' : 'card'}
+      radius={radius}
+      style={[elevation === 'flat' && { borderWidth: 1, borderColor: theme.border }, style]}
     >
       {children}
-    </View>
+    </GlassPane>
   );
 }

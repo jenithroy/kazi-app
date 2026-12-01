@@ -86,10 +86,8 @@ export function DueDateField({ value, onChange }: DueDateFieldProps) {
 const styles = StyleSheet.create({
   group: { gap: 10 },
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   chipsRow: { flexDirection: 'row', gap: 8 },
   chip: {

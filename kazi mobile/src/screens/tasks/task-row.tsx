@@ -8,6 +8,7 @@ import { fontFamily } from '@/theme';
 import { isoDay, useDateText } from '@/lib/date-display';
 import { STATUS_LABEL, initialsOf } from '@/data/tasks/mock';
 import type { Task, TaskStatus } from '@/data/tasks/types';
+import { PersonLink } from '@/components/person/person-link';
 
 const PILL_KIND: Record<TaskStatus, StatusKind> = {
   blocked: 'blocked',
@@ -56,7 +57,7 @@ export function TaskRow({ task, index, onPress }: TaskRowProps) {
           </Text>
           <View style={styles.metaRow}>
             <Text style={[styles.assignee, { color: theme.textSecondary }]} numberOfLines={1}>
-              {task.assignee || 'Unassigned'}
+              {task.assignee ? <PersonLink name={task.assignee} /> : 'Unassigned'}
             </Text>
             <View
               style={[

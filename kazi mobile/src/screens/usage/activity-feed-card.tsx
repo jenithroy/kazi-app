@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FilterChips, type FilterChip } from '@/components/ui/filter-chips';
-import { SearchField } from '@/components/ui/search-field';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily } from '@/theme';
 import type { ActionFilterKey, FeedDayGroup } from '@/data/usage/types';
@@ -41,8 +40,7 @@ export function ActivityFeedCard({ totalEntries, truncated, action, onActionChan
         </Text>
       </View>
 
-      <SearchField value={query} onChange={onQueryChange} placeholder="Search activity…" />
-      <FilterChips chips={ACTION_FILTERS} active={action} onChange={onActionChange} />
+      <FilterChips chips={ACTION_FILTERS} active={action} onChange={onActionChange} query={query} onQueryChange={onQueryChange} searchPlaceholder="Search activity…" />
 
       {days.length === 0 ? (
         <Text style={[styles.empty, { color: theme.textSecondary }]}>Nothing matches those filters.</Text>
@@ -75,8 +73,8 @@ const styles = StyleSheet.create({
   card: { padding: 18, gap: 14 },
   headerRow: { gap: 2 },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   empty: { fontSize: 13, paddingVertical: 8 },
   dayGap: { marginTop: 14 },
-  dayLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.1 * 10, textTransform: 'uppercase', marginBottom: 4 },
+  dayLabel: { fontFamily: fontFamily.medium, fontSize: 11.5, marginBottom: 4 },
 });

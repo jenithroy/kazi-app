@@ -182,8 +182,8 @@ const styles = StyleSheet.create({
   block: { gap: 9 },
   blockHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   blockTitle: { fontFamily: fontFamily.semibold, fontSize: 14 },
-  blockCount: { fontFamily: fontFamily.mono, fontSize: 10.5 },
-  empty: { fontFamily: fontFamily.mono, fontSize: 10.5, lineHeight: 10.5 * 1.6 },
+  blockCount: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  empty: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.6 },
   list: { borderRadius: radii.lg, overflow: 'hidden' },
   searchRow: {
     flexDirection: 'row',
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
   personText: { flex: 1, gap: 2, minWidth: 0 },
   personName: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
-  personSub: { fontFamily: fontFamily.mono, fontSize: 10 },
+  personSub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   action: {
     height: 30,
     paddingHorizontal: 12,

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { holdersOf, chipLetters } from '@/data/roles/rules';
+import { RoleIcon } from '@/components/ui/role-icon';
+import { holdersOf } from '@/data/roles/rules';
 import type { Position, RoleGroup, StaffPerson } from '@/data/roles/types';
 import { fontFamily } from '@/theme';
 import { useTheme } from '@/theme/theme-provider';
@@ -61,9 +62,14 @@ function RoleChip({ role, count, mine, selected, onPick }: { role: Position; cou
           : { backgroundColor: theme.surface, borderColor: theme.border },
       ]}
     >
-      <View style={[styles.mark, { backgroundColor: selected ? theme.selectedBadge : theme.accentWash }]}>
-        <Text style={[styles.markText, { color: selected ? theme.selectedBadgeText : theme.accentWashText }]}>{chipLetters(role.label)}</Text>
-      </View>
+      <RoleIcon
+        label={role.label}
+        box={26}
+        radius={13}
+        iconSize={14}
+        background={selected ? theme.selectedBadge : theme.accentWash}
+        color={selected ? theme.selectedBadgeText : theme.accentWashText}
+      />
       <Text style={[styles.label, { color: selected ? theme.selectedText : theme.textPrimary }]} numberOfLines={1}>
         {role.label}
       </Text>
@@ -85,8 +91,6 @@ const styles = StyleSheet.create({
   groupLabel: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, borderWidth: 1, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, maxWidth: '100%' },
-  mark: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  markText: { fontFamily: fontFamily.semibold, fontSize: 10.5 },
   label: { fontFamily: fontFamily.medium, fontSize: 13.5, flexShrink: 1 },
   count: { fontFamily: fontFamily.mono, fontSize: 11 },
   you: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },

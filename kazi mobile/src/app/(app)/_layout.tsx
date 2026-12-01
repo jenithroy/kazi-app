@@ -1,6 +1,8 @@
+import type { ReactElement } from 'react';
 import { Easing } from 'react-native';
 import { Stack } from 'expo-router/js-stack';
 
+import { PageBackdrop } from '@/components/ui/page-light';
 import { useTheme } from '@/theme/theme-provider';
 import { pushDuration } from '@/theme/motion';
 
@@ -51,10 +53,20 @@ const transitionSpec = {
   config: { duration: pushDuration, easing: Easing.out(Easing.cubic) },
 } as const;
 
+/**
+ * The page light goes *inside* every card, not behind the stack. Each card is
+ * opaque (`cardStyle` below), so a push never shows the screen underneath
+ * through the one sliding over it; and because the light is part of the card it
+ * slides with it. Screens paint nothing of their own (`theme.screen`), so the
+ * glass panes on them are lying on this.
+ */
+const withPageLight = ({ children }: { children: ReactElement }) => <PageBackdrop>{children}</PageBackdrop>;
+
 export default function AppLayout() {
   const theme = useTheme();
   return (
     <Stack
+      screenLayout={withPageLight}
       // Cards stay in the view tree instead of being detached once they are
       // covered. Re-attaching one costs a layout pass before anything is
       // painted, and that lands in the middle of the back animation — the same
@@ -76,7 +88,6 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="account" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="settings" />
       <Stack.Screen name="sales" />
@@ -90,7 +101,11 @@ export default function AppLayout() {
       <Stack.Screen name="usage" />
       <Stack.Screen name="changelog" />
       <Stack.Screen name="bug-report" />
+      <Stack.Screen name="digitizer" />
+      <Stack.Screen name="leaderboard" />
+      <Stack.Screen name="reddit-leads" />
       <Stack.Screen name="roles" />
+      <Stack.Screen name="jump-to" />
       {/* The pushed copies of the six modules that are also tabs. */}
       <Stack.Screen name="module/production" />
       <Stack.Screen name="module/inventory" />

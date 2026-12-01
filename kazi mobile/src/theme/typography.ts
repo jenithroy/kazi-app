@@ -49,14 +49,15 @@ export const textStyles = {
     lineHeight: 14 * 1.45,
     letterSpacing: 0,
   },
+  // A plain sentence in the secondary ink, per the web's sentence-case rule.
+  // Uppercase is kept only for tiny group headings (see `MoreGroup`).
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
-    lineHeight: 11 * 1.3,
-    letterSpacing: 0.14 * 11,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 12.5,
+    lineHeight: 12.5 * 1.3,
+    letterSpacing: 0,
   },
-} satisfies Record<string, TextRole & { textTransform?: TextStyle['textTransform'] }>;
+} satisfies Record<string, TextRole>;
 
 // Applied to any numeric value (currency, quantities, dates) so columns align
 // and figures don't jitter horizontally while polling — style guide rule.

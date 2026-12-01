@@ -60,10 +60,10 @@ const styles = StyleSheet.create({
   textWrap: { flex: 1, gap: 4, minWidth: 0 },
   name: { fontFamily: fontFamily.semibold, fontSize: 15 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  meta: { fontFamily: fontFamily.mono, fontSize: 11 },
-  dot: { fontFamily: fontFamily.mono, fontSize: 11, opacity: 0.6 },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  dot: { fontFamily: fontFamily.medium, fontSize: 11.5, opacity: 0.6 },
   rightCol: { alignItems: 'flex-end', gap: 5, flexShrink: 0 },
   net: { fontSize: 15, fontWeight: '600' },
-  state: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.1 * 10, textTransform: 'uppercase' },
+  state: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   slipButton: { width: 38, height: 38, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 });

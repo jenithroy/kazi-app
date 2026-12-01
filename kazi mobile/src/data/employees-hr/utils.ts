@@ -1,6 +1,8 @@
+import { DEFAULT_TDS_PCT, rulesOfMonth, type MonthRules } from '@/data/attendance/work-rules';
 import { money } from '@/lib/money';
 
-import type { Employee, PayMonth, PayResult } from './types';
+import { computePayroll, payLine } from './payroll-math';
+import type { Employee, PayMonth, PayResult, SavedPay } from './types';
 
 export function num(n: number): string {
   return Math.round(n).toLocaleString('en-US');
@@ -114,18 +116,91 @@ export function currentPayMonth(): PayMonth {
   return payMonthOf(now.getMonth(), now.getFullYear(), true);
 }
 
-export function pay(p: Employee, m: PayMonth): PayResult {
-  const ot = Math.round(p.otH * p.otR * m.factor);
-  const otHours = Math.round(p.otH * m.factor);
-  // Priced off the real salary, as the reference does (`basic / 30`): an absent
-  // day forfeits a full day, a late mark 25% — and Attendance has already
-  // counted only the marks that carried a cut. Flat rates made a 0-salary
-  // employee net negative.
-  const cut = Math.round((p.absent * (p.basic / 30) + (p.cutNPR ?? 0)) * m.factor);
-  const gross = p.basic + p.allow + ot + p.bonus;
-  const ssf = Math.round((p.basic + p.allow) * 0.11);
-  const ded = ssf + p.adv + cut + p.tax;
-  return { ot, otHours, cut, gross, ssf, ded, net: gross - ded, absent: p.absent, late: p.late };
+/** The rules a pay month follows (`attendance/work-rules.ts`); a mock month key that is not a calendar month reads as this month. */
+export function rulesOfPayMonth(m: PayMonth): MonthRules {
+  return rulesOfMonth(/^\d{4}-\d{2}$/.test(m.key) ? m.key : currentPayMonth().key);
+}
+
+const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The month name and year a stored period (`YYYY-MM`) is filed under, or null for a mock month. */
+function periodOf(m: PayMonth): { month: string; year: number } | null {
+  const hit = /^(\d{4})-(\d{2})$/.exec(m.key);
+  return hit ? { month: EN_MONTHS[Number(hit[2]) - 1] ?? '', year: Number(hit[1]) } : null;
+}
+
+/** The record the accountant filed for this person and month, or null (matched on the name, as the older records carry no person). */
+export function recordFor(records: SavedPay[], p: Employee, m: PayMonth): SavedPay | null {
+  const period = periodOf(m);
+  if (!period) return null;
+  return records.find((r) => r.month === period.month && r.year === period.year && same(r.staffName, p.name)) ?? null;
+}
+
+/** The rate this person was last taxed at (their latest record that kept one), else the default: what an estimate starts from. */
+export function lastTdsRate(records: SavedPay[], p: Employee): number {
+  const rank = (r: SavedPay) => r.year * 12 + monthIndexOf(r.month);
+  const had = records.filter((r) => r.tdsRatePct != null && same(r.staffName, p.name)).sort((a, b) => rank(b) - rank(a));
+  return had.length ? Number(had[0].tdsRatePct) : DEFAULT_TDS_PCT;
+}
+
+/**
+ * One person's month of pay the way the accountant's slips build it (`payroll-math.ts`, the website's own sums). A `saved` record is
+ * what was filed and is what the slip prints; without one this is the phone's working-out from what the month's attendance has given
+ * so far, with nothing typed (no bonus, advance or receivable due beyond what the profile holds) and TDS at `tdsRatePct`: an estimate.
+ */
+export function pay(p: Employee, m: PayMonth, saved?: SavedPay | null, tdsRatePct: number = DEFAULT_TDS_PCT): PayResult {
+  if (saved) {
+    // An older record may carry only its lines: add them up as the sheets do rather than show a zero.
+    const bare = saved.gross === 0 && saved.net === 0 && saved.basic > 0;
+    const calc = bare
+      ? computePayroll({
+          basicNPR: saved.basic, bonusNPR: saved.bonus, overtimeNPR: saved.overtime, receivableDueNPR: saved.receivable,
+          autoLateNPR: saved.late, advanceNPR: saved.advance, pfDeductionNPR: saved.other, tdsRatePct: saved.tdsRatePct,
+        })
+      : null;
+    return {
+      basic: saved.basic,
+      allowances: saved.bonus,
+      ot: saved.overtime,
+      otHours: Math.round(saved.overtimeMinutes / 60),
+      receivable: saved.receivable,
+      cut: saved.late,
+      advance: saved.advance,
+      other: saved.other,
+      tdsRatePct: saved.tdsRatePct,
+      tds: calc ? calc.tds : saved.tds,
+      gross: calc ? calc.gross : saved.gross,
+      ded: calc ? calc.totalDeductions : saved.deductions,
+      net: calc ? calc.net : saved.net,
+      absent: saved.absences,
+      late: p.late,
+      saved: true,
+    };
+  }
+  const line = payLine({
+    basic: p.basic,
+    rules: rulesOfPayMonth(m),
+    facts: { cuts: p.cutDays ?? 0, absences: p.absencesCounted ?? 0, overtimeShifts: p.otShifts ?? 0 },
+    manual: { bonus: p.bonus + p.allow, advance: p.adv, tdsRate: tdsRatePct },
+  });
+  return {
+    basic: line.basic,
+    allowances: line.bonus,
+    ot: line.overtime,
+    otHours: Math.round(p.otH),
+    receivable: line.receivable,
+    cut: line.late,
+    advance: line.advance,
+    other: line.pf,
+    tdsRatePct: line.tdsRatePct,
+    tds: line.tds,
+    gross: line.gross,
+    ded: line.totalDeductions,
+    net: line.net,
+    absent: p.absent,
+    late: p.late,
+    saved: false,
+  };
 }
 
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];

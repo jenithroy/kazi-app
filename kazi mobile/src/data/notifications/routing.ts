@@ -188,15 +188,6 @@ const RULES: Record<string, Rule[]> = {
     { type: 'info', reason: 'You handle Employees & HR', when: EDIT('employees-hr'), category: 'employees' },
   ],
 
-  // Chat — 'message.received' is now only reached for the "group created"
-  // event (useCreateThread); every actual message notification, including
-  // @mentions, is server-side (chat_messages_notify_trg / chat_mentions_notify_trg,
-  // 0116 / 0120), which is why there's no 'message.mention' entry here any more.
-  // Bypasses the section-visibility guard — personal by nature (you're
-  // literally in the thread) — no `category`, the per-thread mute is the
-  // right control surface here, not a role-wide admin toggle.
-  'message.received': [{ type: 'mention', reason: 'You are in this conversation', when: IN_LIST('participants') }],
-
   // Leads — anyone with the Leads tab, unless they muted this specific lead
   // (notify.ts applies the per-lead mute filter; LEADS_ACCESS only decides
   // who's eligible in the first place; `category` lets an admin turn the

@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   card: { padding: 18, gap: 12 },
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10.5, flexShrink: 1, textAlign: 'right' },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, flexShrink: 1, textAlign: 'right' },
   empty: { fontSize: 13 },
   barsWrap: { paddingVertical: 2 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', height: CHART_HEIGHT },
@@ -78,5 +78,5 @@ const styles = StyleSheet.create({
   track: { flex: 1, borderRadius: 4, overflow: 'hidden', justifyContent: 'flex-end' },
   fill: { width: '100%', borderRadius: 4 },
   rangeRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  rangeLabel: { fontFamily: fontFamily.mono, fontSize: 10 },
+  rangeLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

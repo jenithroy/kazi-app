@@ -12,6 +12,7 @@ import type { Challan, Quotation } from '@/data/billing/types';
 import { calcTotals, money, n0 } from '@/data/billing/utils';
 import { useDateText } from '@/lib/date-display';
 
+import { FilterChips } from '@/components/ui/filter-chips';
 
 type DocKind = 'challan' | 'quotation';
 type AnyDoc = Challan | Quotation;
@@ -70,7 +71,7 @@ export function DocList({ kind, docs, statusFilter, onStatusFilter, onOpen }: Do
       <Animated.View key={d.id} entering={FadeInUp.delay(Math.min(i, 6) * 28).duration(220)}>
         <Pressable
           onPress={() => onOpen(d)}
-          style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.card, borderLeftColor: pill.dot }]}
+          style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
         >
           <View style={styles.topRow}>
             <Avatar initials={initials || '—'} tint={i % 2 === 0 ? 'mint' : 'dark'} size="md" />
@@ -114,21 +115,7 @@ export function DocList({ kind, docs, statusFilter, onStatusFilter, onOpen }: Do
 
   return (
     <View style={styles.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {chips.map((c) => {
-          const on = statusFilter === c.id;
-          return (
-            <Pressable
-              key={c.id}
-              onPress={() => onStatusFilter(c.id)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{c.label}</Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{c.count}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <FilterChips chips={chips} active={statusFilter} onChange={onStatusFilter} />
 
       {rows.length === 0 && cancelled.length === 0 ? (
         <EmptyState
@@ -152,20 +139,20 @@ const styles = StyleSheet.create({
   chipsRow: { gap: 7, paddingTop: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
   chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 10 },
-  card: { borderRadius: 20, padding: 15, gap: 11, borderLeftWidth: 4 },
+  chipCount: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  card: { borderRadius: 20, padding: 15, gap: 11 },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   textWrap: { flex: 1, gap: 3, minWidth: 0 },
   client: { fontFamily: fontFamily.semibold, fontSize: 15.5, letterSpacing: -0.01 * 15.5 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amount: { fontSize: 14.5, fontWeight: '600', flexShrink: 0 },
   bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 10, borderRadius: 999 },
   pillDot: { width: 6, height: 6, borderRadius: 99 },
   pillLabel: { fontSize: 12, fontWeight: '600' },
   metaChip: { height: 26, paddingHorizontal: 9, borderRadius: 8, justifyContent: 'center' },
-  metaChipText: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  metaChipText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   flex1: { flex: 1 },
-  secondLine: { fontFamily: fontFamily.mono, fontSize: 10.5, flexShrink: 1 },
+  secondLine: { fontFamily: fontFamily.medium, fontSize: 11.5, flexShrink: 1 },
 });

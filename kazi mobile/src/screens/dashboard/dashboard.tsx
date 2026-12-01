@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
-import { ROLE_LABEL } from '@/auth/roles';
+import { openPerson } from '@/components/person/person-sheet-store';
 import { useUnreadCount } from '@/data/notifications/context';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -56,14 +56,13 @@ export function Dashboard() {
   const Variant: DashboardVariant = BY_POSITION[profile?.positionId ?? ''] ?? byRole;
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <DashboardHeader
         name={profile ? profile.name.split(' ')[0] : 'there'}
-        roleLine={profile ? profile.jobRole?.trim() || ROLE_LABEL[profile.role] : ''}
         initials={profile?.initials ?? 'SR'}
         unreadCount={unreadCount}
         onPressNotifications={() => router.push('/notifications')}
-        onPressAccount={() => router.push('/account')}
+        onPressAccount={() => openPerson({ id: profile?.personId ?? null, name: profile?.name ?? '' })}
       />
       <Variant />
     </View>

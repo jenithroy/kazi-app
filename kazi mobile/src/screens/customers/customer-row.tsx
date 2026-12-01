@@ -50,6 +50,10 @@ export function CustomerRow({ customer, index, isOpen, onSwipeOpen, onSwipeClose
   }, [isOpen, translateX]);
 
   const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: translateX.value }] }));
+  // The delete colour sits under the card, and the card is translucent glass: a
+  // red layer that is always there would tint every resting row. It fades in
+  // only as the card is dragged off it.
+  const underlayStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, -translateX.value / 8) }));
 
   const balance = owed(customer);
   const tint = AVATAR_TINTS[index % AVATAR_TINTS.length];
@@ -58,12 +62,15 @@ export function CustomerRow({ customer, index, isOpen, onSwipeOpen, onSwipeClose
   const sub = [customer.contact, customer.email].filter(Boolean).join(' · ') || '—';
 
   return (
-    <Animated.View entering={FadeInUp.delay(Math.min(index, 6) * 30).duration(220)} style={[styles.wrap, { backgroundColor: onDelete ? theme.danger : theme.surface }]}>
+    <Animated.View entering={FadeInUp.delay(Math.min(index, 6) * 30).duration(220)} style={styles.wrap}>
+      {onDelete ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.danger }, underlayStyle]} /> : null}
       {onDelete ? (
-        <Pressable onPress={onDelete} style={styles.deleteZone}>
-          <Icon name="trash-2" size={19} color={theme.dangerText} />
-          <Text style={[styles.deleteLabel, { color: theme.dangerText }]}>Delete</Text>
-        </Pressable>
+        <Animated.View style={[styles.deleteZone, underlayStyle]}>
+          <Pressable onPress={onDelete} style={styles.deleteTap}>
+            <Icon name="trash-2" size={19} color={theme.dangerText} />
+            <Text style={[styles.deleteLabel, { color: theme.dangerText }]}>Delete</Text>
+          </Pressable>
+        </Animated.View>
       ) : null}
 
       <GestureDetector gesture={pan}>
@@ -96,12 +103,13 @@ export function CustomerRow({ customer, index, isOpen, onSwipeOpen, onSwipeClose
 
 const styles = StyleSheet.create({
   wrap: { borderRadius: 20, overflow: 'hidden' },
-  deleteZone: { position: 'absolute', top: 0, bottom: 0, right: 0, width: REVEAL, alignItems: 'center', justifyContent: 'center', gap: 6, flexDirection: 'row', paddingRight: 4 },
+  deleteZone: { position: 'absolute', top: 0, bottom: 0, right: 0, width: REVEAL },
+  deleteTap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, flexDirection: 'row', paddingRight: 4 },
   deleteLabel: { fontSize: 13.5, fontWeight: '600' },
   card: { flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 20, padding: 14 },
   textWrap: { flex: 1, gap: 3, minWidth: 0 },
   name: { fontFamily: fontFamily.semibold, fontSize: 15.5, letterSpacing: -0.01 * 15.5 },
-  sub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   rightCol: { alignItems: 'flex-end', gap: 5, flexShrink: 0 },
   city: { fontSize: 14, fontWeight: '600' },
   balance: { fontFamily: fontFamily.mono, fontSize: 10.5 },

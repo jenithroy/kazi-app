@@ -5,7 +5,7 @@
  * is built once at module scope — can never reach the toast through context.
  * It reaches it through here instead: the provider registers its `show` on
  * mount, and `showToast` is a no-op until it does. Same singleton pattern as
- * `data/notifications/actor.ts` and `data/chat/identity.ts`.
+ * `data/notifications/actor.ts`.
  */
 
 export type ToastBridgeTone = 'ok' | 'warn' | 'bad';

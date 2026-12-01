@@ -8,7 +8,6 @@ import { fontFamily } from '@/theme';
 
 export interface DashboardHeaderProps {
   name: string;
-  roleLine: string;
   initials: string;
   unreadCount: number;
   onPressNotifications?: () => void;
@@ -17,7 +16,6 @@ export interface DashboardHeaderProps {
 
 export function DashboardHeader({
   name,
-  roleLine,
   initials,
   unreadCount,
   onPressNotifications,
@@ -27,24 +25,16 @@ export function DashboardHeader({
   const insets = useSafeAreaInsets();
 
   return (
-    <View
-      style={[
-        styles.row,
-        { paddingTop: insets.top + 12, backgroundColor: theme.surfaceRaised, borderBottomColor: theme.border },
-      ]}
-    >
-      <View style={styles.textWrap}>
-        <Text style={[styles.greeting, { color: theme.textPrimary }]}>Namaste, {name}</Text>
-        <Text style={[styles.role, { color: theme.textSecondary }]}>{roleLine}</Text>
-      </View>
+    <View style={[styles.row, { paddingTop: insets.top + 8 }]}>
+      <Text style={[styles.greeting, { color: theme.textPrimary }]}>Namaste, {name}</Text>
       <View style={styles.actions}>
         <Pressable
           onPress={onPressNotifications}
-          style={[styles.bellButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[styles.bellButton, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
         >
           <Icon name="bell" size={18} color={theme.textPrimary} />
           {unreadCount > 0 ? (
-            <View style={[styles.badge, { backgroundColor: theme.danger, borderColor: theme.surfaceRaised }]}>
+            <View style={[styles.badge, { backgroundColor: theme.danger, borderColor: theme.background }]}>
               <Text style={styles.badgeText}>{unreadCount}</Text>
             </View>
           ) : null}
@@ -68,22 +58,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  textWrap: {
-    gap: 3,
+    paddingBottom: 6,
   },
   greeting: {
     fontFamily: fontFamily.semibold,
     fontSize: 22,
     letterSpacing: -0.02 * 22,
-  },
-  role: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
   },
   actions: {
     flexDirection: 'row',
@@ -94,7 +74,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 14,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

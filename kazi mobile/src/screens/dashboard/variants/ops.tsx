@@ -44,11 +44,7 @@ export function OpsDashboard() {
         </Pressable>
       ) : null}
 
-      {canView('attendance') ? (
-        <Pressable onPress={() => router.push('/attendance')} style={pressStyle}>
-          <AttendanceCard breakdown={data.attendance} onRoll={data.attendanceOnRoll} />
-        </Pressable>
-      ) : null}
+      {canView('attendance') ? <AttendanceCard breakdown={data.attendance} onRoll={data.attendanceOnRoll} /> : null}
 
       {canView('tasks') ? (
         <DashboardCard
@@ -141,7 +137,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   rowMeta: {
-    fontFamily: fontFamily.mono,
+    fontFamily: fontFamily.medium,
     fontSize: 12,
   },
 });

@@ -46,7 +46,7 @@ export function InvoiceRow({ invoice: v, index, showFx, onPress }: InvoiceRowPro
     <Animated.View entering={FadeInUp.delay(Math.min(index, 6) * 30).duration(220)}>
       <Pressable
         onPress={onPress}
-        style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.card, borderLeftColor: pill.accent }]}
+        style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
       >
         <View style={styles.topRow}>
           <Avatar initials={clientInitialsOf(v)} tint={index % 2 === 0 ? 'mint' : 'dark'} size="md" />
@@ -115,26 +115,26 @@ export function InvoiceRow({ invoice: v, index, showFx, onPress }: InvoiceRowPro
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 20, padding: 15, gap: 11, borderLeftWidth: 4 },
+  card: { borderRadius: 20, padding: 15, gap: 11 },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   textWrap: { flex: 1, gap: 3, minWidth: 0 },
   client: { fontFamily: fontFamily.semibold, fontSize: 15.5, letterSpacing: -0.01 * 15.5 },
-  sub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amountCol: { alignItems: 'flex-end', gap: 3, flexShrink: 0 },
   amount: { fontSize: 14.5, fontWeight: '600' },
   fxAmount: { fontFamily: fontFamily.mono, fontSize: 10.5 },
-  vatLine: { fontFamily: fontFamily.mono, fontSize: 10 },
+  vatLine: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   dueAmount: { fontFamily: fontFamily.mono, fontSize: 11, fontWeight: '500' },
   progressWrap: { gap: 5 },
   progressTrack: { height: 5, borderRadius: 99, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 99 },
-  progressMeta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  progressMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 10, borderRadius: 999 },
   pillDot: { width: 6, height: 6, borderRadius: 99 },
   pillLabel: { fontSize: 12, fontWeight: '600' },
   chip: { height: 26, paddingHorizontal: 9, borderRadius: 8, justifyContent: 'center' },
-  chipText: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  chipText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   flex1: { flex: 1 },
-  due: { fontFamily: fontFamily.mono, fontSize: 10.5, flexShrink: 0 },
+  due: { fontFamily: fontFamily.medium, fontSize: 11.5, flexShrink: 0 },
 });

@@ -99,7 +99,7 @@ export function Production() {
   const toast = useToast();
   const { can, profile } = useAuth();
   const canEdit = can('order-management');
-  const { showBack, bottomInset } = useModulePresentation('order-management');
+  const { isOwnTab, showBack, bottomInset } = useModulePresentation('order-management');
 
   const ordersQuery = useOrders();
   const { data: orders } = ordersQuery;
@@ -272,7 +272,7 @@ export function Production() {
   if (selected) {
     const pill = STATUS_PILL[selected.status];
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader
           title={selected.customer}
           subtitle={`${selected.ref} · ${selected.product}`}
@@ -305,9 +305,10 @@ export function Production() {
             style={[
               styles.footerBar,
               {
-                paddingBottom: 14 + bottomInset,
-                backgroundColor: theme.surface,
-                borderTopColor: theme.border,
+                // Pushed, the bar runs down to the edge of the display and pads for the gesture area. In a tab the floating dock
+                // lies over the bottom, so the bar stops above it: a bar that ran on underneath would be a band behind the dock.
+                bottom: isOwnTab ? bottomInset : 0,
+                paddingBottom: isOwnTab ? 14 : 14 + bottomInset,
               },
             ]}
           >
@@ -362,7 +363,7 @@ export function Production() {
   const cancelled = matching.filter((o) => groupOf(o) === 'cancelled');
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Production"
         subtitle={`${openCount} order${openCount === 1 ? '' : 's'} in the pipeline`}
@@ -430,7 +431,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    // No background or rule: the two buttons float over the content, which keeps its own bottom padding clear of them.
   },
   fab: {
     position: 'absolute',

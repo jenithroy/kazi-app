@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 
 import { Avatar, tintFromSeed, type AvatarSize } from '@/components/ui/avatar';
 
-const SIZE_PX: Record<AvatarSize, number> = { lg: 44, md: 38, sm: 34 };
+const SIZE_PX: Record<AvatarSize, number> = { xl: 88, lg: 44, md: 38, sm: 34 };
 
 /**
  * A lead's real Instagram profile picture, falling back to the initials

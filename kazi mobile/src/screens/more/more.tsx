@@ -1,45 +1,104 @@
+import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
-import type { SectionId } from '@/auth/permissions';
+import { ROLE_LABEL } from '@/auth/roles';
+import { openPerson } from '@/components/person/person-sheet-store';
+import { Avatar } from '@/components/ui/avatar';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { canAccess, MORE_GROUPS, MORE_MODULES } from '@/constants';
+import { prefetchRoute } from '@/data/prefetch';
+import { useUnreadCount } from '@/data/notifications/context';
+import { useCalendarPreference } from '@/lib/calendar-preference';
+import { useCurrency } from '@/lib/currency-context';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScrollTop } from '@/lib/use-scroll-top';
-import { useTheme } from '@/theme/theme-provider';
-import { fontFamily } from '@/theme';
-import { MORE_MODULES } from '@/constants';
+import { useThemeMode } from '@/theme/theme-provider';
 
-import { AccountCard } from './account-card';
-import { ModuleCard } from './module-card';
-import { NotificationsCard } from './notifications-card';
+import { MoreGroup, MoreRow } from './more-group';
 import { RoleSwitcher } from './role-switcher';
-import { SettingsCard } from './settings-card';
+import { useDockInset } from '@/components/tab-bar/tab-bar-visibility';
 
+const MODE_LABEL = { system: 'System theme', light: 'Light', dark: 'Dark' } as const;
+
+/**
+ * Everything that is not in the bottom bar, sorted into the same six areas as
+ * the web ERP's menu. It used to be fourteen identical tiles in one grid under
+ * three full-width cards, so finding Attendance meant reading all of them; now
+ * each area is one pane with a heading, and the person's own account,
+ * notifications and settings sit together at the top.
+ */
 export function More() {
-  const theme = useTheme();
   const scrollRef = useScrollTop();
-  const insets = useSafeAreaInsets();
-  const { canView } = useAuth();
+  const { canView, profile, messengerTab } = useAuth();
+  const { mode } = useThemeMode();
+  const { primary } = useCurrency();
+  const calendar = useCalendarPreference();
+  const unread = useUnreadCount();
+  const dock = useDockInset();
 
-  const modules = useMemo(() => MORE_MODULES.filter((m) => m.open || canView(m.id as SectionId)), [canView]);
+  const groups = useMemo(
+    () =>
+      MORE_GROUPS.map((group) => ({
+        ...group,
+        modules: MORE_MODULES.filter((m) => m.group === group.id && canAccess(m, canView, () => messengerTab('leads'))),
+      })).filter((group) => group.modules.length > 0),
+    [canView, messengerTab],
+  );
+  const pageCount = groups.reduce((n, g) => n + g.modules.length, 0);
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>More</Text>
-        <Text style={[styles.meta, { color: theme.textSecondary }]}>{modules.length} modules</Text>
-      </View>
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
-        <AccountCard />
-        <NotificationsCard />
-        <SettingsCard />
+    <View style={styles.flex}>
+      {/* No bell and avatar in this header: the account and notifications rows
+          below are the same two doors, one tap further down. */}
+      <ScreenHeader title="More" subtitle={`${pageCount} pages, by area`} showBack={false} rightSlot={<View />} />
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: 32 + dock }]}>
+        <MoreGroup>
+          {profile ? (
+            <MoreRow
+              leading={<Avatar initials={profile.initials} tint="dark" size="md" />}
+              title={profile.name}
+              subtitle={`${profile.jobRole?.trim() || ROLE_LABEL[profile.role]} · Account`}
+              onPress={() => openPerson({ id: profile.personId ?? null, name: profile.name })}
+            />
+          ) : null}
+          <MoreRow
+            divided
+            icon="bell"
+            title="Notifications"
+            subtitle={unread > 0 ? `${unread} unread` : 'All caught up'}
+            badge={unread}
+            onPress={() => router.push('/notifications')}
+          />
+          <MoreRow
+            divided
+            icon="sliders"
+            title="Settings"
+            subtitle={`${MODE_LABEL[mode]} · ${primary} · ${calendar === 'bs' ? 'B.S. dates' : 'A.D. dates'}`}
+            onPress={() => router.push('/settings')}
+          />
+        </MoreGroup>
+
         {isSupabaseConfigured ? null : <RoleSwitcher />}
-        <View style={styles.grid}>
-          {modules.map((m) => (
-            <ModuleCard key={m.id} module={m} />
-          ))}
-        </View>
+
+        {groups.map((group) => (
+          <MoreGroup key={group.id} label={group.label}>
+            {group.modules.map((m, i) => (
+              <MoreRow
+                key={m.id}
+                divided={i > 0}
+                icon={m.icon}
+                title={m.label}
+                subtitle={m.blurb}
+                // The module's first read starts here rather than on mount, so it
+                // runs underneath the push instead of after it.
+                onPressIn={() => prefetchRoute(m.route)}
+                onPress={() => router.push(m.route as never)}
+              />
+            ))}
+          </MoreGroup>
+        ))}
       </ScrollView>
     </View>
   );
@@ -47,30 +106,10 @@ export function More() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    gap: 3,
-  },
-  title: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 26,
-    letterSpacing: -0.025 * 26,
-  },
-  meta: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
-  },
   content: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 4,
     paddingBottom: 32,
-    gap: 12,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    gap: 18,
   },
 });

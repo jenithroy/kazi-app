@@ -108,7 +108,7 @@ export function ScreenGate({ queries, header }: ScreenGateProps) {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+    <View style={[styles.screen, { backgroundColor: theme.screen }]}>
       {header}
       <View style={[styles.fill, !failed && styles.centre]}>{body}</View>
     </View>

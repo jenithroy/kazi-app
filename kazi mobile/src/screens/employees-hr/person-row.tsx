@@ -6,6 +6,7 @@ import { StatusPill } from '@/components/ui/status-pill';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily } from '@/theme';
 import type { AvatarTint } from '@/components/ui/avatar';
+import { PersonLink } from '@/components/person/person-link';
 
 export interface PersonRowModel {
   id: number;
@@ -34,7 +35,7 @@ export function PersonRow({ person, index, onPress }: PersonRowProps) {
         </View>
         <View style={styles.textWrap}>
           <Text style={[styles.name, { color: theme.textPrimary }]} numberOfLines={1}>
-            {person.name}
+            <PersonLink name={person.name} personId={String(person.id)} />
           </Text>
           <View style={styles.subRow}>
             <Text style={[styles.role, { color: theme.textSecondary }]} numberOfLines={1}>

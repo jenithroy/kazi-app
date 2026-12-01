@@ -6,6 +6,7 @@ import { fontFamily, tabularNums } from '@/theme';
 import { STATUS_LABELS, STATUS_RAMP } from '@/data/attendance/mock';
 import { todayLabel } from '@/data/attendance/utils';
 import type { AttendanceStatus, TeamFilter } from '@/data/attendance/types';
+import { FilterChips } from '@/components/ui/filter-chips';
 
 const STATUSES: AttendanceStatus[] = ['present', 'late', 'absent', 'half', 'leave'];
 
@@ -36,21 +37,7 @@ export function RollCall({ filter, onFilterChange, counts }: RollCallProps) {
         segments={statuses.map((s) => ({ weight: counts[s], color: ramp[s].dot }))}
       />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {filters.map((f) => {
-          const on = filter === f.id;
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => onFilterChange(f.id)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{counts[f.id]}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <FilterChips chips={filters.map((f) => ({ id: f.id, label: f.label, count: counts[f.id] }))} active={filter} onChange={onFilterChange} />
     </View>
   );
 }
@@ -59,9 +46,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, padding: 18, gap: 14 },
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  onRoll: { fontFamily: fontFamily.mono, fontSize: 11 },
+  onRoll: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   chipsRow: { gap: 7 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
   chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 10.5, opacity: 0.7 },
+  chipCount: { fontFamily: fontFamily.medium, fontSize: 11.5, opacity: 0.7 },
 });

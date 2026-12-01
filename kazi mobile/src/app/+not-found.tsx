@@ -10,7 +10,7 @@ export default function NotFoundScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Not found' }} />
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <View style={[styles.container, { backgroundColor: theme.screen }]}>
         <Text style={[styles.title, { color: theme.textPrimary }]}>This screen doesn&apos;t exist.</Text>
         <Link href="/" style={[styles.link, { color: theme.link }]}>
           Go back home

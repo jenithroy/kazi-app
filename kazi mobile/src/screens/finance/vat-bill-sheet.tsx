@@ -149,12 +149,12 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   emptyNote: { fontSize: 13 },
   candidates: { gap: 7 },
   candidate: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 10, gap: 2 },
   candidateName: { fontSize: 13.5, fontWeight: '600' },
-  candidateMeta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  candidateMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   kinds: { flexDirection: 'row', gap: 8 },
   kind: { flex: 1, height: 46, borderRadius: 13, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   kindLabel: { fontFamily: fontFamily.semibold, fontSize: 13.5 },
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   previewMeta: { fontSize: 11.5 },
   facts: { gap: 12 },
   fact: { gap: 3 },
-  factLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.11 * 9.5, textTransform: 'uppercase' },
+  factLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   factValue: { fontSize: 14, fontWeight: '600' },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

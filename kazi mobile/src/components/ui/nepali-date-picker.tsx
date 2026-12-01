@@ -224,11 +224,9 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', gap: 10, height: 240 },
   col: { gap: 8 },
   colLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 9.5,
-    letterSpacing: 0.11 * 9.5,
-    textTransform: 'uppercase',
-    textAlign: 'center',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    textAlign: 'center'
   },
   colScroll: { flex: 1 },
   colContent: { gap: 4, paddingVertical: 2 },
@@ -236,7 +234,7 @@ const styles = StyleSheet.create({
   cellText: { fontSize: 13.5, fontWeight: '600' },
   preview: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 3, alignItems: 'center' },
   previewBS: { fontSize: 16, fontWeight: '600' },
-  previewAD: { fontFamily: fontFamily.mono, fontSize: 11 },
+  previewAD: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   today: { fontSize: 13.5, fontWeight: '600' },
 });

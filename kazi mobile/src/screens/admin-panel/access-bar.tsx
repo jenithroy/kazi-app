@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   legendText: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10.5,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
 });

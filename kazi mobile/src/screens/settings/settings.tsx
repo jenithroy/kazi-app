@@ -23,7 +23,7 @@ export function Settings() {
   const scrollRef = useScrollTop();
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title="Settings" subtitle="Appearance · currency · dates · haptics" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <AppearanceCard />

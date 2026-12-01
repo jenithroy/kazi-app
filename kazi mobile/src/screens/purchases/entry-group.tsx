@@ -50,7 +50,7 @@ export function EntryGroup({ title, total, hasUnpaid, entries, onOpen }: EntryGr
           <Animated.View key={e.id} entering={FadeInUp.delay(Math.min(i, 6) * 30).duration(220)}>
             <Pressable
               onPress={() => onOpen(e.id)}
-              style={[styles.row, { backgroundColor: theme.surface, boxShadow: theme.shadows.card, borderLeftColor: status.dot }]}
+              style={[styles.row, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}
             >
               <View style={[styles.methodIcon, { backgroundColor: isCash || noMethod ? theme.draftWash : theme.accentWash }]}>
                 <Icon name={methodIcon} size={17} color={isCash || noMethod ? theme.textSecondary : theme.accentDeep} />
@@ -92,19 +92,19 @@ const styles = StyleSheet.create({
   wrap: { gap: 9 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, paddingHorizontal: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, minWidth: 0 },
-  title: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.12 * 10.5, textTransform: 'uppercase' },
+  title: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   dot: { width: 6, height: 6, borderRadius: 99 },
-  row: { flexDirection: 'row', gap: 12, borderRadius: 18, padding: 14, borderLeftWidth: 4, marginTop: 9 },
+  row: { flexDirection: 'row', gap: 12, borderRadius: 18, padding: 14, marginTop: 9 },
   methodIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   textWrap: { flex: 1, gap: 6, minWidth: 0 },
   topLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   itemTextWrap: { flex: 1, gap: 3, minWidth: 0 },
   itemName: { fontFamily: fontFamily.semibold, fontSize: 15, letterSpacing: -0.01 * 15 },
-  itemSub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  itemSub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   amount: { flexShrink: 0 },
   bottomLine: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   methodChip: { height: 24, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
   methodText: { fontSize: 11 },
   flex1: { flex: 1 },
-  tail: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  tail: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

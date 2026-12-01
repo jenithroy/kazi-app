@@ -120,8 +120,8 @@ const styles = StyleSheet.create({
   monthGrid: { flexDirection: 'row', gap: 14 },
   gap4: { gap: 4, flex: 1 },
   monthValue: { fontSize: 24, fontWeight: '600', letterSpacing: -0.02 * 24 },
-  monthPending: { fontFamily: fontFamily.mono, fontSize: 11, lineHeight: 24 },
-  monthCaption: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  monthPending: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 24 },
+  monthCaption: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   exportButton: { height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   exportLabel: { fontFamily: fontFamily.semibold, fontSize: 14 },
 });

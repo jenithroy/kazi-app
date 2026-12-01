@@ -87,8 +87,8 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   chip: { height: 22, paddingHorizontal: 9, borderRadius: 999, justifyContent: 'center' },
   chipText: { fontSize: 10.5, fontWeight: '600', textTransform: 'capitalize' },
-  lead: { fontFamily: fontFamily.mono, fontSize: 11 },
+  lead: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   rate: { alignItems: 'flex-end', gap: 2 },
-  rateUnit: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.08 * 9.5, textTransform: 'uppercase' },
+  rateUnit: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   preview: { fontSize: 12.5, lineHeight: 12.5 * 1.45 },
 });

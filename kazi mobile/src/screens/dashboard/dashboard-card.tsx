@@ -16,6 +16,7 @@ import { useScrollTop } from '@/lib/use-scroll-top';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
+import { useDockInset } from '@/components/tab-bar/tab-bar-visibility';
 
 export interface DashboardCardProps {
   title: string;
@@ -41,7 +42,11 @@ export function DashboardCard({ title, meta, onPress, children, style }: Dashboa
               {meta ? (
                 <Text style={[styles.meta, tabularNums, { color: theme.textSecondary }]}>{meta}</Text>
               ) : null}
-              {onPress ? <Icon name="chevron-right" size={16} color={theme.textSecondary} /> : null}
+              {onPress ? (
+                <View style={styles.chevron}>
+                  <Icon name="chevron-right" size={16} color={theme.textSecondary} />
+                </View>
+              ) : null}
             </View>
           </View>
           {children}
@@ -63,6 +68,7 @@ export interface DashboardScrollProps {
 export function DashboardScroll({ isRefetching, onRefresh, loading, children }: DashboardScrollProps) {
   const theme = useTheme();
   const scrollRef = useScrollTop();
+  const dock = useDockInset();
 
   if (loading) {
     return (
@@ -75,7 +81,7 @@ export function DashboardScroll({ isRefetching, onRefresh, loading, children }: 
   return (
     <ScrollView
       ref={scrollRef}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 16 + dock }]}
       refreshControl={
         <RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={theme.accent} />
       }
@@ -92,9 +98,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 16,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+    gap: 12,
   },
   card: {
     padding: 18,
@@ -113,6 +120,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fontFamily.semibold,
     fontSize: 15,
+    lineHeight: 20,
   },
   headerEnd: {
     flexDirection: 'row',
@@ -120,7 +128,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   meta: {
-    fontFamily: fontFamily.mono,
-    fontSize: 11,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
+    lineHeight: 20,
+  },
+  // Same 20px line box as the title, so the arrow is centred on the text rather than on the glyph box.
+  chevron: {
+    height: 20,
+    justifyContent: 'center',
   },
 });

@@ -59,34 +59,6 @@ export async function saveRoleDraft({ roleId, draft }: { roleId: string; draft: 
     check('position_finance_tabs', error);
   }
 
-  // Chat groups. Its own table (see 0105) rather than a `sections` row, so
-  // this is a separate upsert rather than another `position_permissions` row.
-  // Upsert, not update: a role created before the table existed has none.
-  if (Object.keys(draft.groups).length) {
-    // Only the staged half is sent, so an untouched capability keeps whatever
-    // it already had rather than being reset to the column default.
-    const saved = await sb
-      .from('chat_group_permissions')
-      .select('can_create, can_manage')
-      .eq('position_id', roleId)
-      .maybeSingle();
-    check('read chat group rights', saved.error);
-    const current = (saved.data ?? { can_create: false, can_manage: false }) as {
-      can_create: boolean;
-      can_manage: boolean;
-    };
-
-    const { error } = await sb.from('chat_group_permissions').upsert(
-      {
-        position_id: roleId,
-        can_create: draft.groups.create ?? current.can_create,
-        can_manage: draft.groups.manage ?? current.can_manage,
-      },
-      { onConflict: 'position_id' },
-    );
-    check('chat_group_permissions', error);
-  }
-
   // Notification categories — same upsert-over-entries shape as Finance tabs,
   // since a category is naturally binary (on/off) rather than view/edit.
   const notifRows = Object.entries(draft.notifications).map(([categoryId, enabled]) => ({
@@ -114,7 +86,7 @@ export async function saveRoleDraft({ roleId, draft }: { roleId: string; draft: 
 
   // One row for the whole commit rather than one per table touched above —
   // from the person's own perspective this was a single save, and a draft
-  // routinely touches several tables (permissions, tabs, groups) in one go.
+  // routinely touches several tables (permissions, tabs) in one go.
   void logActivity({ section: 'admin', action: 'update', target: 'Permission', detail: { roleId } });
 }
 
@@ -128,13 +100,6 @@ export async function createRole(fields: RoleFields): Promise<void> {
   });
   check('create role', error);
 
-  // A row of its own, granted nothing. Without it the new role would read as
-  // "no chat-group rights" anyway, but with no switch on screen to change —
-  // the card would have nothing to write to.
-  const rights = await sb
-    .from('chat_group_permissions')
-    .insert({ position_id: fields.id, can_create: false, can_manage: false });
-  check('create chat group rights', rights.error);
   void logActivity({ section: 'admin', action: 'create', target: 'Role', detail: { roleId: fields.id } });
 }
 

@@ -48,11 +48,11 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, padding: 18, gap: 14 },
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  meta: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 128 },
   col: { flex: 1, alignItems: 'center', gap: 5 },
   track: { width: '100%', flex: 1, borderRadius: 8, overflow: 'hidden', justifyContent: 'flex-end' },
   fill: { width: '100%', borderRadius: 8 },
   value: { fontSize: 12, fontWeight: '600' },
-  label: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.06 * 9 },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5, letterSpacing: 0.06 * 9 },
 });

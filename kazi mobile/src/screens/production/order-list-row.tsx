@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   textWrap: { flex: 1, gap: 3, minWidth: 0 },
   customer: { fontFamily: fontFamily.semibold, fontSize: 15.5, letterSpacing: -0.01 * 15.5 },
-  sub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   qtyCol: { alignItems: 'flex-end', gap: 4, flexShrink: 0 },
   qty: { fontSize: 14.5, fontWeight: '600' },
   value: { fontFamily: fontFamily.mono, fontSize: 10.5 },
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   pillDot: { width: 6, height: 6, borderRadius: 99 },
   pillLabel: { fontSize: 12, fontWeight: '600' },
   tag: { height: 22, paddingHorizontal: 8, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  tagText: { fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.08 * 9, textTransform: 'uppercase' },
+  tagText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   flex1: { flex: 1 },
   assignee: { fontFamily: fontFamily.mono, fontSize: 10 },
 });

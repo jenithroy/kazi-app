@@ -33,8 +33,6 @@ import * as billingApi from './billing/api';
 import { billingKeys } from './billing/keys';
 import * as budgetApi from './budget-requirements/api';
 import { budgetRequirementsKeys } from './budget-requirements/keys';
-import * as chatApi from './chat/api';
-import { chatKeys } from './chat/keys';
 import * as customersApi from './customers/api';
 import { customersKeys } from './customers/keys';
 import * as employeesApi from './employees-hr/api';
@@ -92,13 +90,6 @@ const WARM: Record<string, Warm[]> = {
     { queryKey: budgetRequirementsKeys.list(), queryFn: budgetApi.fetchRequirements },
     { queryKey: budgetRequirementsKeys.requests(), queryFn: budgetApi.fetchBudgetRequests },
   ],
-  // Chat gates on all four together, so warming one buys nothing.
-  '/chat': [
-    { queryKey: chatKeys.threads(), queryFn: chatApi.fetchThreads },
-    { queryKey: chatKeys.messages(), queryFn: chatApi.fetchMessages },
-    { queryKey: chatKeys.unread(), queryFn: chatApi.fetchUnread },
-    { queryKey: chatKeys.directory(), queryFn: chatApi.fetchDirectory },
-  ],
 };
 
 /**
@@ -120,7 +111,6 @@ export function prefetchRoute(path: string): void {
 
 /** Bottom-bar route names (`state.routes[i].name`) to the paths above. */
 const TAB_PATHS: Record<string, string> = {
-  chat: '/chat',
   tasks: '/tasks',
   inventory: '/inventory',
   finance: '/finance',

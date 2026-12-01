@@ -3,9 +3,6 @@ import * as Notifications from 'expo-notifications';
 
 export const DEFAULT_CHANNEL_ID = 'default';
 
-/** Matches the categoryId the `mobile_notifications_push` trigger attaches to a chat notification (0119). */
-export const CHAT_REPLY_CATEGORY_ID = 'chat-reply';
-export const CHAT_REPLY_ACTION_ID = 'reply';
 
 /**
  * Android requires a channel to exist before a notification can show with
@@ -21,21 +18,4 @@ export async function ensureAndroidChannel(): Promise<void> {
     sound: 'default',
     vibrationPattern: [0, 250, 250, 250],
   });
-}
-
-/**
- * Registers the quick-reply action a chat push notification can carry
- * (categoryId 'chat-reply', set server-side by 0119 whenever there's a
- * thread to reply to). Cross-platform, unlike the Android channel above —
- * runs unconditionally alongside it for the same reason.
- */
-export async function ensureChatReplyCategory(): Promise<void> {
-  await Notifications.setNotificationCategoryAsync(CHAT_REPLY_CATEGORY_ID, [
-    {
-      identifier: CHAT_REPLY_ACTION_ID,
-      buttonTitle: 'Reply',
-      textInput: { submitButtonTitle: 'Send', placeholder: 'Message…' },
-      options: { opensAppToForeground: false },
-    },
-  ]);
 }

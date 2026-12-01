@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
-import { fontFamily, radii, tabularNums } from '@/theme';
+import { fontFamily, tabularNums } from '@/theme';
 
+import { GlassPane } from './glass-pane';
 import { Sparkline } from './sparkline';
 
 export type DeltaArrow = 'up' | 'down' | 'flat';
@@ -26,12 +27,14 @@ export interface KpiCardProps {
   context?: string;
   sparkline?: number[];
   inverted?: boolean;
+  /** Lets a caller stretch the card to fill its grid cell, so cards in one row share a height. */
+  style?: StyleProp<ViewStyle>;
 }
 
 const ARROW_GLYPH: Record<DeltaArrow, string> = { up: '▲', down: '▼', flat: '■' };
 
 /** Value first, trend second, context last — per the style guide's KPI card rule. One inverted card max per screen. */
-export function KpiCard({ label, value, delta, context, sparkline, inverted = false }: KpiCardProps) {
+export function KpiCard({ label, value, delta, context, sparkline, inverted = false, style }: KpiCardProps) {
   const theme = useTheme();
 
   const surfaceText = inverted ? theme.onHero.text : theme.textPrimary;
@@ -47,18 +50,10 @@ export function KpiCard({ label, value, delta, context, sparkline, inverted = fa
   const deltaPalette = delta ? tonePalette[delta.tone] : null;
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: inverted ? theme.surfaceHero : theme.surface,
-          borderWidth: theme.scheme === 'dark' ? 1 : 0,
-          borderColor: theme.border,
-          boxShadow: theme.shadows.card,
-        },
-      ]}
-    >
-      <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
+    <GlassPane tone={inverted ? 'wash' : 'default'} style={[styles.card, style]}>
+      <Text style={[styles.label, { color: labelColor }]} numberOfLines={1}>
+        {label}
+      </Text>
       <View style={styles.valueRow}>
         <Text style={[styles.value, tabularNums, { color: surfaceText }]} numberOfLines={1}>
           {value}
@@ -73,33 +68,34 @@ export function KpiCard({ label, value, delta, context, sparkline, inverted = fa
         ) : null}
       </View>
       {delta && deltaPalette ? (
-        <View style={styles.deltaRow}>
+        <View style={[styles.deltaRow, styles.footer]}>
           <View style={[styles.deltaChip, { backgroundColor: deltaPalette.bg }]}>
             {delta.arrow ? (
               <Text style={[styles.deltaArrow, { color: deltaPalette.text }]}>{ARROW_GLYPH[delta.arrow]}</Text>
             ) : null}
-            <Text style={[styles.deltaText, tabularNums, { color: deltaPalette.text }]}>{delta.text}</Text>
+            <Text style={[styles.deltaText, tabularNums, { color: deltaPalette.text }]} numberOfLines={1}>
+              {delta.text}
+            </Text>
           </View>
           {context ? <Text style={[styles.context, { color: labelColor }]}>{context}</Text> : null}
         </View>
       ) : context ? (
-        <Text style={[styles.context, { color: labelColor }]}>{context}</Text>
+        <Text style={[styles.context, styles.footer, { color: labelColor }]}>{context}</Text>
       ) : null}
-    </View>
+    </GlassPane>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radii.lg,
-    padding: 15,
-    gap: 9,
+    padding: 14,
+    gap: 7,
   },
+  // A plain sentence in the secondary ink, not a tracked-out mono caption: the
+  // web's rule is that uppercase is only for tiny group labels.
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 12.5,
   },
   valueRow: {
     flexDirection: 'row',
@@ -109,11 +105,12 @@ const styles = StyleSheet.create({
   },
   value: {
     fontFamily: fontFamily.semibold,
-    fontSize: 28,
-    letterSpacing: -0.02 * 28,
+    fontSize: 26,
+    letterSpacing: -0.03 * 26,
   },
   deltaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 7,
   },
@@ -122,6 +119,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     height: 21,
+    maxWidth: '100%',
     paddingHorizontal: 7,
     borderRadius: 8,
   },
@@ -129,10 +127,16 @@ const styles = StyleSheet.create({
     fontSize: 9,
   },
   deltaText: {
+    flexShrink: 1,
     fontFamily: fontFamily.semibold,
     fontSize: 11.5,
   },
   context: {
+    flexShrink: 1,
     fontSize: 11.5,
+  },
+  // Pushes the footer to the foot of a card that is stretched to its row, so cards side by side line up.
+  footer: {
+    marginTop: 'auto',
   },
 });

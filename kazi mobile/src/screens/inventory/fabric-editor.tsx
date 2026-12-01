@@ -216,6 +216,6 @@ export function FabricEditor({
 const styles = StyleSheet.create({
   body: { gap: 20 },
   priceEcho: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  priceEchoLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
+  priceEchoLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   dangerZone: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16, alignItems: 'flex-start' },
 });

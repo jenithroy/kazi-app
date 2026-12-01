@@ -70,6 +70,18 @@ function Chips({ items, muted }: { items: string[]; muted?: boolean }) {
   );
 }
 
+/** One row of the list: a label over its pills, with a hairline above it. */
+function AccessGroup({ label, items, muted }: { label: string; items: string[]; muted?: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.group, { borderTopColor: theme.border }]}>
+      <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>{label}</Text>
+      <Chips items={items} muted={muted} />
+    </View>
+  );
+}
+
+/** What the signed-in person can open and edit, as a bordered list with no card around it. */
 export function AccessSummary() {
   const theme = useTheme();
   const { canView, can, financeTab, profile } = useAuth();
@@ -90,32 +102,12 @@ export function AccessSummary() {
   const hasOverrides = profile?.permissions && Object.keys(profile.permissions).length > 0;
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.raised, borderColor: theme.border }]}>
-      <View style={styles.headRow}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Your access</Text>
-        <Text style={[styles.count, { color: theme.textSecondary }]}>
-          {visible.length} of {ALL_SECTIONS.length}
-        </Text>
-      </View>
+    <View>
+      <AccessGroup label="Can open" items={visible} />
+      <AccessGroup label="Can edit" items={editable} muted />
+      {canView('finance') ? <AccessGroup label="Finance tabs" items={financeTabs} muted /> : null}
 
-      <View style={styles.group}>
-        <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>Can open</Text>
-        <Chips items={visible} />
-      </View>
-
-      <View style={styles.group}>
-        <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>Can edit</Text>
-        <Chips items={editable} muted />
-      </View>
-
-      {canView('finance') ? (
-        <View style={styles.group}>
-          <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>Finance tabs</Text>
-          <Chips items={financeTabs} muted />
-        </View>
-      ) : null}
-
-      <Text style={[styles.footnote, { color: theme.textSecondary }]}>
+      <Text style={[styles.footnote, { color: theme.textSecondary, borderTopColor: theme.border }]}>
         {hasOverrides
           ? 'Some access is set individually on your profile by an administrator.'
           : 'Access follows your role. An administrator can adjust it per person.'}
@@ -125,25 +117,14 @@ export function AccessSummary() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 14 },
-  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontFamily: fontFamily.semibold, fontSize: 15 },
-  count: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
-  },
-  group: { gap: 8 },
+  group: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 14, gap: 10 },
   groupLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   chipText: { fontFamily: fontFamily.semibold, fontSize: 11.5 },
   empty: { fontFamily: fontFamily.medium, fontSize: 12.5 },
-  footnote: { fontSize: 11.5, lineHeight: 11.5 * 1.5 },
+  footnote: { fontSize: 11.5, lineHeight: 11.5 * 1.5, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14 },
 });

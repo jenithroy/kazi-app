@@ -8,6 +8,7 @@ import type { AccountType } from '@/data/finance/types';
 import { money, moneyDigits, useMoneySignature } from '@/lib/money';
 import { useCalendarPreference } from '@/lib/calendar-preference';
 import { dateText } from '@/lib/date-display';
+import { FilterChips } from '@/components/ui/filter-chips';
 
 export interface AccountLedgerViewProps {
   ledgers: AccountLedger[];
@@ -57,23 +58,7 @@ export function AccountLedgerView({
 
   return (
     <View style={styles.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {filters.map((f) => {
-          const on = activeFilter === f.id;
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => onFilterChange(f.id)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]} numberOfLines={1}>
-                {f.label}
-              </Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <FilterChips chips={filters} active={activeFilter} onChange={onFilterChange} />
 
       {shown.map((l) => (
         <View key={l.account} style={[styles.card, { backgroundColor: theme.surface, boxShadow: theme.shadows.card }]}>
@@ -105,7 +90,7 @@ export function AccountLedgerView({
               <Pressable
                 key={i}
                 onPress={canEdit ? () => onOpenRow(l.account, r) : undefined}
-                style={[styles.tr, { borderBottomColor: theme.background }]}
+                style={[styles.tr, { borderBottomColor: theme.border }]}
               >
                 <View style={styles.tdParticulars}>
                   <Text style={[styles.rowTitle, { color: theme.textPrimary }]} numberOfLines={1}>
@@ -165,28 +150,28 @@ const styles = StyleSheet.create({
   chipsRow: { gap: 7, paddingBottom: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
   chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5, maxWidth: 150 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 10.5, opacity: 0.85 },
+  chipCount: { fontFamily: fontFamily.medium, fontSize: 11.5, opacity: 0.85 },
   card: { borderRadius: 18, padding: 15, gap: 10 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   cardTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
   openingChip: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  openingText: { fontFamily: fontFamily.mono, fontSize: 10 },
+  openingText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   tableHead: { flexDirection: 'row', borderBottomWidth: 1, paddingBottom: 6, marginTop: 2 },
-  thParticulars: { flex: 1, fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.1 * 9, textTransform: 'uppercase' },
-  thNum: { width: 64, textAlign: 'right', fontFamily: fontFamily.mono, fontSize: 9, letterSpacing: 0.1 * 9, textTransform: 'uppercase' },
+  thParticulars: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
+  thNum: { width: 64, textAlign: 'right', fontFamily: fontFamily.medium, fontSize: 11.5 },
   emptyRow: { fontSize: 12, paddingVertical: 8 },
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1 },
   tdParticulars: { flex: 1, gap: 2, minWidth: 0, paddingRight: 6 },
   rowTitle: { fontSize: 12.5, fontWeight: '600' },
   rowRef: { fontFamily: fontFamily.mono, fontSize: 9.5 },
   tdNum: { width: 64, textAlign: 'right', fontSize: 11, fontFamily: fontFamily.mono },
-  sectionLabel: { fontFamily: fontFamily.mono, fontSize: 10.5, letterSpacing: 0.12 * 10.5, textTransform: 'uppercase', paddingHorizontal: 2 },
+  sectionLabel: { fontFamily: fontFamily.medium, fontSize: 11.5, paddingHorizontal: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   gridCard: { width: '47%', flexGrow: 1, borderRadius: 16, padding: 13, gap: 6 },
   gridHead: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'space-between' },
   gridName: { flex: 1, fontSize: 12.5, fontWeight: '600' },
   typePill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  typePillText: { fontFamily: fontFamily.mono, fontSize: 8.5, textTransform: 'uppercase' },
+  typePillText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   gridBalance: { fontSize: 15, fontWeight: '600' },
-  gridMeta: { fontFamily: fontFamily.mono, fontSize: 9 },
+  gridMeta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

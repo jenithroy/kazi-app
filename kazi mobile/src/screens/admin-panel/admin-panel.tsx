@@ -23,10 +23,8 @@ import {
 } from '@/data/admin-panel/hooks';
 import {
   EMPTY_DRAFT,
-  GROUP_CAPABILITIES,
   type AccessLevel,
   type DiffRow,
-  type GroupCapability,
   type PersonRow,
   type RoleDraft,
   type RoleFields,
@@ -34,7 +32,6 @@ import {
 } from '@/data/admin-panel/types';
 import { countLevels, isDowngrade, isSuperTier, LEVEL_LABEL } from '@/data/admin-panel/utils';
 
-import { ChatGroupsCard } from './chat-groups-card';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { DirtyBar } from './dirty-bar';
 import { FinanceTabsCard } from './finance-tabs-card';
@@ -115,7 +112,6 @@ export function AdminPanel() {
     Object.keys(draft.levels).length +
     Object.keys(draft.tabs).length +
     Object.keys(draft.personal).length +
-    Object.keys(draft.groups).length +
     Object.keys(draft.notifications).length +
     (draft.superAdmin !== null ? 1 : 0);
   const dirty = changeCount > 0;
@@ -145,7 +141,7 @@ export function AdminPanel() {
 
   if (isBlocked(matrixQuery) || !matrix) return <ScreenGate queries={[matrixQuery]} header={<ScreenHeader title="Roles & permissions" />} />;
 
-  const { roles, sections, financeTabs, perms, tabPerms, groupRights, notificationCategories, notificationPerms, people } = matrix;
+  const { roles, sections, financeTabs, perms, tabPerms, notificationCategories, notificationPerms, people } = matrix;
   const activePeople = people.filter((p) => p.active);
   const selectedRole = roles.find((r) => r.id === selectedId) ?? null;
 
@@ -167,19 +163,11 @@ export function AdminPanel() {
   const tabLevelFor = (tabId: string): AccessLevel =>
     isSuperAdmin ? 'edit' : draft.tabs[tabId] ?? savedTabLevel(tabId);
   const personalFor = (section: SectionRow): boolean => draft.personal[section.id] ?? section.isPersonal;
-  // No tier-4 short-circuit here, unlike Pages/Finance tabs/Chat groups —
+  // No tier-4 short-circuit here, unlike Pages/Finance tabs —
   // notify()'s category gate is a plain per-position lookup with no special
   // case for super admin, so an admin really can switch one off for a tier-4
   // role and have it take effect. The switch shows the real row, not a fiction.
   const notificationFor = (categoryId: string): boolean => draft.notifications[categoryId] ?? savedNotification(categoryId);
-
-  // Chat groups. `app_can_create_group()` short-circuits on tier 4, so a
-  // super admin has both regardless of what its row says — the switches show
-  // that rather than the row, the same way the page matrix reads as all-edit.
-  const savedGroup = (capability: GroupCapability): boolean =>
-    groupRights[selectedId ?? '']?.[capability] ?? false;
-  const groupFor = (capability: GroupCapability): boolean =>
-    isSuperAdmin ? true : (draft.groups[capability] ?? savedGroup(capability));
 
   const resetDraft = () => setDraft(EMPTY_DRAFT);
 
@@ -228,17 +216,6 @@ export function AdminPanel() {
     stage('personal', section.id, value, section.isPersonal);
   };
 
-  const setGroupCapability = (capability: GroupCapability, value: boolean) => {
-    if (locked) return;
-    setError(null);
-    setDraft((d) => {
-      const groups = { ...d.groups };
-      if (value === savedGroup(capability)) delete groups[capability];
-      else groups[capability] = value;
-      return { ...d, groups };
-    });
-  };
-
   /** Every page at once — still only staged. */
   const setAll = (level: AccessLevel) => {
     if (locked) return;
@@ -268,7 +245,6 @@ export function AdminPanel() {
       if (on) {
         next.levels = {};
         next.tabs = {};
-        next.groups = {};
       }
       return next;
     });
@@ -310,18 +286,6 @@ export function AdminPanel() {
       to: to ? 'on' : 'off',
       removal: to,
     })),
-    ...Object.entries(draft.groups).map(([key, to]) => {
-      const capability = GROUP_CAPABILITIES.find((c) => c.key === key);
-      return {
-        key: `group:${key}`,
-        kind: 'group' as const,
-        name: capability?.label ?? key,
-        group: 'Chat groups',
-        from: to ? 'off' : 'on',
-        to: to ? 'on' : 'off',
-        removal: !to,
-      };
-    }),
     ...Object.entries(draft.notifications).map(([id, to]) => ({
       key: `notification:${id}`,
       kind: 'notification' as const,
@@ -518,7 +482,7 @@ export function AdminPanel() {
 
   if (!selectedRole) {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader
           title="Roles & permissions"
           subtitle={`${roles.length} roles · ${sections.length} pages`}
@@ -589,7 +553,7 @@ export function AdminPanel() {
   // ---- One role's matrix ---------------------------------------------------
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title={selectedRole.label}
         subtitle={`${holders.length} ${holders.length === 1 ? 'person' : 'people'} · ${
@@ -651,14 +615,6 @@ export function AdminPanel() {
           isChanged={(id) => draft.tabs[id] !== undefined}
           onLevel={setTabLevel}
           locked={locked}
-        />
-
-        <ChatGroupsCard
-          valueFor={groupFor}
-          isChanged={(capability) => draft.groups[capability] !== undefined}
-          onToggle={setGroupCapability}
-          locked={locked}
-          isSuperAdmin={isSuperAdmin}
         />
 
         <NotificationsCard
@@ -747,5 +703,5 @@ const styles = StyleSheet.create({
   },
   noteCard: { borderRadius: radii.lg, borderWidth: 1, padding: 15, gap: 6 },
   noteTitle: { fontFamily: fontFamily.semibold, fontSize: 13 },
-  noteBody: { fontFamily: fontFamily.mono, fontSize: 11, lineHeight: 11 * 1.65 },
+  noteBody: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.65 },
 });

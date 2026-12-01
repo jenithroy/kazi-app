@@ -4,7 +4,8 @@ import { Avatar, tintFromSeed } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { dutiesFor } from '@/data/roles/content';
-import { chipLetters, countLabel, dutyNote, locationOf } from '@/data/roles/rules';
+import { RoleIcon } from '@/components/ui/role-icon';
+import { countLabel, dutyNote, locationOf } from '@/data/roles/rules';
 import type { Position, StaffPerson } from '@/data/roles/types';
 import { initialsOf } from '@/data/usage/format';
 import { fontFamily } from '@/theme';
@@ -36,9 +37,7 @@ export function RoleCard({ role, holders, directoryVisible, myId }: Props) {
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <View style={[styles.mark, { backgroundColor: theme.accentWash }]}>
-          <Text style={[styles.markText, { color: theme.accentWashText }]}>{chipLetters(role.label)}</Text>
-        </View>
+        <RoleIcon label={role.label} box={44} radius={14} iconSize={20} background={theme.accentWash} color={theme.accentWashText} />
         <View style={styles.headText}>
           <Text style={[styles.title, { color: theme.textPrimary }]}>{role.label}</Text>
           <View style={styles.tags}>
@@ -119,8 +118,6 @@ function Tag({ text, good = false }: { text: string; good?: boolean }) {
 const styles = StyleSheet.create({
   card: { padding: 18, gap: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  mark: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  markText: { fontFamily: fontFamily.semibold, fontSize: 15 },
   headText: { flex: 1, gap: 6 },
   title: { fontFamily: fontFamily.semibold, fontSize: 19, letterSpacing: -0.02 * 19 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

@@ -155,11 +155,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     borderRadius: 999,
   },
-  chipLabel: { fontFamily: fontFamily.mono, fontSize: 10 },
-  description: { flex: 1, fontFamily: fontFamily.mono, fontSize: 10.5, lineHeight: 10.5 * 1.5, minWidth: 120 },
+  chipLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
+  description: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 11.5 * 1.5, minWidth: 120 },
   meter: { gap: 9 },
   lockNote: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  lockNoteText: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  lockNoteText: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   peopleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -172,5 +172,5 @@ const styles = StyleSheet.create({
   stack: { flexDirection: 'row' },
   stacked: { marginLeft: -12 },
   peopleText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 13 },
-  peopleEmpty: { flex: 1, fontFamily: fontFamily.mono, fontSize: 11 },
+  peopleEmpty: { flex: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

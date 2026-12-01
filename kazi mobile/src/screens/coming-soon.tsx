@@ -14,7 +14,7 @@ export function ComingSoon({ title, showBack = true }: ComingSoonProps) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View style={[styles.container, { backgroundColor: theme.screen }]}>
       <ScreenHeader title={title} showBack={showBack} />
       <View style={styles.body}>
         <EmptyState icon="clock" title="Coming soon" message={`${title} is being built out in a later phase.`} />

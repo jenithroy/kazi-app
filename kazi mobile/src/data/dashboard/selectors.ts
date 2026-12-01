@@ -69,12 +69,31 @@ function attendanceBreakdown(roster: TeamMember[] | undefined): {
   return { breakdown, onRoll };
 }
 
+/**
+ * The website's dashboard rule for an order in progress: not completed, cancelled or delivered, and on hold still counts.
+ */
+const isInProgressOrder = (o: Order): boolean => o.status !== 'completed' && o.status !== 'cancelled' && o.stage !== 'delivered';
+
+/**
+ * The five stages the website's dashboard tile shows. Each finer stage folds into the nearest one, the way the website's
+ * `countByStage` does it, so the card reads the same on both.
+ */
+const DASHBOARD_STAGES: { id: string; label: string; folds: string[] }[] = [
+  { id: 'Order Received', label: 'Received', folds: ['Order Received'] },
+  { id: 'Cutting', label: 'Cutting', folds: ['Cutting'] },
+  { id: 'Stitching', label: 'Stitching', folds: ['Fabric Sourcing', 'Stitching', 'Finishing & Pressing', 'Embellishment'] },
+  { id: 'Quality Check', label: 'QC', folds: ['Quality Check'] },
+  { id: 'Shipped', label: 'Dispatch', folds: ['Shipped', 'Delivered', 'Packing'] },
+];
+
+const stageNameOf = (stageId: string): string => STAGES.find((s) => s.id === stageId)?.label ?? stageId;
+
 function orderStages(orders: Order[] | undefined): { stages: StageDatum[]; activeTotal: number } {
-  const active = (orders ?? []).filter((o) => o.status === 'active');
-  const stages = STAGES.map((s) => ({
-    id: s.id,
-    label: s.short,
-    count: active.filter((o) => o.stage === s.id).length,
+  const active = (orders ?? []).filter(isInProgressOrder);
+  const stages = DASHBOARD_STAGES.map((bucket) => ({
+    id: bucket.id,
+    label: bucket.label,
+    count: active.filter((o) => bucket.folds.includes(stageNameOf(o.stage))).length,
   }));
   return { stages, activeTotal: active.length };
 }

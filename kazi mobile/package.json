@@ -1,6 +1,6 @@
 {
   "name": "kazi-mobile",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/ibm-plex-mono": "^0.4.1",
@@ -60,6 +60,7 @@
     "web": "expo start --web",
     "inspect:firestore": "node scripts/inspect-firestore.mjs",
     "check:work-rules": "node scripts/check-work-rules.mjs",
+    "check:payroll-math": "node scripts/check-payroll-math.mjs",
     "lint": "expo lint"
   },
   "private": true

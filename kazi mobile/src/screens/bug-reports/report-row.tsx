@@ -59,8 +59,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   sevDot: { width: 9, height: 9, borderRadius: 99, marginTop: 5, flexShrink: 0 },
   title: { flex: 1, fontFamily: fontFamily.semibold, fontSize: 14.5, lineHeight: 14.5 * 1.35, letterSpacing: -0.01 * 14.5 },
-  sub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
+  sub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex1: { flex: 1 },
-  meta: { fontFamily: fontFamily.mono, fontSize: 10, flexShrink: 0 },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5, flexShrink: 0 },
 });

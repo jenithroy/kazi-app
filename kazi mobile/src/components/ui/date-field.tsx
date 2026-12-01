@@ -82,7 +82,7 @@ export function DateField({ label, value, onChange, pickerTitle, compact = false
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -106,5 +106,5 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  switchText: { flexShrink: 1, fontFamily: fontFamily.mono, fontSize: 10.5 },
+  switchText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

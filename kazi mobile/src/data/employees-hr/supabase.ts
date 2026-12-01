@@ -29,7 +29,7 @@ import { readCollection } from '@/lib/supabase/read';
 
 import { POSITIONS } from './mock';
 import { monthIndexOf, payMonthOf } from './utils';
-import type { Employee, EmployeeLocation, PayMonth, Position, ScheduleOverrides } from './types';
+import type { Employee, EmployeeLocation, PayMonth, Position, SavedPay, ScheduleOverrides } from './types';
 
 const TINTS: AvatarTint[] = ['dark', 'mint', 'clay', 'draft', 'amber'];
 
@@ -141,6 +141,42 @@ export async function fetchPayMonths(): Promise<PayMonth[]> {
   });
   const distinct = [...new Map(periods.map((p) => [p.sort, p])).values()].sort((a, b) => b.sort.localeCompare(a.sort));
   return distinct.map((p, i) => payMonthOf(p.monthIndex, p.year, i === 0));
+}
+
+/**
+ * Every payroll record the accountant has filed (`fs_finance_payroll`): each person's lines for a month as the salary-slip sheets lay
+ * them out. These are what a slip prints; the phone only ever works pay out for itself (`utils.ts` `pay`) when a month has no record
+ * yet. Masked by RLS for anyone without payroll access, which arrives as zero rows.
+ */
+export async function fetchPayrollRecords(): Promise<SavedPay[]> {
+  return readCollection('finance_payroll', (id, d): SavedPay | null => {
+    const month = str(d.month).trim();
+    const year = num(d.year);
+    if (!year || monthIndexOf(month) < 0) return null;
+    const rate = d.tdsRatePct;
+    return {
+      id,
+      personId: str(d.person_id).trim(),
+      staffName: str(d.staffName).trim(),
+      month,
+      year,
+      basic: num(d.basicNPR),
+      bonus: num(d.bonusNPR),
+      overtime: num(d.overtimeNPR),
+      receivable: num(d.receivableDueNPR),
+      late: num(d.lateDeductionNPR),
+      advance: num(d.advanceNPR),
+      other: num(d.pfDeductionNPR),
+      tds: num(d.tdsNPR),
+      tdsRatePct: rate === null || rate === undefined || rate === '' ? null : num(rate),
+      gross: num(d.grossNPR),
+      deductions: num(d.totalDeductionsNPR),
+      net: num(d.netNPR),
+      absences: num(d.unapprovedAbsences),
+      leaveDays: num(d.leaveDays),
+      overtimeMinutes: num(d.overtimeMinutes),
+    };
+  });
 }
 
 /**

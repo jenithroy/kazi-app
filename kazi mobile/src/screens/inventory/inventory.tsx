@@ -318,11 +318,11 @@ export function Inventory() {
   const complain = (err: unknown) => toast.show({ message: messageOf(err), tone: 'bad' });
 
   const tabs: TabDef<InventoryTabId>[] = [
-    { id: 'fabrics', label: 'Fabrics & trims', count: fabrics.length },
-    { id: 'processes', label: 'Processes', count: processes.length },
-    { id: 'tech-packs', label: 'Tech packs', count: techPacks.length },
-    { id: 'stock', label: 'Stock', count: stock.length },
-    { id: 'costs', label: 'Items cost', count: itemCosts.length },
+    { id: 'fabrics', label: 'Fabrics & trims', group: 'Library', count: fabrics.length },
+    { id: 'processes', label: 'Processes', group: 'Library', count: processes.length },
+    { id: 'tech-packs', label: 'Tech packs', group: 'Library', count: techPacks.length },
+    { id: 'stock', label: 'Stock', group: 'On hand', count: stock.length },
+    { id: 'costs', label: 'Items cost', group: 'On hand', count: itemCosts.length },
   ];
 
   const goTab = (id: InventoryTabId) => {
@@ -625,7 +625,7 @@ export function Inventory() {
   const showAddButton = libraryTab ? canEditLibrary : tab === 'stock' && canEdit;
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         showBack={showBack}
         title="Inventory"

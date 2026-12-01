@@ -19,7 +19,7 @@ export function Purchases() {
   if (isBlocked(entriesQuery) || !entries) return <ScreenGate queries={[entriesQuery]} header={<ScreenHeader title="Purchases" rightSlot={<HeaderAccount />} />} />;
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Purchases"
         subtitle={`${entries.length} entries · finance_purchases`}

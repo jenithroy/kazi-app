@@ -164,7 +164,7 @@ export function DocViewer({ data, docType, title, subtitle, onBack, actions }: D
   const iconButton = [styles.iconButton, { borderColor: theme.border, backgroundColor: theme.surface }];
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title={title}
         subtitle={subtitle}

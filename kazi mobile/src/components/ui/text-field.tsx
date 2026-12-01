@@ -54,39 +54,52 @@ export function TextField({
         )
       ) : null}
       <View style={styles.inputWrap}>
-        <TextInput
-          ref={inputRef}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={theme.textSecondary}
-          secureTextEntry={secureTextEntry && !reveal}
-          keyboardType={keyboardType}
-          autoCapitalize={autoCapitalize}
-          autoCorrect={false}
-          textAlignVertical="center"
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+        {/* The frame (border, fill, focus ring) and the left inset live on this View, not on the TextInput. On Android the
+            TextInput lost its left padding when its own border and background changed on focus, and the placeholder slid to
+            the edge. The text input below only carries the text. */}
+        <View
           style={[
-            styles.input,
-            compact && styles.inputCompact,
+            styles.field,
+            compact && styles.fieldCompact,
             {
               backgroundColor: theme.surface,
-              color: compact ? theme.textSecondary : theme.textPrimary,
-              fontFamily: compact ? fontFamily.mono : fontFamily.regular,
-              borderColor: focused ? theme.accent : theme.border,
-              boxShadow: focused ? `0 0 0 3px ${theme.scheme === 'light' ? 'rgba(95,210,160,0.22)' : 'rgba(111,221,169,0.18)'}` : undefined,
-              paddingRight: showToggle ? 56 : 16,
+              borderColor: focused ? theme.accent : theme.borderStrong,
+              boxShadow: focused ? `0 0 0 3px ${theme.scheme === 'light' ? 'rgba(31,110,76,0.18)' : 'rgba(125,211,168,0.2)'}` : undefined,
             },
           ]}
-        />
-        {showToggle ? (
-          <Pressable onPress={() => setReveal((r) => !r)} style={styles.toggle} hitSlop={8}>
-            <Text style={[styles.toggleLabel, { color: theme.textSecondary }]}>{reveal ? 'HIDE' : 'SHOW'}</Text>
-          </Pressable>
-        ) : (
-          rightAccessory
-        )}
+        >
+          <TextInput
+            ref={inputRef}
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            placeholderTextColor={theme.textSecondary}
+            secureTextEntry={secureTextEntry && !reveal}
+            keyboardType={keyboardType}
+            autoCapitalize={autoCapitalize}
+            autoCorrect={false}
+            textAlignVertical="center"
+            underlineColorAndroid="transparent"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            style={[
+              styles.input,
+              compact && styles.inputCompact,
+              {
+                color: compact ? theme.textSecondary : theme.textPrimary,
+                fontFamily: compact ? fontFamily.mono : fontFamily.regular,
+                paddingRight: showToggle ? 56 : 16,
+              },
+            ]}
+          />
+          {showToggle ? (
+            <Pressable onPress={() => setReveal((r) => !r)} style={styles.toggle} hitSlop={8}>
+              <Text style={[styles.toggleLabel, { color: theme.textSecondary }]}>{reveal ? 'HIDE' : 'SHOW'}</Text>
+            </Pressable>
+          ) : (
+            rightAccessory
+          )}
+        </View>
       </View>
     </View>
   );
@@ -101,26 +114,34 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'space-between',
   },
+  // The web's field label: 12.5px semibold in the secondary ink, a sentence.
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.semibold,
+    fontSize: 12.5,
   },
   inputWrap: {
     position: 'relative',
     justifyContent: 'center',
   },
-  input: {
-    height: 52,
+  // 50px frame with a 1px border; the input fills the 48px inside it.
+  field: {
+    height: 50,
     paddingLeft: 16,
     borderRadius: radii.md,
     borderWidth: 1,
+    justifyContent: 'center',
+  },
+  fieldCompact: {
+    height: 46,
+  },
+  input: {
+    height: 48,
+    paddingLeft: 0,
     fontSize: 16,
     fontFamily: fontFamily.regular,
   },
   inputCompact: {
-    height: 46,
+    height: 44,
     fontSize: 14,
   },
   toggle: {
@@ -132,8 +153,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleLabel: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
     letterSpacing: 0.08 * 10,
   },
 });

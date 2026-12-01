@@ -4,12 +4,11 @@
  * The bar used to be a fixed five (Dashboard / Tasks / Inventory / Finance /
  * More) filtered by `canView`, which meant a Fashion Designer and an Accountant
  * got the same buttons and both had to dig through More for the one screen they
- * actually live in. Now each `positions.id` in Postgres names the two modules
- * that person works in all day; everything else is reached from the dashboard's
+ * actually live in. Now each `positions.id` in Postgres names the modules that
+ * person works in all day; everything else is reached from the dashboard's
  * quick links or the More hub.
  *
- * Chat is the middle slot for everybody — it is the team's main channel, so it
- * gets the centre position on every layout regardless of role.
+ * The bar shows at most four buttons: three modules, then More. Chat is no longer a tab; the Leads inbox lives in More.
  *
  * These lists are a UI *hint*, never a grant: `custom-tab-bar` still runs every
  * slot through `canView`, and Postgres RLS refuses the underlying reads either
@@ -29,7 +28,6 @@ export interface TabSlot {
 
 const SLOTS = {
   dashboard: { name: 'index', section: 'dashboard' },
-  chat: { name: 'chat', section: 'messenger' },
   tasks: { name: 'tasks', section: 'tasks' },
   inventory: { name: 'inventory', section: 'inventory' },
   finance: { name: 'finance', section: 'finance' },
@@ -46,34 +44,37 @@ const SLOTS = {
 export const MORE_SLOT = { name: 'more', section: 'dashboard' } as const;
 
 /**
- * Live `positions.id` → bar, in order. Chat is index 2 (the centre) in every
- * five-slot layout; Content Coordinator is the one four-slot bar, because
- * Marketing is genuinely the only module they work in.
+ * Live `positions.id` → bar, in order. Tasks sits where Chat used to, in every
+ * five-slot layout that has room for it; Content Coordinator is the one
+ * three-slot bar, because Marketing is genuinely the only module they work in.
  */
+/** Tasks fills a gap when one of a position's own buttons is not permitted, so the bar still shows three modules and More. */
+const RESERVE: TabSlot[] = [SLOTS.tasks];
+
 const BY_POSITION: Record<string, TabSlot[]> = {
   // Tier 4 — the owners and the admins. Overview, not floor work: the order
   // book on one side, the money on the other.
-  director: [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.finance],
-  developer: [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.finance],
-  'system-admin': [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.finance],
+  director: [SLOTS.dashboard, SLOTS.production, SLOTS.finance],
+  developer: [SLOTS.dashboard, SLOTS.production, SLOTS.finance],
+  'system-admin': [SLOTS.dashboard, SLOTS.production, SLOTS.finance],
 
   // The floor: production and what feeds it.
-  'operations-head': [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.inventory],
+  'operations-head': [SLOTS.dashboard, SLOTS.production, SLOTS.inventory],
   // `operations-intern` is labelled "Operations Manager" live — Anmol.
-  'operations-intern': [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.inventory],
-  'fashion-designer': [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.inventory],
+  'operations-intern': [SLOTS.dashboard, SLOTS.production, SLOTS.inventory],
+  'fashion-designer': [SLOTS.dashboard, SLOTS.production, SLOTS.inventory],
 
   // Marketing Co-ordinator / Client Service — the only person outside the
   // content coordinators who edits Marketing, so it takes the slot the floor
   // roles give to Inventory. She holds no `orders` grant, so since the merge
   // the Production slot drops out of her bar — see `tabLayoutFor`.
-  'marketing-coordinator': [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.marketing],
+  'marketing-coordinator': [SLOTS.dashboard, SLOTS.production, SLOTS.marketing],
 
   // Money in, money out.
-  accountant: [SLOTS.dashboard, SLOTS.finance, SLOTS.chat, SLOTS.billing],
+  accountant: [SLOTS.dashboard, SLOTS.finance, SLOTS.billing],
 
-  // Four slots: Marketing is the whole job, so nothing earns the second one.
-  'content-coordinator': [SLOTS.dashboard, SLOTS.chat, SLOTS.marketing],
+  // Three slots: Marketing is the whole job, so nothing earns the second one.
+  'content-coordinator': [SLOTS.dashboard, SLOTS.tasks, SLOTS.marketing],
 };
 
 /**
@@ -82,12 +83,13 @@ const BY_POSITION: Record<string, TabSlot[]> = {
  * sensible rather than empty.
  */
 function byRole(role: Role | null): TabSlot[] {
-  if (!role) return [SLOTS.dashboard, SLOTS.chat];
+  if (!role) return [SLOTS.dashboard, SLOTS.tasks];
   if (ROLE_RANK[role] >= ROLE_RANK.uk_admin) {
-    return [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.finance];
+    return [SLOTS.dashboard, SLOTS.production, SLOTS.finance];
   }
-  if (role === 'nepal_admin') return [SLOTS.dashboard, SLOTS.production, SLOTS.chat, SLOTS.inventory];
-  return [SLOTS.dashboard, SLOTS.tasks, SLOTS.chat];
+  if (role === 'nepal_admin') return [SLOTS.dashboard, SLOTS.production, SLOTS.inventory];
+  // Floor staff: the shift's task board and the production they are on.
+  return [SLOTS.dashboard, SLOTS.tasks, SLOTS.production];
 }
 
 /**
@@ -101,8 +103,9 @@ function byRole(role: Role | null): TabSlot[] {
  * anyway. Granting those positions the `orders` section restores it.
  */
 export function tabLayoutFor(positionId: string | undefined, role: Role | null): TabSlot[] {
-  const slots = (positionId && BY_POSITION[positionId]) || byRole(role);
-  return [...slots, MORE_SLOT];
+  const own = (positionId && BY_POSITION[positionId]) || byRole(role);
+  const reserve = RESERVE.filter((r) => !own.some((s) => s.name === r.name));
+  return [...own, ...reserve, MORE_SLOT];
 }
 
 /** Every section that appears in some layout — used to build the dashboard's quick links. */

@@ -89,10 +89,8 @@ const styles = StyleSheet.create({
   dot: { fontSize: 12, opacity: 0.6 },
   group: { gap: 10 },
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.14 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   action: { marginTop: 4 },
 });

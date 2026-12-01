@@ -92,9 +92,9 @@ export function AdjustSheet({ visible, item, draft, onClose, onChange, onSubmit 
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase', marginTop: -12 },
+  subtitle: { fontFamily: fontFamily.medium, fontSize: 11.5, marginTop: -12 },
   group: { gap: 8 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.11 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   kindRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 13, borderWidth: 1, padding: 13 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   kindHint: { fontSize: 11, lineHeight: 11 * 1.4 },
   amountRow: { flexDirection: 'row', alignItems: 'center', height: 60, paddingHorizontal: 16, borderRadius: radii.lg - 2, borderWidth: 1 },
   amountInput: { flex: 1, fontSize: 26, fontWeight: '600', letterSpacing: -0.02 * 26, padding: 0 },
-  projected: { fontFamily: fontFamily.mono, fontSize: 11 },
+  projected: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   saveButton: { height: 54, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   saveLabel: { fontSize: 15, fontWeight: '600' },
 });

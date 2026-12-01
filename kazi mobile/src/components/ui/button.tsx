@@ -19,7 +19,7 @@ export interface ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** 48px min height per the style guide ("gloved thumbs, dusty screens"); loading swaps the label for a spinner in place, without resizing. */
+/** 46px min height ("gloved thumbs, dusty screens"); loading swaps the label for a spinner in place, without resizing. */
 export function Button({
   label,
   onPress,
@@ -32,21 +32,25 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const isDisabled = disabled || loading;
-  const height = size === 'default' ? 48 : 38;
+  const height = size === 'default' ? 46 : 36;
   const borderRadius = size === 'default' ? radii.md : radii.sm;
   const fontSize = size === 'default' ? 15 : 13;
 
+  // A filled button is solid; everything else is a pane of glass, so the
+  // secondary and outline kinds take the same edge-and-drop recipe as a card
+  // instead of a border of their own.
   const palette = {
     primary: {
       background: theme.accent,
       text: theme.accentText,
       border: undefined as string | undefined,
-      boxShadow: theme.scheme === 'light' ? '0 6px 16px -10px rgba(20,122,87,0.9)' : undefined,
+      boxShadow: theme.scheme === 'light' ? '0 8px 18px -10px rgba(31,110,76,0.85)' : undefined,
     },
     secondary: {
       background: theme.surface,
       text: theme.textPrimary,
-      border: theme.scheme === 'light' ? '#CFD8D2' : theme.border,
+      border: undefined,
+      boxShadow: theme.shadows.card,
     },
     ghost: {
       background: 'transparent',
@@ -57,7 +61,7 @@ export function Button({
       background: theme.danger,
       text: theme.dangerText,
       border: undefined,
-      boxShadow: theme.scheme === 'light' ? '0 6px 16px -10px rgba(192,96,60,0.9)' : undefined,
+      boxShadow: theme.scheme === 'light' ? '0 8px 18px -10px rgba(196,101,74,0.85)' : undefined,
     },
     // Reject/void-style actions use this, never filled `danger` — the style
     // guide is explicit that destructive intent should never be the loudest
@@ -65,7 +69,8 @@ export function Button({
     dangerOutline: {
       background: theme.surface,
       text: theme.dangerWashText,
-      border: theme.scheme === 'light' ? '#E3C9BE' : theme.border,
+      border: undefined,
+      boxShadow: theme.shadows.card,
     },
     invertedSheet: {
       background: theme.surfaceInverted,
@@ -120,7 +125,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  // Android pads a text line for the font's ascent and descent, which sits the label low in its button. Dropping that
+  // padding and centring the line in both directions puts the label in the middle of the button.
   label: {
     fontFamily: fontFamily.semibold,
+    includeFontPadding: false,
+    textAlign: 'center',
+    textAlignVertical: 'center',
   },
 });

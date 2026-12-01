@@ -5,12 +5,14 @@ import * as Clipboard from 'expo-clipboard';
 
 import { useAuth } from '@/auth/auth-context';
 import { isDirector } from '@/auth/permissions';
+import { isAtLeast } from '@/auth/roles';
 import { useToast } from '@/components/toast/toast-provider';
 import { HeaderAccount } from '@/components/ui/header-account';
 import { hasFailed, isBlocked, ScreenGate } from '@/components/ui/screen-gate';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { toCSV } from '@/lib/export/csv';
 import * as haptics from '@/lib/haptics';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { useBackHandler } from '@/lib/use-back-handler';
 import { useScrollTop } from '@/lib/use-scroll-top';
 import { useTheme } from '@/theme/theme-provider';
@@ -24,6 +26,7 @@ import {
 } from '@/data/attendance/hooks';
 import { MY_NAME, STATUS_LABELS } from '@/data/attendance/mock';
 import { dayLabelOf, formatHours, nepalToday } from '@/data/attendance/live-shared';
+import { useOvertimeSummary } from '@/data/attendance/overtime-hooks';
 import { currentMonthLabel, todayLabel } from '@/data/attendance/utils';
 import { rulesOfMonth } from '@/data/attendance/work-rules';
 import type { AttendanceStatus, AttendanceView, TeamFilter, TeamMember, TeamMonthStats } from '@/data/attendance/types';
@@ -34,6 +37,8 @@ import { DayRosterSheet } from './day-roster-sheet';
 import { MemberSheet } from './member-sheet';
 import { MineView } from './mine-view';
 import { MonthCalendar } from './month-calendar';
+import { OvertimeRow } from './overtime-row';
+import { OvertimeSheet } from './overtime-sheet';
 import { TabsHeader } from './tabs-header';
 import { TeamView } from './team-view';
 import { useGeoClockIn } from './use-geo-clock-in';
@@ -82,6 +87,19 @@ export function Attendance() {
   const [rosterDay, setRosterDay] = useState<string | null>(null);
 
   const rosterQuery = useDayRoster(canEdit ? rosterDay : null);
+
+  // Overtime: staff ask for it before they clock in, and an approver (tier 2 or above with Attendance, as the database says) decides.
+  const canApproveOvertime = canEdit && !!profile && isAtLeast(profile.role, 'nepal_admin');
+  // The mock build has no `people` row to act for, so the sheet acts for a made-up person there.
+  const myPersonId = profile?.personId ?? (isSupabaseConfigured ? undefined : 'mock-me');
+  const showOvertime = !isDirector(profile) || canApproveOvertime;
+  const overtime = useOvertimeSummary({
+    canManage: canApproveOvertime,
+    personId: myPersonId,
+    clockedAlready: !!clockStatus && (clockStatus.clockedIn || !!clockStatus.outTime),
+    enabled: showOvertime,
+  });
+  const [overtimeOpen, setOvertimeOpen] = useState(false);
 
   // Mine / Team is this route's own tab strip; roll-call edit mode is a state
   // the screen can be stuck in. Both unwind before back leaves Attendance.
@@ -137,7 +155,7 @@ export function Attendance() {
     // Salaries are masked for anyone below `employees` tier 2, so their
     // colleagues' cut days arrive priced at 0 — say so rather than total them in.
     unpricedCutDays: team.reduce((sum, m) => sum + (m.month.cutNPR === 0 ? m.month.cutDays : 0), 0),
-    showCuts: rulesOfMonth(nepalToday().slice(0, 7)) === 'old',
+    showCuts: rulesOfMonth(nepalToday().slice(0, 7)) !== 'new',
   };
 
   // GPS geofenced clock-in (item 26) — take a fix, verify against WORK_SITE, then punch.
@@ -261,6 +279,17 @@ export function Attendance() {
    * tab to do it from. The two-tab account keeps that tab, so its own Team
    * header below is the calendar alone.
    */
+  const overtimeRow =
+    showOvertime && !overtime.unavailable ? (
+      <OvertimeRow waiting={overtime.waiting} canManage={canApproveOvertime} onPress={() => setOvertimeOpen(true)} />
+    ) : null;
+  // An approver chooses from everyone; a person only ever acts for themselves.
+  const overtimePeople = canApproveOvertime
+    ? team.filter((m) => m.staffId).map((m) => ({ id: m.staffId, name: m.name, role: m.role }))
+    : myPersonId
+      ? [{ id: myPersonId, name: staffName }]
+      : [];
+
   const workshopHeader = (
     <>
       {monthCalendar}
@@ -276,13 +305,16 @@ export function Attendance() {
           geo={geoClock.geo}
           lastPunch={clockStatus.lastPunch}
           onOpenSettings={geoClock.openSettings}
+          overtimeNote={overtime.todayNote}
         />
       ) : null}
+
+      {overtimeRow}
     </>
   );
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Attendance"
         subtitle={month ? `${today} · ${month.shiftLabel}` : today}
@@ -304,6 +336,8 @@ export function Attendance() {
             lastPunch={clockStatus.lastPunch}
             onOpenSettings={geoClock.openSettings}
             month={month}
+            overtimeNote={overtime.todayNote}
+            overtimeRow={overtimeRow}
           />
         ) : (
           <TeamView
@@ -318,7 +352,16 @@ export function Attendance() {
             onOpenReport={setReportMember}
             onExportPayroll={handleExportRollCall}
             monthStats={monthStats}
-            header={merged ? workshopHeader : twoTabs ? monthCalendar : undefined}
+            header={
+              merged ? (
+                workshopHeader
+              ) : twoTabs ? (
+                <>
+                  {monthCalendar}
+                  {overtimeRow}
+                </>
+              ) : undefined
+            }
           />
         )}
       </ScrollView>
@@ -337,6 +380,14 @@ export function Attendance() {
         canEdit={canEdit}
         onClose={() => setReportMember(null)}
         onExport={(csv, label) => void exportCsv(csv, label)}
+      />
+
+      <OvertimeSheet
+        visible={overtimeOpen}
+        onClose={() => setOvertimeOpen(false)}
+        me={myPersonId}
+        canManage={canApproveOvertime}
+        people={overtimePeople}
       />
     </View>
   );

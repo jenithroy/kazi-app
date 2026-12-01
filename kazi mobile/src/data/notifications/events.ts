@@ -25,7 +25,7 @@ const SECTION_ROUTE: Record<SectionId, string> = {
   'employees-hr': '/employees-hr',
   attendance: '/attendance',
   marketing: '/marketing',
-  messenger: '/chat',
+  messenger: '/leads-chat',
   'admin-panel': '/admin-panel',
   changelog: '/changelog',
   'bug-report': '/bug-report',
@@ -123,7 +123,6 @@ export function describeEvent(ev: NotificationEvent, actorName: string): Copy {
 }
 
 export function deepLinkFor(ev: NotificationEvent): string | null {
-  if (ev.payload?.threadId) return `/chat?thread=${ev.payload.threadId}`;
   // Billing already supports opening a specific invoice by id or ref
   // (billing.tsx's `focus` prop) — every invoice.* event already carries the
   // invoice's ref as targetRef, so this is free precision, no payload change.

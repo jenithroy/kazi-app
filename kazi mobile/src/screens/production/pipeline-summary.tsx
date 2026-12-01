@@ -40,13 +40,14 @@ export function PipelineSummary({ orders }: PipelineSummaryProps) {
           label="Live orders"
           value={`${open.length}`}
           delta={urgent ? { tone: 'warning', text: `${urgent} urgent` } : undefined}
+          style={styles.fill}
         />
       </View>
       <View style={styles.cell}>
-        <KpiCard label="Units in pipeline" value={units.toLocaleString('en-US')} context="pieces across all stages" />
+        <KpiCard label="Units in pipeline" value={units.toLocaleString('en-US')} context="pieces across all stages" style={styles.fill} />
       </View>
       <View style={styles.cell}>
-        <KpiCard label="Due this week" value={`${dueThisWeek}`} context={datedContext} />
+        <KpiCard label="Due this week" value={`${dueThisWeek}`} context={datedContext} style={styles.fill} />
       </View>
       <View style={styles.cell}>
         <KpiCard
@@ -54,6 +55,7 @@ export function PipelineSummary({ orders }: PipelineSummaryProps) {
           value={`${overdue}`}
           delta={overdue ? { tone: 'bad', text: 'past delivery date' } : { tone: 'good', text: 'none late' }}
           context={datedContext}
+          style={styles.fill}
         />
       </View>
     </View>
@@ -69,5 +71,11 @@ const styles = StyleSheet.create({
   cell: {
     width: '47%',
     flexGrow: 1,
+  },
+  // Fills the cell, and the cell is stretched to its row, so the four cards line up. The footer (delta or note) is pinned to the
+  // bottom, so a card that is shorter than its row has its note at the foot of the card rather than an empty patch under it.
+  fill: {
+    flex: 1,
+    justifyContent: 'space-between',
   },
 });

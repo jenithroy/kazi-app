@@ -21,7 +21,7 @@ export function SigninForm({ email, onEmailChange, password, onPasswordChange, l
   return (
     <View style={styles.group}>
       <TextField
-        label="Work email"
+        label="Email"
         value={email}
         onChangeText={onEmailChange}
         placeholder="sita@kazi.com.np"

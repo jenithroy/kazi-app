@@ -6,6 +6,7 @@ import { fontFamily } from '@/theme';
 import { ACTION_TONE, VERB_LABEL, type ActionTone } from '@/data/usage/aggregate';
 import { clockOf, humanDuration, initialsOf, relativeTime } from '@/data/usage/format';
 import type { FeedEntryGroup } from '@/data/usage/types';
+import { PersonLink } from '@/components/person/person-link';
 
 export interface ActivityFeedItemProps {
   entry: FeedEntryGroup;
@@ -31,7 +32,7 @@ export function ActivityFeedItem({ entry }: ActivityFeedItemProps) {
       <Avatar initials={initialsOf(entry.personName)} tint={tintFromSeed(entry.personName)} size="sm" />
       <View style={styles.body}>
         <Text style={[styles.line, { color: theme.textPrimary }]}>
-          <Text style={styles.name}>{entry.personName}</Text>
+          <PersonLink name={entry.personName} personId={entry.personId} style={styles.name} />
           <Text style={{ color: theme.textSecondary }}> {verb} </Text>
           {tag ? <Text style={[styles.tag, { color: theme.textPrimary }]}>{tag}</Text> : null}
           {entry.action !== 'view' && entry.target && entry.sectionLabel ? (
@@ -63,12 +64,12 @@ const styles = StyleSheet.create({
   line: { fontSize: 13.5, lineHeight: 13.5 * 1.35 },
   name: { fontFamily: fontFamily.semibold },
   tag: { fontFamily: fontFamily.medium },
-  count: { fontFamily: fontFamily.mono, fontSize: 11 },
+  count: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  meta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   when: { alignItems: 'flex-end', gap: 4, width: 68 },
   pill: { height: 20, paddingHorizontal: 8, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontFamily: fontFamily.semibold, fontSize: 9.5 },
   clock: { fontFamily: fontFamily.mono, fontSize: 10.5 },
-  rel: { fontFamily: fontFamily.mono, fontSize: 9.5 },
+  rel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

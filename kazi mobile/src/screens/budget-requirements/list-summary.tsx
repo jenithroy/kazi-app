@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
+import { FilterChips } from '@/components/ui/filter-chips';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
@@ -87,21 +88,7 @@ export function ListSummary({
         </Pressable>
       ) : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        {filters.map((f) => {
-          const on = activeFilter === f.id;
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => onFilterChange(f.id)}
-              style={[styles.chip, { backgroundColor: on ? theme.selectedSurface : theme.surface, borderColor: on ? theme.selectedBorder : theme.border }]}
-            >
-              <Text style={[styles.chipLabel, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-              <Text style={[styles.chipCount, tabularNums, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <FilterChips chips={filters} active={activeFilter} onChange={onFilterChange} />
     </View>
   );
 }
@@ -115,22 +102,18 @@ const styles = StyleSheet.create({
   capRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 14 },
   gap5: { gap: 5 },
   gap7: { gap: 7 },
-  eyebrow: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.12 * 10, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   capValue: { fontFamily: fontFamily.semibold, fontSize: 28, letterSpacing: -0.025 * 28, lineHeight: 28 },
   statsRow: { flexDirection: 'row', gap: 16 },
   statCell: { alignItems: 'flex-end', gap: 3 },
   statValue: { fontSize: 16, fontWeight: '600', lineHeight: 16 },
-  statLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
+  statLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   capTrack: { height: 7, borderRadius: 99, overflow: 'hidden', flexDirection: 'row' },
   capLabelsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  capLabel: { fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.08 * 9.5, textTransform: 'uppercase' },
+  capLabel: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   queueBanner: { flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 16, borderWidth: 1, padding: 12 },
   queueDot: { width: 8, height: 8, borderRadius: 99, flexShrink: 0 },
   queueTextWrap: { flex: 1, gap: 2, minWidth: 0 },
   queueTitle: { fontSize: 13.5, fontWeight: '600' },
-  queueSub: { fontFamily: fontFamily.mono, fontSize: 10.5 },
-  chipsRow: { gap: 7 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1 },
-  chipLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
-  chipCount: { fontFamily: fontFamily.mono, fontSize: 10.5, opacity: 0.85 },
+  queueSub: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

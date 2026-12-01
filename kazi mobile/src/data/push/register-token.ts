@@ -9,14 +9,13 @@ import Constants from 'expo-constants';
 
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
-import { ensureAndroidChannel, ensureChatReplyCategory } from './channel';
+import { ensureAndroidChannel } from './channel';
 
 export async function registerForPushNotifications(): Promise<void> {
   if (Platform.OS === 'web') return; // not in scope this pass
 
   try {
     await ensureAndroidChannel();
-    await ensureChatReplyCategory();
     if (!isSupabaseConfigured) {
       console.log('[push] Supabase not configured — skipping registration');
       return;

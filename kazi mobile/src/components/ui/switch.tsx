@@ -23,7 +23,7 @@ export function Switch({ value, onValueChange }: SwitchProps) {
   }, [value, progress]);
 
   const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [theme.border, theme.accent]),
+    backgroundColor: interpolateColor(progress.value, [0, 1], [theme.borderStrong, theme.accent]),
   }));
 
   const knobStyle = useAnimatedStyle(() => ({

@@ -1,7 +1,4 @@
-import { ScrollView, Pressable, StyleSheet, Text } from 'react-native';
-
-import { useTheme } from '@/theme/theme-provider';
-import { fontFamily } from '@/theme';
+import { FilterChips } from '@/components/ui/filter-chips';
 import type { OrdersFilter } from '@/data/sales/types';
 
 export interface StageChipsProps {
@@ -10,56 +7,7 @@ export interface StageChipsProps {
   onChange: (f: OrdersFilter) => void;
 }
 
-/** Horizontal stage filter rail — the pipeline's primary navigation. */
+/** Stage filter for the pipeline: a Filter button that opens the stage list, not a sideways row of pills. */
 export function StageChips({ filters, active, onChange }: StageChipsProps) {
-  const theme = useTheme();
-
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-      {filters.map((f) => {
-        const on = active === f.id;
-        return (
-          <Pressable
-            key={f.id}
-            onPress={() => onChange(f.id)}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: on ? theme.selectedSurface : theme.surface,
-                borderColor: on ? theme.selectedBorder : theme.border,
-              },
-            ]}
-          >
-            <Text style={[styles.label, { color: on ? theme.selectedText : theme.textPrimary }]}>{f.label}</Text>
-            <Text style={[styles.count, { color: on ? theme.selectedTextMuted : theme.textSecondary }]}>{f.count}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
+  return <FilterChips label="Stage" chips={filters} active={active} onChange={onChange} />;
 }
-
-const styles = StyleSheet.create({
-  row: {
-    gap: 8,
-    paddingBottom: 2,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  label: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 13,
-  },
-  count: {
-    fontFamily: fontFamily.regular,
-    fontSize: 13,
-    opacity: 0.65,
-  },
-});

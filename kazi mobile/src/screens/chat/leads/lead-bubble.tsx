@@ -125,9 +125,9 @@ const styles = StyleSheet.create({
   },
   image: { width: '100%', height: '100%' },
   imagePlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 6 },
-  placeholderText: { fontSize: 11, fontFamily: fontFamily.mono },
+  placeholderText: { fontSize: 11.5, fontFamily: fontFamily.medium },
   text: { fontSize: 15, lineHeight: 15 * 1.4 },
   metaRow: { flexDirection: 'row', gap: 4, paddingHorizontal: 4 },
   metaRowMine: { alignSelf: 'flex-end' },
-  meta: { fontFamily: fontFamily.mono, fontSize: 10 },
+  meta: { fontFamily: fontFamily.medium, fontSize: 11.5 },
 });

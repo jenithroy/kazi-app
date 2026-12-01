@@ -75,6 +75,7 @@ function timesFor(punch: DatedPunch | undefined, status: AttendanceStatus): stri
 function monthFor(employee: EmployeeRecord, rows: DatedAtt[], punches: DatedPunch[], today: string): MemberMonth {
   const tally = { present: 0, late: 0, absent: 0, half: 0, leave: 0 };
   let cutDays = 0;
+  let absentCounted = 0;
   const attOn = new Map(rows.map((r) => [r.date, r]));
   const punchOn = new Map(punches.map((p) => [p.date, p]));
   for (const date of new Set([...attOn.keys(), ...punchOn.keys()])) {
@@ -84,6 +85,8 @@ function monthFor(employee: EmployeeRecord, rows: DatedAtt[], punches: DatedPunc
     tally[r.status] += 1;
     // The cut belongs to the old rule: a day the memo judges never carries one.
     if (r.status === 'late' && r.lateCutApplied && rulesOn(date) === 'old') cutDays += 1;
+    // An absence only counts towards a day of salary from the switch day on.
+    if (r.status === 'absent' && rulesOn(date) === 'new') absentCounted += 1;
   }
   // Real clocked time only — the `hours` column carries the *scheduled* 8h even
   // on days nobody worked, so summing it invents time (see `firestore-month.ts`).
@@ -94,6 +97,7 @@ function monthFor(employee: EmployeeRecord, rows: DatedAtt[], punches: DatedPunc
     hoursMTD: formatHours(worked),
     hoursMTDValue: worked,
     cutDays,
+    absentCounted,
     // `basicSalaryNPR` is RLS-gated: it reads as 0 for anyone who may not see
     // salaries, and `lateCutAmountNPR` then honestly returns 0 rather than a guess.
     cutNPR: lateCutAmountNPR(employee.basicSalaryNPR, cutDays),

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { openPerson } from '@/components/person/person-sheet-store';
 import { useUnreadCount } from '@/data/notifications/context';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -10,6 +11,7 @@ import { Avatar, type AvatarSize } from './avatar';
 import { Icon } from './icon';
 
 const BELL: Record<AvatarSize, { box: number; radius: number; icon: number }> = {
+  xl: { box: 40, radius: 14, icon: 18 },
   lg: { box: 40, radius: 14, icon: 18 },
   md: { box: 36, radius: 13, icon: 16 },
   sm: { box: 34, radius: 12, icon: 16 },
@@ -44,7 +46,7 @@ export function HeaderAccount({ size = 'lg', leading, badgeRingColor }: HeaderAc
         onPress={() => router.push('/notifications')}
         style={[
           styles.bell,
-          { width: bell.box, height: bell.box, borderRadius: bell.radius, backgroundColor: theme.surface, borderColor: theme.border },
+          { width: bell.box, height: bell.box, borderRadius: bell.radius, backgroundColor: theme.surface, boxShadow: theme.shadows.card },
         ]}
         accessibilityRole="button"
         accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
@@ -57,7 +59,7 @@ export function HeaderAccount({ size = 'lg', leading, badgeRingColor }: HeaderAc
         ) : null}
       </Pressable>
       <Pressable
-        onPress={() => router.push('/account')}
+        onPress={() => openPerson({ id: profile?.personId ?? null, name: profile?.name ?? '' })}
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Account"
@@ -75,7 +77,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   bell: {
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

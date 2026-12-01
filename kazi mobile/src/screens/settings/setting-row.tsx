@@ -51,10 +51,8 @@ const styles = StyleSheet.create({
   // of pushing the control off the end of the card.
   inlineTextWrap: { flex: 1 },
   label: {
-    fontFamily: fontFamily.mono,
-    fontSize: 10,
-    letterSpacing: 0.12 * 10,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.medium,
+    fontSize: 11.5,
   },
   meta: { fontSize: 12, lineHeight: 12 * 1.4 },
 });

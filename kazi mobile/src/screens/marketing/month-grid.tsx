@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   navButton: { width: 32, height: 32, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   monthLabel: { fontFamily: fontFamily.semibold, fontSize: 16, letterSpacing: -0.01 * 16 },
   weekdayRow: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', fontFamily: fontFamily.mono, fontSize: 9.5, letterSpacing: 0.1 * 9.5, textTransform: 'uppercase' },
+  weekday: { flex: 1, textAlign: 'center', fontFamily: fontFamily.medium, fontSize: 11.5 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
   cell: { width: '13.5%', flexGrow: 1, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 4 },
   cellLabel: { fontSize: 13.5, lineHeight: 13.5 },

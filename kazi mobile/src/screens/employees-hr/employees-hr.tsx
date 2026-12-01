@@ -21,20 +21,23 @@ import {
   useApproveMonth,
   useDeleteEmployee,
   useEmployees,
+  useMonthOvertime,
   usePayMonths,
+  usePayrollRecords,
   usePositions,
   useRestoreEmployees,
   useUpdateEmployee,
 } from '@/data/employees-hr/hooks';
 import { useTeamRoster } from '@/data/attendance/hooks';
-import { DEFAULT_SCHEDULE, DEFAULT_WORKING_DAYS } from '@/data/attendance/live-shared';
+import { DEFAULT_SCHEDULE, DEFAULT_WORKING_DAYS, nepalToday } from '@/data/attendance/live-shared';
+import { ABSENCES_PER_DAY_CUT, DEFAULT_TDS_PCT, NEW_RULES_LABEL, PAY_DIVISOR } from '@/data/attendance/work-rules';
 import { shareSalarySlipPdf } from '@/lib/pdf/salarySlip';
 import { salarySlipTotals, type SalarySlipData } from '@/lib/pdf/salary-slip-template';
 import { toCSV } from '@/lib/export/csv';
 import { attendancePrefill } from '@/data/employees-hr/attendance-sync';
 import { BANKS, DEPTS } from '@/data/employees-hr/mock';
-import { currentPayMonth, npr, num, pay, toISODate } from '@/data/employees-hr/utils';
-import type { Employee, EmployeeDraft, EmployeeView, MonthKey, SheetMode } from '@/data/employees-hr/types';
+import { currentPayMonth, lastTdsRate, npr, num, pay, recordFor, toISODate } from '@/data/employees-hr/utils';
+import type { Employee, EmployeeDraft, EmployeeView, MonthKey, PayMonth, PayResult, SheetMode } from '@/data/employees-hr/types';
 import { useMoneySignature } from '@/lib/money';
 
 import { DirectoryView } from './directory-view';
@@ -134,6 +137,10 @@ export function EmployeesHR() {
   const approveMonth = useApproveMonth();
   const { data: positions } = usePositions();
   const { data: attendanceTeam } = useTeamRoster();
+  // What the accountant filed (the real slips), and this month's approved overtime for working out what is not filed yet.
+  const { data: filedRecords } = usePayrollRecords();
+  const thisMonth = nepalToday().slice(0, 7);
+  const { data: monthOvertime } = useMonthOvertime(thisMonth, canViewPayroll);
 
   const [view, setView] = useState<EmployeeView>('directory');
   const scrollRef = useScrollTop(view);
@@ -171,9 +178,19 @@ export function EmployeesHR() {
   // month's roll call on every read instead of being persisted — that is what
   // puts the real cut days into `pay()`'s deduction.
   const employees = employeeRows.map((p) => {
-    const pre = attendancePrefill(attendanceTeam ?? [], p);
+    const pre = attendancePrefill(attendanceTeam ?? [], p, monthOvertime ?? []);
     return pre ? { ...p, ...pre } : p;
   });
+
+  // A person's month: the record the accountant filed when there is one (what the slip prints). Without one only this calendar month
+  // can be worked out, from the roll call so far; an earlier month with nothing filed for them has no figures to show.
+  const filed = filedRecords ?? [];
+  const lineFor = (p: Employee, m: PayMonth): PayResult | null => {
+    const rec = recordFor(filed, p, m);
+    if (rec) return pay(p, m, rec);
+    if (/^\d{4}-\d{2}$/.test(m.key) && m.key !== thisMonth) return null;
+    return pay(p, m, null, lastTdsRate(filed, p));
+  };
 
   // The periods the live `payroll` table actually holds, newest first. With none
   // filed yet there is still a screen to draw, so it falls back to this calendar
@@ -185,7 +202,7 @@ export function EmployeesHR() {
   const runOpen = month.open && !approved;
 
   const active = employees.filter((e) => e.active);
-  const netTotal = active.reduce((n, p) => n + pay(p, latest).net, 0);
+  const netTotal = active.reduce((n, p) => n + (lineFor(p, latest)?.net ?? 0), 0);
 
   const q = query.trim().toLowerCase();
   const matches = (p: Employee) => !q || `${p.name} ${p.role} ${p.code} ${p.dept}`.toLowerCase().includes(q);
@@ -204,15 +221,19 @@ export function EmployeesHR() {
 
   // Someone who has left still belongs on a closed period's run, not the open one.
   const recPeople = employees.filter((p) => p.active || month.key !== latest.key);
-  const runRows = recPeople.map((p) => ({ p, r: pay(p, month) }));
+  const runRows = recPeople.flatMap((p) => {
+    const r = lineFor(p, month);
+    return r ? [{ p, r }] : [];
+  });
   const runGross = runRows.reduce((a, x) => a + x.r.gross, 0);
   const runDed = runRows.reduce((a, x) => a + x.r.ded, 0);
-  const employerSsf = runRows.reduce((a, x) => a + Math.round((x.p.basic + x.p.allow) * 0.2), 0);
+  const runNetTotal = runRows.reduce((a, x) => a + x.r.net, 0);
+  const estimated = runRows.filter((x) => !x.r.saved).length;
   const recordIsPaid = month.open ? approved : true;
   const runPillState: RunPillState = month.open ? (approved ? 'approved' : 'draft') : 'paid';
 
   const slipPerson = slipId ? employees.find((p) => p.id === slipId) : null;
-  const slipPay = slipPerson ? pay(slipPerson, month) : null;
+  const slipPay = slipPerson ? lineFor(slipPerson, month) : null;
 
   const openAdd = () => {
     if (!canEdit) return;
@@ -374,17 +395,15 @@ export function EmployeesHR() {
 
   /**
    * The slip's figures, mapped onto the web ERP's own row set so the printed
-   * sheet is the same document (see `salary-slip-template.ts`). Mobile keeps
-   * grade allowance and the festival bonus apart; the reference has one
-   * "Allowances" row, so they are summed. The SSF employee contribution rides
-   * in "Other Payment", which is the reference's provident-fund slot — no
-   * figure is dropped, and the totals come out identical to `pay()`.
+   * sheet is the same document (see `salary-slip-template.ts`) and carries the
+   * same figures as the accountant's slip: for a month with a filed record
+   * these ARE that record's lines (`pay()`), otherwise the phone's own working-
+   * out. "Allowances" is the allowance and any bonus, "Leave Day" the
+   * attendance deduction (late cuts, absences and leave days together, as the
+   * sheets lay it out), "Other Payment" the provident-fund slot.
    */
   let slipData: SalarySlipData | null = null;
   if (slipPerson && slipPay) {
-    const rate = slipPerson.basic > 0 && slipPerson.tax > 0
-      ? Math.round((slipPerson.tax / slipPerson.basic) * 1000) / 10
-      : 1;
     slipData = {
       fileName: `payslip-${slipPerson.code}-${month.label.replace(' ', '').toLowerCase()}.pdf`,
       empId: slipPerson.code,
@@ -392,36 +411,43 @@ export function EmployeesHR() {
       designation: slipPerson.role,
       // The reference's short form, e.g. `Aug-26`.
       monthYear: month.label.replace(' 20', '-'),
-      basicSalary: slipPerson.basic,
-      allowances: slipPerson.allow + slipPerson.bonus,
+      basicSalary: slipPay.basic,
+      allowances: slipPay.allowances,
       otSalary: slipPay.ot,
-      receivableDue: 0,
-      advance: slipPerson.adv,
-      taxRatePct: rate,
-      incomeTax: slipPerson.tax,
+      receivableDue: slipPay.receivable,
+      advance: slipPay.advance,
+      taxRatePct: slipPay.tdsRatePct ?? 0,
+      incomeTax: slipPay.tds,
       leaveDayDeduction: slipPay.cut,
-      otherPayment: slipPay.ssf,
+      otherPayment: slipPay.other,
     };
   }
-  const slipMeta = slipData
-    ? `${month.period} · ${(month.open ? approved : true) ? `paid ${month.payDate}` : 'pending approval'} · net ${npr(salarySlipTotals(slipData).netSalary)}`
-    : '';
+  const slipMeta =
+    slipData && slipPay
+      ? `${month.period} · ${
+          !slipPay.saved
+            ? "worked out from this month's attendance so far, not filed yet"
+            : (month.open ? approved : true)
+              ? `paid ${month.payDate}`
+              : 'pending approval'
+        } · net ${npr(salarySlipTotals(slipData).netSalary)}`
+      : '';
 
   const records: RecordRowModel[] = runRows.map((x) => ({
     id: x.p.id,
     name: x.p.name,
     initials: x.p.avatarInitials,
     tint: x.p.avatarTint,
-    paidDays: `${month.days - x.r.absent}/${month.days} days`,
+    paidDays: x.r.saved ? 'Filed slip' : 'So far this month',
     dedLabel: x.r.ded > 0 ? `− ${npr(x.r.ded)}` : 'no deductions',
     hasDeduction: x.r.ded > 0,
     net: npr(x.r.net),
-    state: recordIsPaid ? 'Paid' : 'Pending',
-    isPaid: recordIsPaid,
+    state: !x.r.saved ? 'Estimate' : recordIsPaid ? 'Paid' : 'Pending',
+    isPaid: x.r.saved && recordIsPaid,
   }));
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader title="Employees" subtitle={`${employees.length} on roll · Balaju plant`} rightSlot={<HeaderAccount />} />
       <TabsHeader view={view} onChange={setView} showPayroll={canViewPayroll} />
 
@@ -453,8 +479,8 @@ export function EmployeesHR() {
               runPillState={runPillState}
               runGross={npr(runGross)}
               runDeductions={`− ${npr(runDed)}`}
-              runNet={npr(runGross - runDed)}
-              runMeta={`${runRows.length} staff · ${month.days} working days · pay date ${month.payDate}`}
+              runNet={npr(runNetTotal)}
+              runMeta={`${runRows.length} staff · ${month.days} working days · pay date ${month.payDate}${estimated > 0 ? ` · ${estimated} worked out, not filed yet` : ''}`}
               runOpen={runOpen}
               approveLabel={`Approve run · generate ${runRows.length} slips`}
               onApprove={approveRun}
@@ -462,7 +488,7 @@ export function EmployeesHR() {
               recordCount={`${runRows.length} · ${month.label}`}
               records={records}
               onOpenSlip={openSlip}
-              employerNote={`${npr(employerSsf)} payable to SSF for ${month.label} · deposit by the 15th of the following month`}
+              payNote={`A day's pay is the basic ÷ ${PAY_DIVISOR}. TDS is ${DEFAULT_TDS_PCT}% of the basic and any bonus. From ${NEW_RULES_LABEL} every ${ABSENCES_PER_DAY_CUT} unapproved absences cost a day's pay and lateness costs nothing; before it a late day flagged with the old cut cost a quarter of a day. Overtime counts only when it was approved before the person clocked in. The slips are filed from the website; a figure marked Estimate is worked out here from this month's attendance so far.`}
             />
           )}
         </RiseIn>

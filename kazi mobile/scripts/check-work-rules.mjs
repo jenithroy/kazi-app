@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
- * Checks that the phone judges an arrival exactly as the website does.
+ * Checks that the phone judges attendance exactly as the website does.
  *
- * Both write the day's attendance record, so they have to agree to the minute: the date the memo's rules start (`NEW_RULES_FROM`), the
- * grace, the old rule's cut, and the status, minutes and cut flag for an arrival at every minute of a working day, across the start date
- * and for people with and without hours of their own. The website's rules are `../src/lib/workRules.js`; the phone's are
- * `src/data/attendance/work-rules.ts`.
+ * Both write the day's attendance record, and both price the month, so they have to agree to the minute: the date the memo's rules start
+ * (`NEW_RULES_FROM`), the grace, the old rule's cut, the pay constants, which rules a month follows (old, new or mixed), and the status,
+ * minutes and cut flag for an arrival at every minute of a working day, across the start date and for people with and without hours of
+ * their own. The website's rules are `src/lib/workRules.js` in the website's repo; the phone's are `src/data/attendance/work-rules.ts`.
  *
  *   node scripts/check-work-rules.mjs        (Node 23.6 or newer, which reads TypeScript directly)
  *
+ * The website is looked for beside this repo (`../kazi-app`); set KAZI_WEB to its folder when it is somewhere else.
+ *
  * Exits 1, and prints the first differences, when they have drifted apart. Run it whenever either side's rules change.
  */
+import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -18,21 +21,52 @@ import { dirname, resolve } from 'node:path';
 process.env.TZ = 'Asia/Kathmandu';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const web = await import(pathToFileURL(resolve(here, '../../src/lib/workRules.js')).href);
+const webRules = resolve(process.env.KAZI_WEB || resolve(here, '../../kazi-app'), 'src/lib/workRules.js');
+if (!existsSync(webRules)) {
+  console.error(`Cannot find the website's rules at ${webRules}. Put the website's repo beside this one, or set KAZI_WEB to its folder.`);
+  process.exit(2);
+}
+const web = await import(pathToFileURL(webRules).href);
 const phone = await import(pathToFileURL(resolve(here, '../src/data/attendance/work-rules.ts')).href);
 
 const problems = [];
-for (const k of ['NEW_RULES_FROM', 'GRACE_MIN', 'OLD_CUT_AFTER_MIN', 'ABSENCES_PER_DAY_CUT']) {
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+for (const k of [
+  'NEW_RULES_FROM', 'NEW_RULES_LABEL', 'GRACE_MIN', 'OLD_CUT_AFTER_MIN', 'ABSENCES_PER_DAY_CUT',
+  'PAY_DIVISOR', 'STANDARD_DAY_HOURS', 'OT_RATE', 'DEFAULT_TDS_PCT', 'DASHAIN_PCT', 'BONUS_REASON_MAX',
+]) {
   if (web[k] !== phone[k]) problems.push(`${k}: website ${web[k]}, phone ${phone[k]}`);
 }
-if (JSON.stringify(web.DEFAULT_SHIFT) !== JSON.stringify(phone.DEFAULT_SHIFT)) {
-  problems.push(`DEFAULT_SHIFT: website ${JSON.stringify(web.DEFAULT_SHIFT)}, phone ${JSON.stringify(phone.DEFAULT_SHIFT)}`);
+for (const k of ['DEFAULT_SHIFT', 'BONUS_SUGGESTIONS', 'OT_REASONS']) {
+  if (!same(web[k], phone[k])) problems.push(`${k}: website ${JSON.stringify(web[k])}, phone ${JSON.stringify(phone[k])}`);
 }
 
 const NEPAL_MS = (5 * 60 + 45) * 60_000;
 const startDay = web.NEW_RULES_FROM;
-const dayBefore = new Date(Date.parse(`${startDay}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-const dayAfter = new Date(Date.parse(`${startDay}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const shiftDay = (iso, by) => new Date(Date.parse(`${iso}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+const dayBefore = shiftDay(startDay, -1);
+const dayAfter = shiftDay(startDay, 1);
+
+// Which rule judges a day, across the switch.
+let days = 0;
+for (let by = -40; by <= 40; by += 1) {
+  const iso = shiftDay(startDay, by);
+  days += 1;
+  if (web.rulesOn(iso) !== phone.rulesOn(iso)) problems.push(`rulesOn(${iso}): website ${web.rulesOn(iso)}, phone ${phone.rulesOn(iso)}`);
+}
+
+// Which rules a month follows: every month from two years before the switch to two years after.
+let months = 0;
+const startYear = Number(startDay.slice(0, 4));
+for (let y = startYear - 2; y <= startYear + 2; y += 1) {
+  for (let m = 0; m < 12; m += 1) {
+    const iso = `${y}-${String(m + 1).padStart(2, '0')}`;
+    months += 1;
+    if (web.rulesOfMonth(y, m) !== phone.rulesOfMonth(iso)) problems.push(`rulesOfMonth(${iso}): website ${web.rulesOfMonth(y, m)}, phone ${phone.rulesOfMonth(iso)}`);
+  }
+}
+
 const shifts = [null, ...['09:00', '10:00', '10:30', '11:00', '12:30'].map((start) => ({ start, end: '18:00' }))];
 
 let arrivals = 0;
@@ -57,4 +91,4 @@ if (problems.length) {
   for (const p of problems.slice(0, 12)) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`The phone and the website agree: the constants, and ${arrivals} arrivals either side of ${startDay}.`);
+console.log(`The phone and the website agree: the constants, ${days} days and ${months} months of which rules apply, and ${arrivals} arrivals either side of ${startDay}.`);

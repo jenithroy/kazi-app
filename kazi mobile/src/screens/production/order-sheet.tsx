@@ -8,6 +8,7 @@ import { fontFamily, tabularNums } from '@/theme';
 import { money } from '@/lib/money';
 import { FABRIC_TYPES, STAGES } from '@/data/sales/mock';
 import type { OrderDraft, OrderStatus, StageId } from '@/data/sales/types';
+import { DateField } from '@/components/ui/date-field';
 
 export interface OrderSheetProps {
   visible: boolean;
@@ -46,10 +47,10 @@ export function OrderSheet({ visible, mode, draft, onClose, onChange, onSave }: 
     <BottomSheet visible={visible} onClose={onClose} title={mode === 'new' ? 'New order' : `Edit ${draft.ref}`}>
       <View style={styles.pairRow}>
         <View style={styles.pairCell}>
-          <TextField label="Order date" value={draft.orderDate} onChangeText={(v) => onChange({ orderDate: v })} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
+          <DateField label="Order date" value={draft.orderDate} onChange={(iso) => onChange({ orderDate: iso })} pickerTitle="Order date" compact />
         </View>
         <View style={styles.pairCell}>
-          <TextField label="Delivery date" value={draft.deliveryDate} onChangeText={(v) => onChange({ deliveryDate: v })} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
+          <DateField label="Delivery date" value={draft.deliveryDate} onChange={(iso) => onChange({ deliveryDate: iso })} pickerTitle="Delivery date" compact />
         </View>
       </View>
 
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
   pairRow: { flexDirection: 'row', gap: 10 },
   pairCell: { flex: 1 },
   group: { gap: 9 },
-  label: { fontFamily: fontFamily.mono, fontSize: 10, letterSpacing: 0.14 * 10, textTransform: 'uppercase' },
+  label: { fontFamily: fontFamily.medium, fontSize: 11.5 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1 },
   chipDot: { width: 6, height: 6, borderRadius: 99 },

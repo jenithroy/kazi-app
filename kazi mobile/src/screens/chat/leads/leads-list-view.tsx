@@ -11,6 +11,7 @@ import { byRecency, byValueThenRecency, leadPreview } from '@/data/leads/format'
 import type { Lead, LeadConvoId } from '@/data/leads/types';
 
 import { LeadRow } from './lead-row';
+import { useDockInset } from '@/components/tab-bar/tab-bar-visibility';
 
 export type LeadSort = 'value' | 'recency';
 
@@ -22,9 +23,11 @@ export interface LeadsListViewProps {
   refreshing: boolean;
   onRefresh: () => void;
   onOpen: (convo: LeadConvoId) => void;
-  /** Lifted to `Chat` — this view unmounts while a conversation is open, so its own state would reset on every back navigation. */
+  /** Lifted to the page — this view unmounts while a conversation is open, so its own state would reset on every back navigation. */
   sort: LeadSort;
   onChangeSort: (sort: LeadSort) => void;
+  /** Leaves the Leads page (the header's back chevron). */
+  onBack: () => void;
 }
 
 const SORT_STYLE: Record<LeadSort, { icon: 'zap' | 'clock'; label: string; next: LeadSort; hint: string }> = {
@@ -43,7 +46,9 @@ export function LeadsListView({
   onOpen,
   sort,
   onChangeSort,
+  onBack,
 }: LeadsListViewProps) {
+  const dock = useDockInset();
   const theme = useTheme();
   const scrollRef = useScrollTop();
   const [searching, setSearching] = useState(false);
@@ -69,9 +74,9 @@ export function LeadsListView({
   return (
     <View style={styles.flex}>
       <ScreenHeader
-        title="Chat"
+        title="Leads"
         subtitle={loading ? 'Loading…' : `${leads.length} lead${leads.length === 1 ? '' : 's'}`}
-        showBack={false}
+        onBack={onBack}
         rightSlot={
           // `leading` rather than a wrapper of our own, so search sits in the
           // same 40px row as the bell and avatar every other header uses —
@@ -111,7 +116,7 @@ export function LeadsListView({
       ) : null}
 
       {searching ? (
-        <View style={[styles.searchBarWrap, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
+        <View style={[styles.searchBarWrap, { backgroundColor: theme.screen, borderBottomColor: theme.border }]}>
           <View style={[styles.searchBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Icon name="search" size={16} color={theme.textSecondary} />
             <TextInput
@@ -134,7 +139,7 @@ export function LeadsListView({
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 100 + dock }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >

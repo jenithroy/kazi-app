@@ -34,7 +34,7 @@ export function Changelog() {
 
   if (isLoading) {
     return (
-      <View style={[styles.loading, { backgroundColor: theme.background }]}>
+      <View style={[styles.loading, { backgroundColor: theme.screen }]}>
         <ActivityIndicator color={theme.accent} />
       </View>
     );
@@ -43,7 +43,7 @@ export function Changelog() {
   if (isError && !feed) {
     const privateRepo = (error as Error)?.message === 'PRIVATE_REPO';
     return (
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader title="Changelog" subtitle="Commit history" />
         <View style={styles.errorWrap}>
           <EmptyState
@@ -62,7 +62,7 @@ export function Changelog() {
   }
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+    <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Changelog"
         subtitle={`${commits.length} commits · ${days.length} days`}

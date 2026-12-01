@@ -1,13 +1,9 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
-
 import { useAuth } from '@/auth/auth-context';
 import { ScreenGate } from '@/components/ui/screen-gate';
 import { useDirectorDashboard } from '@/data/dashboard/hooks';
 
 import { AttendanceCard } from '../attendance-card';
 import { DashboardScroll } from '../dashboard-card';
-import { InvoicesCard } from '../invoices-card';
 import { KpiRow } from '../kpi-tile';
 import { OrdersByStageCard } from '../orders-by-stage-card';
 import { QuickLinks } from '../quick-links';
@@ -33,19 +29,9 @@ export function OwnerDashboard() {
     <DashboardScroll isRefetching={isRefetching} onRefresh={refetch} loading={isLoading && nothingYet}>
       <KpiRow kpis={data.kpis} canView={canView} />
 
-      {canView('billing') ? <InvoicesCard counts={c} /> : null}
+      {canView('order-management') ? <OrdersByStageCard stages={data.stages} total={data.activeOrdersTotal} /> : null}
 
-      {canView('order-management') ? (
-        <Pressable onPress={() => router.push('/production')} style={pressStyle}>
-          <OrdersByStageCard stages={data.stages} total={data.activeOrdersTotal} />
-        </Pressable>
-      ) : null}
-
-      {canView('attendance') ? (
-        <Pressable onPress={() => router.push('/attendance')} style={pressStyle}>
-          <AttendanceCard breakdown={data.attendance} onRoll={data.attendanceOnRoll} />
-        </Pressable>
-      ) : null}
+      {canView('attendance') ? <AttendanceCard breakdown={data.attendance} onRoll={data.attendanceOnRoll} /> : null}
 
       <QuickLinks
         sections={[
@@ -63,11 +49,3 @@ export function OwnerDashboard() {
     </DashboardScroll>
   );
 }
-
-const pressStyle = ({ pressed }: { pressed: boolean }) => (pressed ? styles.pressed : null);
-
-const styles = StyleSheet.create({
-  pressed: {
-    opacity: 0.92,
-  },
-});
