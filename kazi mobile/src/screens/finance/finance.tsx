@@ -87,7 +87,7 @@ import { OpeningBalanceSheet } from './opening-balance-sheet';
 import { OrderCostsSheet, type OrderCostsDraft } from './order-costs-sheet';
 import { OrderPnlView, type OrderPnlFilter } from './order-pnl-view';
 import { Overview } from './overview';
-import { PnlView } from './pnl-view';
+import { PnlView, type PnlSection } from './pnl-view';
 import { VatBillSheet, type VatBillDraft } from './vat-bill-sheet';
 import { VatBillsView } from './vat-bills-view';
 import { YearsView } from './years-view';
@@ -660,6 +660,15 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     }
   };
 
+  // A profit and loss line opens the section it comes from; Sales opens Billing, as the website's line does.
+  const openPnlSection = (section: PnlSection) => {
+    if (section === 'billing') {
+      router.push('/module/billing');
+      return;
+    }
+    setTab(section);
+  };
+
   // A Bank line opens its editor, as a Ledger line does: its description and amount change there.
   const openBankTx = (t: (typeof bankTransactions)[number]) => {
     if (!canEdit) return;
@@ -955,7 +964,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         ) : tab === 'bank' ? (
           <BankView transactions={bankTransactions} canEdit={canEdit} onDelete={removeBankTx} onOpen={openBankTx} />
         ) : tab === 'pnl' ? (
-          <PnlView pnl={pnl} purchases={purchases} />
+          <PnlView pnl={pnl} purchases={purchases} onOpen={openPnlSection} />
         ) : tab === 'balance-sheet' ? (
           <BalanceSheetView sheet={books.sheet} />
         ) : tab === 'order-pnl' ? (
