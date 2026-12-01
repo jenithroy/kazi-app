@@ -652,6 +652,21 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     }
   };
 
+  // A Bank line opens its editor, as a Ledger line does: its description and amount change there.
+  const openBankTx = (t: (typeof bankTransactions)[number]) => {
+    if (!canEdit) return;
+    setLedgerDraft({
+      kind: 'bank',
+      id: t.id,
+      account: t.bankAccount,
+      date: isoDay(t.dateTime ?? t.date) ?? '',
+      ref: '',
+      side: t.direction === 'Credit' ? 'dr' : 'cr',
+      particulars: t.description,
+      amount: String(t.amountNPR),
+    });
+  };
+
   // A Day Book line opens the section that owns it, as the website's does.
   const openDayBookRow = (row: DayBookRowW) => {
     if (row.sourceType === 'purchase') {
@@ -929,7 +944,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         ) : tab === 'day-book' ? (
           <DayBookView rows={books.dayBook} onOpenRow={openDayBookRow} />
         ) : tab === 'bank' ? (
-          <BankView transactions={bankTransactions} canEdit={canEdit} onDelete={removeBankTx} />
+          <BankView transactions={bankTransactions} canEdit={canEdit} onDelete={removeBankTx} onOpen={openBankTx} />
         ) : tab === 'pnl' ? (
           <PnlView pnl={pnl} purchases={purchases} />
         ) : tab === 'balance-sheet' ? (

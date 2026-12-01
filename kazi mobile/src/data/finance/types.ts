@@ -156,6 +156,8 @@ export type BankDirection = 'Credit' | 'Debit';
 export interface BankTransaction {
   /** The raw bank type: 'Credit' (money in) or 'Debit' (money out). */
   type?: string;
+  /** The bank's remarks as sent, kept beside the description the books show. */
+  remarks?: string;
   /** The amount as the bank gives it (NPR). */
   amount?: number;
   /** The bank's running balance: present only on lines the bank sent. */

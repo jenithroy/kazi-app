@@ -165,6 +165,7 @@ function mapBankDoc(id: string, d: DocData): BankTransaction | null {
     dateTime: dateTime || undefined,
     // The website's text for a line: its description, or its remarks when there is no description.
     description: bankText({ id, description: str(d.description), remarks: str(d.remarks), type }),
+    remarks: str(d.remarks).trim() || undefined,
     amountNPR: amount,
     amount,
     direction: isBankCredit({ type }) ? 'Credit' : 'Debit',
