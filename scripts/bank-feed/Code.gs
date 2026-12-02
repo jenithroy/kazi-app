@@ -11,6 +11,7 @@
 //   3. Run processBankEmails once by hand and allow the permissions it asks for.
 //   4. Triggers: processBankEmails, time-driven, every 5 or 10 minutes.
 //   5. After an outage, run importMissedEmails until the log says it has finished. Sending an email twice is harmless.
+//   6. Somebody says money came in and the app does not show it: run checkRecentAlerts. It emails you what the bank sent and whether any alert is missing.
 //
 // An email counts as dealt with when its ID is noted in the script properties. Whether somebody has opened it makes no difference.
 //
@@ -258,6 +259,96 @@ function sendOnce(payload, secret) {
     return { ok: false, kind: "setup", why: "The reply did not come from the bank receiver: check BANK_WEBHOOK_URL and that the latest app is deployed." };
   }
   return { ok: true, duplicate: reply.duplicate === true };
+}
+
+/**
+ * A check you run by hand when somebody says money came in and the app does not show it. It reads the last 21 days of mail from the bank
+ * (Spam and Trash too, which the importer never reads) and says, in an email to you and in the log: how many credits and debits there are,
+ * which of them the importer has saved, which it could not read, and whether the running balances follow on from one another. When they do
+ * not, an alert is missing: the bank did not send it, or it is not in this mailbox. It sends nothing to the app and changes nothing.
+ */
+function checkRecentAlerts() {
+  const DAYS = 21;
+  const known = PropertiesService.getScriptProperties().getProperties();
+  const after = Math.floor((Date.now() - DAYS * DAY_MS) / 1000);
+  const folders = [
+    ["inbox", "from:nabilbank.com after:" + after],
+    ["SPAM", "in:spam from:nabilbank.com after:" + after],
+    ["trash", "in:trash from:nabilbank.com after:" + after]
+  ];
+  const seen = {};
+  const lines = [];
+  const rows = [];
+  const odd = [];
+  const count = { Credit: 0, Debit: 0 };
+  const state = { saved: 0, notSaved: 0, unreadable: 0, strangers: 0 };
+
+  folders.forEach(function (folder) {
+    for (let start = 0; ; start += 100) {
+      const threads = GmailApp.search(folder[1], start, 100);
+      threads.forEach(function (thread) {
+        thread.getMessages().forEach(function (message) {
+          const id = message.getId();
+          if (seen[id]) return;
+          seen[id] = true;
+          const from = senderAddress(message.getFrom().toLowerCase());
+          const when = Utilities.formatDate(message.getDate(), "Asia/Kathmandu", "d MMM HH:mm");
+          const status = known["done_" + id] ? "saved" : known["failed_" + id] ? "TRIED, NOT SAVED" : "not handled";
+          if (from !== BANK_EMAIL_SENDER) {
+            state.strangers++;
+            odd.push(when + " (" + folder[0] + "): from " + from + ", not " + BANK_EMAIL_SENDER + ", so the importer ignores it");
+            return;
+          }
+          let parsed;
+          try { parsed = parseBankEmail(message.getPlainBody(), message.getDate()); } catch (error) { parsed = { rows: [], expected: 0 }; }
+          if (!parsed.rows.length) {
+            state.unreadable++;
+            odd.push(when + " (" + folder[0] + "): cannot be read as a transaction. It starts: " + message.getPlainBody().replace(/\s+/g, " ").slice(0, 120));
+            return;
+          }
+          parsed.rows.forEach(function (row) {
+            count[/^cr/i.test(row.type) ? "Credit" : "Debit"]++;
+            rows.push({ row: row, folder: folder[0], status: status, id: id });
+            if (status === "saved") state.saved++; else state.notSaved++;
+            lines.push(row.date + " | " + folder[0] + " | " + row.type + " " + row.amount.toFixed(2) + " | balance " + row.balance.toFixed(2) + " | " + status + " | " + row.remarks.slice(0, 40));
+          });
+        });
+      });
+      if (threads.length < 100) break;
+    }
+  });
+
+  // do the balances follow on? sorted by the bank's own minute; two in one minute can be in either order, so a break there is not reported
+  rows.sort(function (a, b) { return a.row.date < b.row.date ? -1 : a.row.date > b.row.date ? 1 : 0; });
+  const breaks = [];
+  for (let i = 1; i < rows.length; i++) {
+    const prev = rows[i - 1].row;
+    const cur = rows[i].row;
+    if (prev.date === cur.date) continue;
+    const credit = /^cr/i.test(cur.type);
+    const expected = prev.balance + (credit ? cur.amount : -cur.amount);
+    const gap = Math.round((cur.balance - expected) * 100) / 100;
+    if (Math.abs(gap) > 0.005) {
+      breaks.push("Between " + prev.date + " and " + cur.date + " the balance " + (gap > 0 ? "rose" : "fell") + " by " + Math.abs(gap).toFixed(2) +
+        " more than these alerts explain: " + (gap > 0 ? "money came IN" : "money went OUT") + " with no alert in this mailbox.");
+    }
+  }
+
+  const report = [
+    "Bank alerts in this mailbox, last " + DAYS + " days (Spam and Trash included).",
+    "Credits (money in): " + count.Credit + ". Debits (money out): " + count.Debit + ".",
+    "Saved by the importer: " + state.saved + ". Not saved yet: " + state.notSaved + ". Could not be read: " + state.unreadable + ". Not from " + BANK_EMAIL_SENDER + ": " + state.strangers + ".",
+    "",
+    breaks.length ? "BALANCE GAPS (" + breaks.length + "):" : "The balances follow on from one another: no alert is missing.",
+    breaks.join("\n"),
+    "",
+    odd.length ? "UNUSUAL EMAILS:\n" + odd.join("\n") : "No unusual emails.",
+    "",
+    "EVERY ALERT, oldest first:",
+    lines.join("\n")
+  ].join("\n");
+  Logger.log(report);
+  tellOwner("Kazi: bank alert check, " + count.Credit + " credits and " + count.Debit + " debits in " + DAYS + " days", report);
 }
 
 /** One email to the account's owner about alerts that did not get through. */
