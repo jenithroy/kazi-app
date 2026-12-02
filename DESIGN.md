@@ -377,7 +377,7 @@ It is plain on purpose. Kazi is a tool for a dozen people who log factory work, 
 - No emoji as icons, and **no flag emoji** on the UK / Nepal switch or tag (removed 2026-10-17). Region is plain text.
 - Pruning is welcome: tiles and tabs have been removed on request ("a Jump to tile", the sales target, Production's Batch Tracking and its Gantt, the whole Quality Control page). Check the usage log and the data before keeping a tab. Don't defend features out of habit.
 - **Every "edit this" is the card in the middle of the screen**, site-wide (the task card's shape: glass, the thing on the left, its numbers on a veiled pane on the right), and **tables are compact**: the row is the button, nothing is edited in a row, nothing scrolls sideways (2026-10-18, while redoing Inventory; the old tables were 12 to 15 columns wide with their one button a screen away). Build them with `EditCard` and `DataTable` (Components), not by copying a page's CSS.
-- Never change `kazi mobile/` (a separate Expo app). The web look is its own thing.
+- Never change `kazi-mobile/` (a separate Expo app). The web look is its own thing.
 
 ## Colors
 
@@ -632,7 +632,7 @@ Soft and nested: outer panes round more than what they hold. Radius by role: **t
 - **Don't** use Tailwind classes. The Tailwind Play CDN script is gone from `index.html` (400 KB of JavaScript that held up the first paint); what it put on the page, its Preflight reset and nothing else, is now `src/tailwind-reset.css`, imported last in `main.jsx` so it sits after every other stylesheet, exactly where the script's own `<style>` sat. Older pages lean on it (it overrides some body and form rules), so don't move it earlier or delete it. Nothing uses a Tailwind class.
 - **Don't** make a page scroll sideways or show the window scrollbar on desktop for a bento page.
 - **Don't** change business logic, permissions, `data-tour` / `data-role` anchors or printed documents in a design commit (REDESIGN.md §2).
-- **Don't** touch `kazi mobile/`.
+- **Don't** touch `kazi-mobile/`.
 
 ## Where things live
 

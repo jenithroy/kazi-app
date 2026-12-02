@@ -57,7 +57,7 @@ A pattern with N colour blocks has N threads and N-1 COLOR_CHANGE commands.
 
 - Plain ES modules, JSDoc comments in plain language, double quotes, semicolons, 2 spaces (match `src/lib/*.js`).
 - No imports from React, `window`, `document`, `fs`, `Buffer`. Bytes are `Uint8Array` / `DataView`. Text is ASCII by hand.
-- The only dependency allowed is `clipper-lib` (geometry only). Nothing from `kazi mobile/`.
+- The only dependency allowed is `clipper-lib` (geometry only). Nothing from `kazi-mobile/`.
 - **Licences.** pyembroidery (MIT) and libembroidery (zlib) may be ported with a credit in the file header.
   **Ink/Stitch is GPL-3 and this repo is public: never copy or transliterate its code, only learn ideas from its
   documentation and behaviour.** PEmbroider's licence is checked per file before anything is ported.
