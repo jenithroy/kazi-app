@@ -22,6 +22,7 @@ import { ToastProvider } from '@/components/toast/toast-provider';
 import { PersonSheet } from '@/components/person/person-sheet';
 import { NotificationsProvider } from '@/data/notifications/context';
 import '@/data/push/handler';
+import { useAutoUpdate } from '@/data/updates/use-auto-update';
 import { usePushRegistration } from '@/data/push/use-push-registration';
 import { usePushResponseListener } from '@/data/push/use-push-response-listener';
 import { isLeadsBotConfigured, useLeadNotificationWatcher } from '@/data/leads/hooks';
@@ -66,6 +67,7 @@ function RootNavigator() {
   const theme = useTheme();
   usePushRegistration();
   usePushResponseListener();
+  useAutoUpdate();
   useLeadNotificationWatcher(!!session && isLeadsBotConfigured && messengerTab('leads'));
   useActivityLog(profile?.personId ?? null);
 
