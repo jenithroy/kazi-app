@@ -9,6 +9,6 @@ the source in the folder above. This is the compiled development bundle, copied 
 - `changes-vs-this-machine.txt`, `module-list.txt`: how the build differed from the laptop's source.
 - `serve-saved-bundle.mjs`: serves a bundle to the installed development build.
 
-To run it: in `kazi mobile/`, start `npx expo start --dev-client --localhost --port 8082`, then
+To run it: in `kazi-mobile/`, start `npx expo start --dev-client --localhost --port 8082`, then
 `node phone-build-2026-11-27/serve-saved-bundle.mjs phone-build-2026-11-27/phone-bundle-working.js`
 (port 8081), run `adb reverse tcp:8081 tcp:8081` and open the app on the phone.
