@@ -167,7 +167,6 @@ export function DocViewer({ data, docType, title, subtitle, onBack, actions }: D
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title={title}
-        subtitle={subtitle}
         onBack={onBack}
         rightSlot={
           <View style={styles.headerRight}>

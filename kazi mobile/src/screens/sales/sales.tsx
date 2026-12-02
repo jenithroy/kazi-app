@@ -28,13 +28,10 @@ export function Sales() {
 
   if (isBlocked(ordersQuery) || !orders) return <ScreenGate queries={[ordersQuery]} header={<ScreenHeader title="Sales" rightSlot={<HeaderAccount />} />} />;
 
-  const active = orders.filter((o) => o.stage !== 'delivered').length;
-
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Sales"
-        subtitle={`Pipeline overview · ${active} active`}
         rightSlot={<HeaderAccount />}
       />
 

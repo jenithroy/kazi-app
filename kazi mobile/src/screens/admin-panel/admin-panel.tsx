@@ -485,7 +485,6 @@ export function AdminPanel() {
       <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader
           title="Roles & permissions"
-          subtitle={`${roles.length} roles · ${sections.length} pages`}
           rightSlot={
             canAdminister ? (
               <Pressable
@@ -556,9 +555,6 @@ export function AdminPanel() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title={selectedRole.label}
-        subtitle={`${holders.length} ${holders.length === 1 ? 'person' : 'people'} · ${
-          isSuperAdmin ? 'all pages' : `${draftCounts.edit} edit · ${draftCounts.view} view`
-        }`}
         onBack={guard(backToRoles)}
         rightSlot={
           canAdminister && !isSuperAdmin ? (

@@ -100,7 +100,7 @@ export function Usage() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-      <ScreenHeader title="Usage & Activity" subtitle="Who's using the ERP" rightSlot={<HeaderAccount size="sm" />} />
+      <ScreenHeader title="Usage & Activity" rightSlot={<HeaderAccount size="sm" />} />
       <FilterChips chips={RANGE_CHIPS} active={range} onChange={setRange} />
 
       {scopeLabel ? (

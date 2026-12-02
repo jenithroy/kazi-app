@@ -282,7 +282,7 @@ export function BudgetRequirements() {
   if (view === 'detail' && tab === 'requirements' && selected) {
     return (
       <ViewSwap viewKey="requirement" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
-        <ScreenHeader title={selected.item} subtitle={`${selected.ref} · ${selected.cat}`} onBack={backToList} />
+        <ScreenHeader title={selected.item} onBack={backToList} />
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           <DetailView
             item={selected}
@@ -299,7 +299,7 @@ export function BudgetRequirements() {
   if (view === 'detail' && tab === 'requests' && selectedRequest) {
     return (
       <ViewSwap viewKey="request" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
-        <ScreenHeader title={selectedRequest.title} subtitle={`${selectedRequest.ref} · ${selectedRequest.category}`} onBack={backToList} />
+        <ScreenHeader title={selectedRequest.title} onBack={backToList} />
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           <RequestDetailView
             item={selectedRequest}
@@ -317,7 +317,6 @@ export function BudgetRequirements() {
     <ViewSwap viewKey="list" order={BUDGET_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Budget & Requirements"
-        subtitle={`${pendingRequests.length + pendingReqs.length} awaiting a decision`}
       />
 
       <View style={styles.tabsWrap}>

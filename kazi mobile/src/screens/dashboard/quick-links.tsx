@@ -48,7 +48,6 @@ export function QuickLinks({ sections }: QuickLinksProps) {
         </View>
         <View style={styles.textWrap}>
           <Text style={[styles.label, { color: theme.textPrimary }]}>Jump to</Text>
-          <Text style={[styles.sub, { color: theme.textSecondary }]}>Any page you can open</Text>
         </View>
         <View style={styles.chevron}>
           <Icon name="chevron-right" size={16} color={theme.textSecondary} />
@@ -84,10 +83,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.semibold,
     fontSize: 14,
     lineHeight: 18,
-  },
-  sub: {
-    fontSize: 11.5,
-    lineHeight: 15,
   },
   chevron: {
     height: 20,

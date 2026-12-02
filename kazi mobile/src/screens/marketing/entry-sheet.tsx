@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -19,8 +20,12 @@ export interface EntrySheetProps {
   onDelete: () => void;
 }
 
-export function EntrySheet({ visible, mode, draft, onClose, onChange, onSave, onDelete }: EntrySheetProps) {
+export function EntrySheet({ visible, mode, draft: liveDraft, onClose, onChange, onSave, onDelete }: EntrySheetProps) {
   const theme = useTheme();
+  // Closing clears `liveDraft` at once; the last one stays on screen while the menu slides away.
+  const [kept, setKept] = useState(liveDraft);
+  if (liveDraft && liveDraft !== kept) setKept(liveDraft);
+  const draft = liveDraft ?? kept;
   if (!draft) return null;
 
   const daysInMonth = new Date(draft.y, draft.m + 1, 0).getDate();

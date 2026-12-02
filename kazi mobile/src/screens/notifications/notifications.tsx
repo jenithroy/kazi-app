@@ -76,16 +76,17 @@ export function Notifications() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Notifications"
-        subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
         rightSlot={
-          unreadCount > 0 ? (
-            <Pressable onPress={markAllRead} hitSlop={8}>
-              <Text style={[styles.markAll, { color: theme.accentDeep }]}>Mark all read</Text>
-            </Pressable>
-          ) : null
+          <View style={styles.headerActions}>
+            {unreadCount > 0 ? (
+              <Pressable onPress={markAllRead} hitSlop={8}>
+                <Text style={[styles.markAll, { color: theme.accentDeep }]}>Mark all read</Text>
+              </Pressable>
+            ) : null}
+            <FilterChips active={filter} onPick={setFilter} unreadCount={unreadCount} />
+          </View>
         }
       />
-      <FilterChips active={filter} onPick={setFilter} unreadCount={unreadCount} />
 
       {loading ? (
         <View style={styles.center}>
@@ -142,8 +143,9 @@ export function Notifications() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  // 20 at the sides, like the header and the filter chips above it (it was 16, so the list stood wider than everything else).
-  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 18 },
+  // 20 at the sides, like the header above it (it was 16, so the list stood wider than everything else).
+  content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40, gap: 18 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   markAll: { fontFamily: fontFamily.semibold, fontSize: 12.5 },
   group: { gap: 8 },
   groupLabel: {

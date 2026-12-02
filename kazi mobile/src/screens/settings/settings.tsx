@@ -24,7 +24,7 @@ export function Settings() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-      <ScreenHeader title="Settings" subtitle="Appearance · currency · dates · haptics" />
+      <ScreenHeader title="Settings" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <AppearanceCard />
         <CurrencyCard />

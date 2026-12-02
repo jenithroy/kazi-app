@@ -1,5 +1,6 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { DateField } from '@/components/ui/date-field';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/theme/theme-provider';
@@ -255,7 +256,11 @@ export function TechPackEditor({
                 </View>
                 {gridEditable ? (
                   <Pressable
-                    onPress={() => onChange({ measurements: draft.measurements.filter((_, i) => i !== index) })}
+                    onPress={() =>
+                      askConfirm({ title: 'Remove this measurement?', body: 'It is taken off the record when you save.', confirmLabel: 'Remove' }, () =>
+                        onChange({ measurements: draft.measurements.filter((_, i) => i !== index) }),
+                      )
+                    }
                     hitSlop={8}
                     style={styles.rowRemove}
                   >
@@ -328,7 +333,11 @@ export function TechPackEditor({
                 </View>
                 {editable && draft.fabrics.length > 1 ? (
                   <Pressable
-                    onPress={() => onChange({ fabrics: draft.fabrics.filter((_, i) => i !== index) })}
+                    onPress={() =>
+                      askConfirm({ title: 'Remove this fabric?', body: 'It is taken off the record when you save.', confirmLabel: 'Remove' }, () =>
+                        onChange({ fabrics: draft.fabrics.filter((_, i) => i !== index) }),
+                      )
+                    }
                     hitSlop={8}
                     style={styles.rowRemove}
                   >

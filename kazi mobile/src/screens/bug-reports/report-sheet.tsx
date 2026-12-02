@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import type { BugReportDraft } from '@/data/bug-reports/types';
 
@@ -12,7 +13,11 @@ export interface ReportSheetProps {
 }
 
 /** The bug report form in a sheet, for the Bug Report page. */
-export function ReportSheet({ visible, draft, onClose, onChange, onSubmit }: ReportSheetProps) {
+export function ReportSheet({ visible, draft: liveDraft, onClose, onChange, onSubmit }: ReportSheetProps) {
+  // Closing clears `liveDraft` at once; the last one stays on screen while the menu slides away.
+  const [kept, setKept] = useState(liveDraft);
+  if (liveDraft && liveDraft !== kept) setKept(liveDraft);
+  const draft = liveDraft ?? kept;
   if (!draft) return null;
 
   return (

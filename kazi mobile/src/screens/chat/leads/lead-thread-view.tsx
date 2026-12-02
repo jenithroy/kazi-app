@@ -75,7 +75,6 @@ export function LeadThreadView({
       <Animated.View entering={FadeIn.duration(180)} style={styles.flex}>
         <ScreenHeader
           title={title}
-          subtitle={lead.platform === 'instagram' ? 'Instagram' : 'Messenger'}
           onBack={onBack}
           rightSlot={
             <Pressable

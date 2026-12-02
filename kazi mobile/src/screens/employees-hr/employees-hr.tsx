@@ -448,7 +448,7 @@ export function EmployeesHR() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-      <ScreenHeader title="Employees" subtitle={`${employees.length} on roll · Balaju plant`} rightSlot={<HeaderAccount />} />
+      <ScreenHeader title="Employees" rightSlot={<HeaderAccount />} />
       <TabsHeader view={view} onChange={setView} showPayroll={canViewPayroll} />
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>

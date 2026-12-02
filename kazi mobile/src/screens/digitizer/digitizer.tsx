@@ -56,7 +56,7 @@ function DigitizerScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-      <ScreenHeader title="Embroidery" subtitle={d.view ? d.view.name : 'A picture or text, made into a machine file'} />
+      <ScreenHeader title="Embroidery" />
 
       <View style={styles.stage}>
         <PreviewStage

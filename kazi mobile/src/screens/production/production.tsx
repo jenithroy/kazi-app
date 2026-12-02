@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 
 import { useAuth } from '@/auth/auth-context';
 import { useToast } from '@/components/toast/toast-provider';
+import { askConfirm } from '@/components/ui/ask-confirm';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { PermissionNotice } from '@/components/ui/permission-notice';
@@ -16,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { StatusPill, type StatusKind } from '@/components/ui/status-pill';
 import { useTheme } from '@/theme/theme-provider';
 import * as haptics from '@/lib/haptics';
-import { fontFamily } from '@/theme';
+import { fontFamily, radii } from '@/theme';
 import {
   useAddOrder,
   useAddOrderNote,
@@ -29,7 +32,7 @@ import {
 } from '@/data/sales/hooks';
 import { STAGES, STAGE_IDS, nextOrderRef, shipDays, shipLabel, stageById } from '@/data/sales/mock';
 import type { Embellishment, Order, OrderDraft, OrderStatus, OrdersFilter, StageId } from '@/data/sales/types';
-import { groupOf, isOpen, priorityOf } from '@/data/sales/utils';
+import { groupOf, priorityOf } from '@/data/sales/utils';
 import { useMoneySignature } from '@/lib/money';
 
 import { OrderDetail } from './order-detail';
@@ -99,7 +102,7 @@ export function Production() {
   const toast = useToast();
   const { can, profile } = useAuth();
   const canEdit = can('order-management');
-  const { isOwnTab, showBack, bottomInset } = useModulePresentation('order-management');
+  const { showBack, bottomInset } = useModulePresentation('order-management');
 
   const ordersQuery = useOrders();
   const { data: orders } = ordersQuery;
@@ -115,20 +118,42 @@ export function Production() {
   const [sheetMode, setSheetMode] = useState<'new' | 'edit' | null>(null);
   const [draft, setDraft] = useState<OrderDraft | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Keyed on the open order: the detail body sits at the same place in the
-  // tree as the list, so React hands it the same ScrollView — and with it the
-  // offset the list was left at.
-  const scrollRef = useScrollTop(selectedId ?? 'list');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const scrollRef = useScrollTop('list');
+  // The order last open, so the menu keeps its content while it slides away.
+  const [lastSelected, setLastSelected] = useState<Order | null>(null);
+
+  // The order menu shows one panel at a time: the details, or the edit form.
+  const panel: 'detail' | 'edit' = sheetMode === 'edit' && selectedId ? 'edit' : 'detail';
+  const menuScroll = useRef<ScrollView | null>(null);
+  // Where the details were scrolled to, so going back lands in the same place.
+  const detailOffset = useRef(0);
+  const restoreOffset = useRef<number | null>(null);
+  const panelRef = useRef<'detail' | 'edit'>('detail');
+  // Which way the next panel slides in: from the right going into the form, from the left coming back.
+  const [wentDeeper, setWentDeeper] = useState(false);
+  if (panel !== 'detail' && !wentDeeper) setWentDeeper(true);
+  if (!selectedId && wentDeeper) setWentDeeper(false);
+  useEffect(() => {
+    panelRef.current = panel;
+  });
+  useEffect(() => {
+    if (panel !== 'detail') {
+      restoreOffset.current = detailOffset.current;
+      menuScroll.current?.scrollTo({ y: 0, animated: false });
+      return;
+    }
+    if (restoreOffset.current === null) return;
+    const timer = setTimeout(() => {
+      menuScroll.current?.scrollTo({ y: restoreOffset.current ?? 0, animated: false });
+      restoreOffset.current = null;
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [panel]);
 
   // The order detail is a view inside this route, not a route of its own, so
   // system back has to be told to close it. The sheets are `Modal`s and take
   // their own back press before it ever reaches here.
   useBackHandler(() => {
-    if (confirmDelete) {
-      setConfirmDelete(false);
-      return true;
-    }
     if (selectedId) {
       setSelectedId(null);
       return true;
@@ -139,12 +164,10 @@ export function Production() {
   if (isBlocked(ordersQuery) || !orders) return <ScreenGate queries={[ordersQuery]} header={<ScreenHeader title="Production" showBack={showBack} />} />;
 
   const selected = orders.find((o) => o.id === selectedId) ?? null;
-  const openCount = orders.filter(isOpen).length;
 
   const patchDraft = (patch: Partial<OrderDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   const openOrder = (id: string) => {
-    setConfirmDelete(false);
     setSelectedId(id);
   };
 
@@ -250,11 +273,11 @@ export function Production() {
 
   // No Undo here, unlike the other mutations: `restoreOrders` only rewinds the
   // local cache, and the row is already gone from Postgres. Offering the button
-  // would be a lie. The detail screen asks for confirmation instead.
+  // would be a lie. The Delete button asks for confirmation first.
   const handleDelete = (order: Order) => {
     haptics.committed();
     deleteOrder.mutate(order.id);
-    setConfirmDelete(false);
+    closeSheet();
     setSelectedId(null);
     toast.show({ message: `${order.ref} deleted`, tone: 'bad' });
   };
@@ -267,69 +290,108 @@ export function Production() {
     });
   };
 
-  // ---- Detail ------------------------------------------------------------
+  // ---- Detail menu -------------------------------------------------------
 
-  if (selected) {
-    const pill = STATUS_PILL[selected.status];
-    return (
-      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-        <ScreenHeader
-          title={selected.customer}
-          subtitle={`${selected.ref} · ${selected.product}`}
-          onBack={() => {
-            setConfirmDelete(false);
-            setSelectedId(null);
-          }}
-          rightSlot={<StatusPill status={pill.kind} label={pill.label} />}
-        />
-        <ScrollView ref={scrollRef} contentContainerStyle={[styles.detailContent, { paddingBottom: 120 + bottomInset }]}>
-          <PermissionNotice section="order-management" />
-          <OrderDetail
-            order={selected}
-            canEdit={canEdit}
-            onAdvance={() => moveOrder(selected, 1)}
-            onReverse={() => moveOrder(selected, -1)}
-            onHold={() => changeStatus(selected, 'on-hold', `${selected.ref} on hold`)}
-            onResume={() => changeStatus(selected, 'active', `${selected.ref} resumed`)}
-            onEmbellishments={(next: Embellishment[]) =>
-              setEmbellishments.mutate({ id: selected.id, embellishments: next })
-            }
-            onAddNote={(body) => addOrderNote(selected, body)}
-          />
-        </ScrollView>
+  // The order opens as a menu over the list, so the list keeps its place behind it.
+  if (selected && selected !== lastSelected) setLastSelected(selected);
+  const shown = selected ?? lastSelected;
+  const pill = shown ? STATUS_PILL[shown.status] : null;
+  const closeDetail = () => {
+    closeSheet();
+    setSelectedId(null);
+    detailOffset.current = 0;
+    restoreOffset.current = null;
+  };
+  const backToDetail = () => {
+    if (panel === 'edit') closeSheet();
+  };
+  const entering = panel !== 'detail' ? SlideInRight.duration(240) : wentDeeper ? SlideInLeft.duration(240) : undefined;
+  // The buttons float over the content, so each one sits on a solid backing.
+  const floating = (label: string, variant: 'secondary' | 'dangerOutline', onPress: () => void) => (
+    <View key={label} style={[styles.floatingButton, { backgroundColor: theme.surfaceRaised, boxShadow: theme.shadows.floating }]}>
+      <Button label={label} variant={variant} onPress={onPress} fullWidth />
+    </View>
+  );
 
-        {/* Two buttons, always reachable. Moving the order lives up in the
-            "Now at" card; this bar is only for acting on the record. */}
-        {canEdit ? (
-          <View
-            style={[
-              styles.footerBar,
-              {
-                // Pushed, the bar runs down to the edge of the display and pads for the gesture area. In a tab the floating dock
-                // lies over the bottom, so the bar stops above it: a bar that ran on underneath would be a band behind the dock.
-                bottom: isOwnTab ? bottomInset : 0,
-                paddingBottom: isOwnTab ? 14 : 14 + bottomInset,
-              },
-            ]}
-          >
-            {confirmDelete ? (
-              <>
-                <Button label="Keep it" variant="secondary" onPress={() => setConfirmDelete(false)} style={styles.flex1} />
-                <Button label="Delete for good" variant="danger" onPress={() => handleDelete(selected)} style={styles.flex1} />
-              </>
-            ) : (
-              <>
-                <Button label="Edit order" variant="secondary" onPress={() => openEdit(selected)} style={styles.flex1} />
-                <Button label="Delete" variant="dangerOutline" onPress={() => setConfirmDelete(true)} style={styles.flex1} />
-              </>
+  const header =
+    !shown || !pill ? null : panel === 'detail' ? (
+      <Animated.View key="head-detail" entering={entering} style={styles.sheetHead}>
+        <View style={styles.flex1}>
+          <Text style={[styles.sheetTitle, { color: theme.textPrimary }]} numberOfLines={1}>
+            {shown.customer}
+          </Text>
+          <Text style={[styles.sheetSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
+            {`${shown.ref} · ${shown.product}`}
+          </Text>
+        </View>
+        <StatusPill status={pill.kind} label={pill.label} />
+      </Animated.View>
+    ) : (
+      <Animated.View key={`head-${panel}`} entering={entering} style={styles.panelHead}>
+        <Pressable onPress={backToDetail} accessibilityRole="button" style={styles.backRow} hitSlop={8}>
+          <Icon name="chevron-left" size={18} color={theme.textPrimary} />
+          <Text style={[styles.backLabel, { color: theme.textPrimary }]}>Order</Text>
+        </Pressable>
+        <Text style={[styles.sheetTitle, { color: theme.textPrimary }]}>{`Edit ${shown.ref}`}</Text>
+      </Animated.View>
+    );
+
+  const body = !shown ? null : panel === 'edit' ? (
+    <OrderSheet embedded visible mode="edit" draft={draft} onClose={closeSheet} onChange={patchDraft} onSave={handleSave} />
+  ) : (
+    <View style={[styles.sheetBody, canEdit && styles.clearOfButtons]}>
+      <PermissionNotice section="order-management" />
+      <OrderDetail
+        key={shown.id}
+        order={shown}
+        canEdit={canEdit}
+        onAdvance={() => moveOrder(shown, 1)}
+        onReverse={() => moveOrder(shown, -1)}
+        onHold={() => changeStatus(shown, 'on-hold', `${shown.ref} on hold`)}
+        onResume={() => changeStatus(shown, 'active', `${shown.ref} resumed`)}
+        onEmbellishments={(next: Embellishment[]) => setEmbellishments.mutate({ id: shown.id, embellishments: next })}
+        onAddNote={(text) => addOrderNote(shown, text)}
+      />
+    </View>
+  );
+
+  const detailMenu = (
+    <BottomSheet
+      visible={!!selected}
+      onClose={closeDetail}
+      title={shown ? shown.ref : 'Order'}
+      maxHeight={720}
+      scrollRef={menuScroll}
+      onScrollOffset={(y) => {
+        if (panelRef.current === 'detail' && restoreOffset.current === null) detailOffset.current = y;
+      }}
+      onBackPress={() => {
+        if (panel === 'detail') return false;
+        backToDetail();
+        return true;
+      }}
+      pinned={header}
+      overlay={
+        shown && canEdit && panel === 'detail' ? (
+          <View style={[styles.sheetActions, { width: Dimensions.get('window').width - 44 }]}>
+            {floating('Edit order', 'secondary', () => openEdit(shown))}
+            {floating('Delete', 'dangerOutline', () =>
+              askConfirm(
+                { title: `Delete ${shown.ref}?`, body: `The order for ${shown.customer} is removed from the web app too. This can't be undone.` },
+                () => handleDelete(shown),
+              ),
             )}
           </View>
-        ) : null}
-
-        <OrderSheet visible={!!sheetMode} mode={sheetMode} draft={draft} onClose={closeSheet} onChange={patchDraft} onSave={handleSave} />
-      </View>
-    );
-  }
+        ) : undefined
+      }
+    >
+      {shown ? (
+        <Animated.View key={`body-${panel}`} entering={entering}>
+          {body}
+        </Animated.View>
+      ) : null}
+    </BottomSheet>
+  );
 
   // ---- List --------------------------------------------------------------
 
@@ -366,7 +428,6 @@ export function Production() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Production"
-        subtitle={`${openCount} order${openCount === 1 ? '' : 's'} in the pipeline`}
         showBack={showBack}
       />
 
@@ -410,7 +471,9 @@ export function Production() {
         </Pressable>
       ) : null}
 
-      <OrderSheet visible={!!sheetMode} mode={sheetMode} draft={draft} onClose={closeSheet} onChange={patchDraft} onSave={handleSave} />
+      {detailMenu}
+      {/* The form on its own sheet is for a new order; editing happens inside the order menu. */}
+      <OrderSheet visible={sheetMode === 'new'} mode={sheetMode} draft={draft} onClose={closeSheet} onChange={patchDraft} onSave={handleSave} />
     </View>
   );
 }
@@ -419,20 +482,17 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   flex1: { flex: 1 },
   content: { padding: 20, paddingTop: 12, paddingBottom: 110, gap: 12 },
-  // Clears the sticky footer so the last card isn't trapped underneath it.
-  detailContent: { padding: 20, paddingTop: 12, paddingBottom: 120, gap: 12 },
-  footerBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 14,
-    // No background or rule: the two buttons float over the content, which keeps its own bottom padding clear of them.
-  },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sheetTitle: { fontFamily: fontFamily.semibold, fontSize: 18 },
+  sheetSubtitle: { fontSize: 12.5, marginTop: 2 },
+  sheetBody: { gap: 12 },
+  // The two buttons float over the foot of the menu, so the last card keeps clear of them.
+  clearOfButtons: { paddingBottom: 48 },
+  floatingButton: { flex: 1, borderRadius: radii.md },
+  panelHead: { gap: 8 },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  backLabel: { fontFamily: fontFamily.medium, fontSize: 13 },
+  sheetActions: { flexDirection: 'row', gap: 10 },
   fab: {
     position: 'absolute',
     right: 20,

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Icon } from '@/components/ui/icon';
 import { TextField } from '@/components/ui/text-field';
@@ -164,7 +165,11 @@ export function AddSheet({ visible, draft, who, onClose, onChange, onSubmit }: A
       </View>
 
       <Pressable
-        onPress={() => onChange({ quote: !draft.quote })}
+        onPress={() =>
+          draft.quote
+            ? askConfirm({ title: 'Remove the quotation?', body: 'You can attach it again.', confirmLabel: 'Remove' }, () => onChange({ quote: false }))
+            : onChange({ quote: true })
+        }
         style={[styles.quoteZone, { backgroundColor: draft.quote ? theme.accentWash : theme.surfaceRaised, borderColor: draft.quote ? theme.accent : theme.border }]}
       >
         <View style={[styles.quoteIcon, { backgroundColor: theme.accentWash }]}>

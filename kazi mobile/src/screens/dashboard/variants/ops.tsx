@@ -39,7 +39,7 @@ export function OpsDashboard() {
       <KpiRow kpis={data.kpis} canView={canView} />
 
       {canView('order-management') ? (
-        <Pressable onPress={() => router.push('/production')} style={pressStyle}>
+        <Pressable onPress={() => router.push('/module/production')} style={pressStyle}>
           <OrdersByStageCard stages={data.stages} total={data.activeOrdersTotal} />
         </Pressable>
       ) : null}
@@ -50,7 +50,7 @@ export function OpsDashboard() {
         <DashboardCard
           title="Task board"
           meta={`${data.openTasksTotal + data.taskBoard.done} tasks`}
-          onPress={() => router.push('/tasks')}
+          onPress={() => router.push('/module/tasks')}
         >
           <View style={styles.statGrid}>
             {TASK_COLS.map((col) => (
@@ -69,7 +69,7 @@ export function OpsDashboard() {
         <DashboardCard
           title="Inventory alerts"
           meta={`${data.lowStock.length} below reorder`}
-          onPress={() => router.push('/inventory')}
+          onPress={() => router.push('/module/inventory')}
         >
           {data.lowStock.length === 0 ? (
             <EmptyState icon="check" title="All stocked" message="Nothing below its reorder level." />

@@ -11,7 +11,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { TabStrip } from '@/components/ui/tab-strip';
 import * as api from '@/data/reddit-leads/api';
 import { useLeadEmails, useRedditCache, useRedditLeads, useRedditSettings } from '@/data/reddit-leads/hooks';
-import { checkLine, NOT_SET_UP, plural, tableMissing, timeAgo } from '@/data/reddit-leads/rules';
+import { NOT_SET_UP, plural, tableMissing, timeAgo } from '@/data/reddit-leads/rules';
 import type { SettingsDraft } from '@/data/reddit-leads/types';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -116,14 +116,6 @@ export function RedditLeadsScreen() {
   const emails = emailsQuery.data ?? [];
   const settings = settingsQuery.data ?? null;
   const emailsLost = emailsQuery.isError && emailsQuery.data === undefined;
-  const settingsLost = settingsQuery.isError && settingsQuery.data === undefined;
-  const subs = settings?.subreddits.length ?? 0;
-  const subtitle = [
-    settingsLost ? "Couldn't read the settings" : subs ? `${subs} ${plural(subs, 'subreddit')}` : 'No subreddits set',
-    settingsLost ? '' : checking ? 'Checking…' : checkLine(settings, now),
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   const notify = (tone: NoticeTone, text: string) => setNotice(text ? { tone, text } : null);
 
@@ -201,7 +193,6 @@ export function RedditLeadsScreen() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Reddit leads"
-        subtitle={subtitle}
         rightSlot={
           <View style={styles.headActions}>
             <HeaderButton

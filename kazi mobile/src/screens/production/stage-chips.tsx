@@ -1,4 +1,7 @@
-import { FilterChips } from '@/components/ui/filter-chips';
+import { useState } from 'react';
+
+import { OptionSheet } from '@/components/ui/option-sheet';
+import { SwitcherButton } from '@/components/ui/switcher-button';
 import type { OrdersFilter } from '@/data/sales/types';
 
 export interface StageChipsProps {
@@ -7,7 +10,15 @@ export interface StageChipsProps {
   onChange: (f: OrdersFilter) => void;
 }
 
-/** Stage filter for the pipeline: a Filter button that opens the stage list, not a sideways row of pills. */
+/** Stage filter for the pipeline: the same bar as Finance's Section picker, opening the stage list. */
 export function StageChips({ filters, active, onChange }: StageChipsProps) {
-  return <FilterChips label="Stage" chips={filters} active={active} onChange={onChange} />;
+  const [open, setOpen] = useState(false);
+  const current = filters.find((f) => f.id === active) ?? filters[0];
+
+  return (
+    <>
+      <SwitcherButton label="Stage" value={current.label} count={current.count} onPress={() => setOpen(true)} />
+      <OptionSheet visible={open} onClose={() => setOpen(false)} title="Stage" options={filters} active={active} onSelect={onChange} />
+    </>
+  );
 }

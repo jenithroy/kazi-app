@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/bottom-sheet';
@@ -21,8 +22,13 @@ function fullDate(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-export function DetailSheet({ report, canEdit, onClose, onAdvance, onReopen }: DetailSheetProps) {
+export function DetailSheet({ report: liveReport, canEdit, onClose, onAdvance, onReopen }: DetailSheetProps) {
   const theme = useTheme();
+  // Closing clears `liveReport` at once; the last one stays on screen while the menu slides away.
+  const [kept, setKept] = useState(liveReport);
+  if (liveReport && liveReport !== kept) setKept(liveReport);
+  const report = liveReport ?? kept;
+  const open = !!liveReport;
   if (!report) return null;
 
   const sev = SEVERITY_META[report.severity];
@@ -39,7 +45,7 @@ export function DetailSheet({ report, canEdit, onClose, onAdvance, onReopen }: D
   ];
 
   return (
-    <BottomSheet visible={!!report} onClose={onClose} title={report.ref}>
+    <BottomSheet visible={open} onClose={onClose} title={report.ref}>
       <View style={styles.headRow}>
         <View style={[styles.sevDot, { backgroundColor: sev.dot }]} />
         <Text style={[styles.title, { color: theme.textPrimary }]}>{report.title}</Text>

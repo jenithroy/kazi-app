@@ -80,10 +80,14 @@ export function CommitDetailSheet({ commit, onClose }: CommitDetailSheetProps) {
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.value) * OFF_SCREEN }] }));
 
-  if (!mounted || !commit) return null;
+  // Closing clears `commit` at once; the last one stays on screen while the menu slides away.
+  const [kept, setKept] = useState(commit);
+  if (commit && commit !== kept) setKept(commit);
+  const shown = commit ?? kept;
+  if (!mounted || !shown) return null;
 
-  const palette = typePalette(theme, commit.type);
-  const dateLabel = new Date(commit.date).toLocaleString('en-GB', {
+  const palette = typePalette(theme, shown.type);
+  const dateLabel = new Date(shown.date).toLocaleString('en-GB', {
     weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
 
@@ -104,12 +108,12 @@ export function CommitDetailSheet({ commit, onClose }: CommitDetailSheetProps) {
                 <View style={styles.headerText}>
                   <View style={styles.headerTop}>
                     <View style={[styles.tag, { backgroundColor: palette.bg }]}>
-                      <Text style={[styles.tagLabel, { color: palette.fg }]}>{commit.type}</Text>
+                      <Text style={[styles.tagLabel, { color: palette.fg }]}>{shown.type}</Text>
                     </View>
-                    {commit.scope ? <Text style={[styles.headerScope, { color: theme.textSecondary }]}>{commit.scope}</Text> : null}
-                    <Text style={[styles.headerSha, { color: theme.textSecondary }]}>{commit.shortSha}</Text>
+                    {shown.scope ? <Text style={[styles.headerScope, { color: theme.textSecondary }]}>{shown.scope}</Text> : null}
+                    <Text style={[styles.headerSha, { color: theme.textSecondary }]}>{shown.shortSha}</Text>
                   </View>
-                  <Text style={[styles.title, { color: theme.textPrimary }]}>{commit.subject}</Text>
+                  <Text style={[styles.title, { color: theme.textPrimary }]}>{shown.subject}</Text>
                 </View>
                 <Pressable onPress={onClose} style={[styles.closeButton, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <Icon name="x" size={16} color={theme.textPrimary} />
@@ -118,23 +122,23 @@ export function CommitDetailSheet({ commit, onClose }: CommitDetailSheetProps) {
             </GestureDetector>
 
             <ScrollView contentContainerStyle={styles.content}>
-              {commit.body ? (
+              {shown.body ? (
                 <View style={[styles.bodyCard, { backgroundColor: theme.surface }]}>
-                  <Text style={[styles.bodyText, { color: theme.textPrimary }]}>{commit.body}</Text>
+                  <Text style={[styles.bodyText, { color: theme.textPrimary }]}>{shown.body}</Text>
                 </View>
               ) : null}
 
               <View style={[styles.infoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <InfoRow label="Author" value={commit.authorName} theme={theme} />
-                {commit.authorLogin ? <InfoRow label="GitHub" value={`@${commit.authorLogin}`} theme={theme} /> : null}
+                <InfoRow label="Author" value={shown.authorName} theme={theme} />
+                {shown.authorLogin ? <InfoRow label="GitHub" value={`@${shown.authorLogin}`} theme={theme} /> : null}
                 <InfoRow label="Date" value={dateLabel} theme={theme} />
-                <InfoRow label="SHA" value={commit.shortSha} theme={theme} mono />
+                <InfoRow label="SHA" value={shown.shortSha} theme={theme} mono />
               </View>
             </ScrollView>
 
             <View style={[styles.footer, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
               <Button label="Close" variant="secondary" onPress={onClose} style={styles.closeFooterButton} />
-              <Button label="View on GitHub" variant="primary" onPress={() => Linking.openURL(commit.url)} style={styles.openButton} />
+              <Button label="View on GitHub" variant="primary" onPress={() => Linking.openURL(shown.url)} style={styles.openButton} />
             </View>
           </Animated.View>
         </View>

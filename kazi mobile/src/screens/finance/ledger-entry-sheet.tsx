@@ -1,3 +1,4 @@
+import { useState } from 'react';
 /**
  * Edit one Cash/Bank ledger row in place — the mobile form of the reference
  * `Finance.jsx` ledger tab, where clicking a row turns Particulars and the
@@ -45,9 +46,13 @@ export interface LedgerEntrySheetProps {
   onSave: () => void;
 }
 
-export function LedgerEntrySheet({ visible, draft, canEdit, onChange, onClose, onSave }: LedgerEntrySheetProps) {
+export function LedgerEntrySheet({ visible, draft: liveDraft, canEdit, onChange, onClose, onSave }: LedgerEntrySheetProps) {
   const theme = useTheme();
   const dateText = useDateText();
+  // Closing clears `liveDraft` at once; the last one stays on screen while the menu slides away.
+  const [kept, setKept] = useState(liveDraft);
+  if (liveDraft && liveDraft !== kept) setKept(liveDraft);
+  const draft = liveDraft ?? kept;
   if (!draft) return null;
 
   const amount = parseInt(draft.amount.replace(/[^0-9]/g, ''), 10) || 0;

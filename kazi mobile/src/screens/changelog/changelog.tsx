@@ -44,7 +44,7 @@ export function Changelog() {
     const privateRepo = (error as Error)?.message === 'PRIVATE_REPO';
     return (
       <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-        <ScreenHeader title="Changelog" subtitle="Commit history" />
+        <ScreenHeader title="Changelog" />
         <View style={styles.errorWrap}>
           <EmptyState
             icon={privateRepo ? 'lock' : 'wifi-off'}
@@ -65,7 +65,6 @@ export function Changelog() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Changelog"
-        subtitle={`${commits.length} commits · ${days.length} days`}
         rightSlot={<HeaderAccount size="sm" />}
       />
       <FilterChipsBar filters={filters} active={filter} onPick={setFilter} />

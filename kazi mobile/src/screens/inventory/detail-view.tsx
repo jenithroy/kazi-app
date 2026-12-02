@@ -53,7 +53,7 @@ export function DetailView({ item, movements, linkedFabric, onBack, onRaisePO, o
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-      <ScreenHeader title={item.name} subtitle={[item.sku, item.supplier].filter(Boolean).join(' · ')} onBack={onBack} />
+      <ScreenHeader title={item.name} onBack={onBack} />
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <Card elevation="hero" style={styles.onHandCard}>

@@ -81,7 +81,6 @@ export function LeadsListView({
     <View style={styles.flex}>
       <ScreenHeader
         title="Leads"
-        subtitle={loading ? 'Loading…' : `${leads.length} lead${leads.length === 1 ? '' : 's'}`}
         onBack={onBack}
         rightSlot={
           // `leading` rather than a wrapper of our own, so search sits in the

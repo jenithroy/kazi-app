@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -141,7 +142,7 @@ function LineMeta({ children }: { children: ReactNode }) {
   return <Text style={[styles.lineMeta, { color: theme.textSecondary }]}>{children}</Text>;
 }
 
-/** A small action next to a line. `sure` is the two-press confirm ("Remove" then "Remove it?"). */
+/** A small action next to a line. `sure` is the red one (Decline). */
 function MiniButton({ label, onPress, tone = 'plain', disabled }: { label: string; onPress: () => void; tone?: 'plain' | 'go' | 'sure'; disabled?: boolean }) {
   const theme = useTheme();
   const bg = tone === 'go' ? theme.accent : tone === 'sure' ? theme.dangerWash : 'transparent';
@@ -204,7 +205,6 @@ export function OvertimeSheet({ visible, onClose, me, canManage, people }: Overt
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
-  const [sure, setSure] = useState<string | null>(null);
   const [declining, setDeclining] = useState<{ id: string; note: string } | null>(null);
   const [picking, setPicking] = useState(false);
   // The times the person has set themselves; null until they do, and then the window follows the end of their normal day.
@@ -224,7 +224,6 @@ export function OvertimeSheet({ visible, onClose, me, canManage, people }: Overt
       setNote('');
       setError('');
       setDone('');
-      setSure(null);
       setDeclining(null);
     }
   }
@@ -329,15 +328,18 @@ export function OvertimeSheet({ visible, onClose, me, canManage, people }: Overt
   }
 
   function removeIt(o: OvertimeDay) {
-    if (sure !== `a${o.id}`) return setSure(`a${o.id}`);
-    setSure(null);
-    void run(() => act.remove.mutateAsync(o.id), `Removed the overtime for ${nameOf(o.personId)} on ${dayLabelOf(o.date)}.`);
+    askConfirm(
+      { title: `Remove the overtime for ${nameOf(o.personId)}?`, body: `${dayLabelOf(o.date)}, ${o.from} to ${o.until}.`, confirmLabel: 'Remove' },
+      () => {
+        void run(() => act.remove.mutateAsync(o.id), `Removed the overtime for ${nameOf(o.personId)} on ${dayLabelOf(o.date)}.`);
+      },
+    );
   }
 
   function withdraw(r: OvertimeRequest) {
-    if (sure !== `r${r.id}`) return setSure(`r${r.id}`);
-    setSure(null);
-    void run(() => act.withdraw.mutateAsync(r.id), `Withdrew the request for ${dayLabelOf(r.date)}.`, true);
+    askConfirm({ title: 'Withdraw this request?', body: `Overtime on ${dayLabelOf(r.date)}.`, confirmLabel: 'Withdraw' }, () => {
+      void run(() => act.withdraw.mutateAsync(r.id), `Withdrew the request for ${dayLabelOf(r.date)}.`, true);
+    });
   }
 
   // Ask again after a decline: the same words in the form, ready to send.
@@ -354,7 +356,7 @@ export function OvertimeSheet({ visible, onClose, me, canManage, people }: Overt
       key={o.id}
       title={nameOf(o.personId)}
       actions={
-        canManage ? <MiniButton label={sure === `a${o.id}` ? 'Remove it?' : 'Remove'} tone={sure === `a${o.id}` ? 'sure' : 'plain'} onPress={() => removeIt(o)} disabled={busy} /> : null
+        canManage ? <MiniButton label="Remove" onPress={() => removeIt(o)} disabled={busy} /> : null
       }
     >
       <LineMeta>
@@ -406,7 +408,7 @@ export function OvertimeSheet({ visible, onClose, me, canManage, people }: Overt
         title={`${dayLabelOf(i.date)} · ${times}`}
         actions={
           r && i.state === 'waiting' ? (
-            <MiniButton label={sure === `r${r.id}` ? 'Withdraw it?' : 'Withdraw'} tone={sure === `r${r.id}` ? 'sure' : 'plain'} onPress={() => withdraw(r)} disabled={busy} />
+            <MiniButton label="Withdraw" onPress={() => withdraw(r)} disabled={busy} />
           ) : r && (i.state === 'declined' || i.state === 'late') && i.date >= today ? (
             <MiniButton label="Ask again" onPress={() => again(r)} />
           ) : null

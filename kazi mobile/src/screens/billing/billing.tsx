@@ -796,7 +796,6 @@ export function Billing({ focus, autoEdit }: BillingProps = {}) {
     <ViewSwap viewKey="list" order={BILLING_VIEW_ORDER} style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Billing"
-        subtitle={`${region === 'uk' ? 'UK' : 'Nepal'} · All time`}
         showBack={showBack}
         rightSlot={
           <View style={styles.headerRight}>

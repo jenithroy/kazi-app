@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { useToast } from '@/components/toast/toast-provider';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { Icon } from '@/components/ui/icon';
@@ -676,11 +677,6 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
       <ScreenHeader
         showBack={showBack}
         title={materialsOnly ? 'Materials & fabric' : 'Inventory'}
-        subtitle={
-          materialsOnly
-            ? `${fabrics.length} ${fabrics.length === 1 ? 'fabric or trim' : 'fabrics and trims'}`
-            : `${techPacks.length} tech packs · ${stock.length} items`
-        }
       />
 
       {/* Air between the header and the pills. Finance has its KPI strip in
@@ -750,7 +746,7 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
         onClose={() => setAddOpen(false)}
         onChange={patchDraft}
         onUpload={() => setStockPickOpen(true)}
-        onRemoveUpload={handleRemoveUpload}
+        onRemoveUpload={(i) => askConfirm({ title: 'Remove this file?', body: 'It is taken off this new item.', confirmLabel: 'Remove' }, () => handleRemoveUpload(i))}
         onBack={() => setStep((s) => Math.max(s - 1, 1) as 1 | 2 | 3)}
         onNext={handleAddNext}
       />

@@ -8,6 +8,7 @@ import { fontFamily, radii } from '@/theme';
 import { BottomSheet } from './bottom-sheet';
 import { Icon, type IconName } from './icon';
 import { Spinner } from './spinner';
+import { askConfirm } from '@/components/ui/ask-confirm';
 
 /**
  * The form pieces every record editor in the app is built from.
@@ -266,7 +267,7 @@ export function ImageSlot({ label, url, ratio = 1.25, busy = false, editable = t
     <View style={[styles.field, styles.flex1]}>
       <View style={styles.sectionHead}>
         <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>{label}</Text>
-        {url && editable ? <GhostAction label="Remove" onPress={onRemove} tone="danger" /> : null}
+        {url && editable ? <GhostAction label="Remove" onPress={() => askConfirm({ title: 'Remove this photo?', body: 'It is taken off the record when you save.', confirmLabel: 'Remove' }, onRemove)} tone="danger" /> : null}
       </View>
       <Pressable
         // With a picture, tapping looks at it and only the label's Remove /
@@ -325,7 +326,7 @@ export function ImageStrip({
             <Text style={[styles.pageNumText, { color: theme.onDark.text }]}>{index + 1}</Text>
           </View>
           {editable ? (
-            <Pressable onPress={() => onRemove(index)} hitSlop={6} style={[styles.pageX, { backgroundColor: theme.surfaceInverted }]}>
+            <Pressable onPress={() => askConfirm({ title: 'Remove this page?', body: 'It is taken off the record when you save.', confirmLabel: 'Remove' }, () => onRemove(index))} hitSlop={6} style={[styles.pageX, { backgroundColor: theme.surfaceInverted }]}>
               <Icon name="x" size={11} color={theme.onDark.text} />
             </Pressable>
           ) : null}

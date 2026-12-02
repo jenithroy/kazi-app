@@ -59,6 +59,14 @@ export interface BottomSheetProps {
 }
 
 const OFF_SCREEN = 640;
+
+/** The `onClose` of every sheet that is open. */
+const openSheets = new Set<() => void>();
+
+/** Closes every sheet that is open, for a link inside one that leaves for another page: closing only the top one would leave the rest covering it. */
+export function dismissAllSheets() {
+  [...openSheets].forEach((close) => close());
+}
 /** Drag the grabber/header this far down, or flick it fast enough, and letting go closes the sheet instead of springing back. */
 const DRAG_DISMISS_DISTANCE = 100;
 const DRAG_DISMISS_VELOCITY = 800;
@@ -83,6 +91,28 @@ export function BottomSheet({
   const theme = useTheme();
   const ownScrollRef = useRef<ScrollView | null>(null);
   const scroll = scrollRef ?? ownScrollRef;
+  // While it slides away it goes on showing what it last showed. A screen often drops what a menu is about in the same render that
+  // closes it, which emptied the menu and left nothing to see slide down. (Kept in state, changed during render only when
+  // something in it really changed, so it never loops.)
+  const [shown, setShown] = useState({ children, pinned, overlay, headerAccessory, maxHeight });
+  if (
+    visible &&
+    (shown.children !== children || shown.pinned !== pinned || shown.overlay !== overlay || shown.headerAccessory !== headerAccessory || shown.maxHeight !== maxHeight)
+  ) {
+    setShown({ children, pinned, overlay, headerAccessory, maxHeight });
+  }
+  const latestClose = useRef(onClose);
+  useEffect(() => {
+    latestClose.current = onClose;
+  });
+  useEffect(() => {
+    if (!visible) return;
+    const close = () => latestClose.current();
+    openSheets.add(close);
+    return () => {
+      openSheets.delete(close);
+    };
+  }, [visible]);
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(0);
@@ -232,17 +262,17 @@ export function BottomSheet({
             style={[
               sheetStyle,
               styles.sheet,
-              { maxHeight, backgroundColor: theme.surfaceRaised, paddingBottom: insets.bottom, boxShadow: theme.shadows.sheet },
+              { maxHeight: shown.maxHeight, backgroundColor: theme.surfaceRaised, paddingBottom: insets.bottom, boxShadow: theme.shadows.sheet },
             ]}
           >
             {/* The grabber is the only handle: drag it down to close. The sheet also closes on a tap outside it or the Android back button. */}
             <GestureDetector gesture={dragToDismiss}>
               <View style={styles.header}>
                 <View style={[styles.grabber, { backgroundColor: theme.borderStrong }]} />
-                {headerAccessory ? <View style={styles.accessoryRow}>{headerAccessory}</View> : null}
+                {shown.headerAccessory ? <View style={styles.accessoryRow}>{shown.headerAccessory}</View> : null}
               </View>
             </GestureDetector>
-            {pinned ? <View style={[styles.pinned, { borderBottomColor: theme.border }]}>{pinned}</View> : null}
+            {shown.pinned ? <View style={[styles.pinned, { borderBottomColor: theme.border }]}>{shown.pinned}</View> : null}
             <GestureDetector gesture={Gesture.Simultaneous(contentDismiss, nativeScroll)}>
               <ScrollView
                 ref={scroll}
@@ -257,10 +287,10 @@ export function BottomSheet({
                 }}
                 onContentSizeChange={() => onContentSizeChange?.()}
               >
-                {children}
+                {shown.children}
               </ScrollView>
             </GestureDetector>
-            {overlay ? <View style={styles.overlay}>{overlay}</View> : null}
+            {shown.overlay ? <View style={styles.overlay}>{shown.overlay}</View> : null}
           </Animated.View>
         </Animated.View>
       </GestureHandlerRootView>
