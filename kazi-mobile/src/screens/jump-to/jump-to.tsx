@@ -31,7 +31,7 @@ export function JumpTo() {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Jump to" subtitle="Any page you can open" />
+      <ScreenHeader title="Jump to" />
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: 16 + dock }]}>
         {groups.map((group) => (
           <MoreGroup key={group.id} label={group.label}>
@@ -41,7 +41,6 @@ export function JumpTo() {
                 divided={i > 0}
                 icon={m.icon}
                 title={m.label}
-                subtitle={m.blurb}
                 onPressIn={() => prefetchRoute(m.route)}
                 onPress={() => router.push(m.route as never)}
               />

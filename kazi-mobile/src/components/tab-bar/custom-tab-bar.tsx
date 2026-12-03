@@ -80,42 +80,23 @@ interface TabCellProps {
 
 /**
  * One button in the bar. The selected highlight is not drawn here: a single tile in `CustomTabBar` slides between the
- * buttons, so the highlight travels from the tab you left to the tab you tapped. The whole button still dips under the
- * finger, so a press is acknowledged before the screen behind it has begun to change.
+ * buttons, so the highlight travels from the tab you left to the tab you tapped. The icon itself holds still: no dip under
+ * the finger and no lift when its tab is selected.
  */
 function TabCell({ focused, label, Icon, onPress, onPressIn }: TabCellProps) {
   const theme = useTheme();
-  const selected = useSharedValue(focused ? 1 : 0);
-  const pressed = useSharedValue(0);
-
-  useEffect(() => {
-    selected.value = withTiming(focused ? 1 : 0, { duration: duration.fast, easing: easeOut });
-  }, [focused, selected]);
-
-  const contentStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - 0.06 * pressed.value }, { translateY: -1 * selected.value }],
-  }));
-
   const color = focused ? theme.accentWashText : theme.textSecondary;
 
   return (
     <Pressable
       onPress={onPress}
-      onPressIn={() => {
-        pressed.value = withTiming(1, { duration: duration.fast, easing: easeOut });
-        onPressIn?.();
-      }}
-      onPressOut={() => {
-        pressed.value = withTiming(0, { duration: duration.fast, easing: easeOut });
-      }}
+      onPressIn={() => onPressIn?.()}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: focused }}
       style={styles.cell}
     >
-      <Animated.View style={contentStyle}>
-        <Icon size={24} color={color} />
-      </Animated.View>
+      <Icon size={24} color={color} />
     </Pressable>
   );
 }

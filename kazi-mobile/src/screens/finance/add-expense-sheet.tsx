@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { DateField } from '@/components/ui/date-field';
 import { Icon } from '@/components/ui/icon';
@@ -150,7 +151,11 @@ export function AddExpenseSheet({ visible, draft, onClose, onChange, onSave, ban
       </View>
 
       <Pressable
-        onPress={() => onChange({ hasReceipt: !draft.hasReceipt })}
+        onPress={() =>
+          draft.hasReceipt
+            ? askConfirm({ title: 'Remove the VAT bill?', body: 'You can attach it again.', confirmLabel: 'Remove' }, () => onChange({ hasReceipt: false }))
+            : onChange({ hasReceipt: true })
+        }
         style={[styles.receiptRow, { backgroundColor: draft.hasReceipt ? theme.accentWash : theme.surfaceRaised, borderColor: draft.hasReceipt ? theme.accent : theme.border }]}
       >
         <View style={[styles.receiptIcon, { backgroundColor: theme.accentWash }]}>

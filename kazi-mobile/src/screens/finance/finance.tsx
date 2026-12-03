@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuth } from '@/auth/auth-context';
 import { useToast } from '@/components/toast/toast-provider';
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { Icon } from '@/components/ui/icon';
 import { isoDay } from '@/lib/date-display';
 import { BS_MONTHS_EN, bsFromAD, currentFiscalYear } from '@/lib/nepaliDate';
@@ -264,6 +265,18 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   // Two drill-downs and a tab strip, all inside this route. Back unwinds them
   // in the order they were opened before it gives up the screen.
   const homeTab: FinanceTabId = isAccounting ? 'journal' : 'overview';
+  // A link such as a bank notification's (`/finance?tab=bank`) opens that tab, for someone who may open it.
+  const { tab: linkedTab } = useLocalSearchParams<{ tab?: string }>();
+  const mayOpenBank = !isAccounting && financeTab('bank');
+  const linkKey = `${linkedTab ?? ''}:${mayOpenBank}`;
+  const [appliedLink, setAppliedLink] = useState('');
+  if (appliedLink !== linkKey) {
+    setAppliedLink(linkKey);
+    if (linkedTab === 'bank' && mayOpenBank) {
+      setDrill(null);
+      setTab('bank');
+    }
+  }
   useBackHandler(() => {
     if (drill === 'fy-transactions') {
       setDrill('years');
@@ -514,7 +527,8 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     toast.show({ message: `${e.name} marked ${next.toLowerCase()}`, tone: 'ok' });
   };
 
-  const removeExpense = (e: Expense) => {
+  const removeExpense = (e: Expense) => askConfirm({ title: `Delete ${e.name}?`, body: 'It is removed from the web app too.' }, () => removeExpenseNow(e));
+  const removeExpenseNow = (e: Expense) => {
     haptics.committed();
     const beforeExpenses = expenses;
     const beforeBills = vatBills;
@@ -552,7 +566,8 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     toast.show({ message: `VAT bill attached to ${expense.name}`, tone: 'ok' });
   };
 
-  const removeBill = (bill: VatBill) => {
+  const removeBill = (bill: VatBill) => askConfirm({ title: `Delete ${bill.fileName}?`, body: 'It is removed from the web app too.' }, () => removeBillNow(bill));
+  const removeBillNow = (bill: VatBill) => {
     haptics.committed();
     const before = vatBills;
     deleteVatBill.mutate(bill.id);
@@ -616,7 +631,8 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     });
   };
 
-  const removeJournal = () => {
+  const removeJournal = () => askConfirm({ title: 'Delete this journal entry?', body: 'It is removed from the web app too.' }, () => removeJournalNow());
+  const removeJournalNow = () => {
     if (!journalDraft.id) return;
     const before = journal;
     const ref = journal.find((e) => e.id === journalDraft.id)?.reference ?? 'Entry';
@@ -770,7 +786,9 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     });
   };
 
-  const removeBankTx = (tx: (typeof bankTransactions)[number]) => {
+  const removeBankTx = (tx: (typeof bankTransactions)[number]) =>
+    askConfirm({ title: `Delete ${tx.description}?`, body: 'It is removed from the web app too.' }, () => removeBankTxNow(tx));
+  const removeBankTxNow = (tx: (typeof bankTransactions)[number]) => {
     haptics.committed();
     const before = bankTransactions;
     deleteBankTx.mutate(tx.id);
@@ -813,7 +831,9 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
     });
   };
 
-  const handleClearOplCosts = () => {
+  const handleClearOplCosts = () =>
+    askConfirm({ title: `Clear the costs for ${oplOrder?.ref ?? 'this order'}?`, body: 'It is removed from the web app too.', confirmLabel: 'Clear' }, () => handleClearOplCostsNow());
+  const handleClearOplCostsNow = () => {
     if (!oplOrderId) return;
     const before = orderCosts;
     const ref = oplOrder?.ref ?? 'Order';
@@ -830,7 +850,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
   if (drill === 'years') {
     return (
       <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-        <ScreenHeader title="Browse by fiscal year" subtitle="Shrawan – Ashad · Nepal" onBack={() => setDrill(null)} />
+        <ScreenHeader title="Browse by fiscal year" onBack={() => setDrill(null)} />
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           <YearsView
             years={fiscalYears}
@@ -850,7 +870,6 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
       <View style={[styles.flex, { backgroundColor: theme.screen }]}>
         <ScreenHeader
           title={year?.label ?? ''}
-          subtitle={year ? `${year.records.toLocaleString()} records · net ${money(year.net)}` : ''}
           onBack={() => setDrill('years')}
           rightSlot={
             <Pressable
@@ -891,7 +910,6 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
       <ScreenHeader
         showBack={showBack}
         title={isAccounting ? 'Accounting' : 'Finance'}
-        subtitle={isAccounting ? `Double-entry · FY ${currentFiscalYear().label}` : `${region === 'uk' ? 'UK' : 'Nepal'} · All time`}
       />
       {isAccounting ? null : (
         <View style={styles.regionWrap}>

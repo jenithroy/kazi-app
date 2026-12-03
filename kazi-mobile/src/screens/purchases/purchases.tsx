@@ -33,7 +33,6 @@ export function Purchases() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Purchases"
-        subtitle={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
         rightSlot={<HeaderAccount />}
       />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>

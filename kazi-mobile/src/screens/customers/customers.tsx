@@ -222,7 +222,6 @@ export function Customers() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Customers"
-        subtitle={`${customers.length} client${customers.length === 1 ? '' : 's'}`}
         rightSlot={
           canEdit ? (
             <Pressable onPress={startAdd} style={[styles.addButton, { backgroundColor: theme.accent, boxShadow: theme.scheme === 'light' ? '0 6px 16px -10px rgba(20,122,87,0.9)' : undefined }]}>

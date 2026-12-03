@@ -22,7 +22,7 @@ export function MyTasksCard({ tasks, openCount }: MyTasksCardProps) {
   const shown = tasks.slice(0, 5);
 
   return (
-    <DashboardCard title="Your tasks" meta={`${openCount} open`} onPress={() => router.push('/tasks')}>
+    <DashboardCard title="Your tasks" meta={`${openCount} open`} onPress={() => router.push('/module/tasks')}>
       {shown.length === 0 ? (
         <EmptyState icon="check" title="All caught up" message="Nothing assigned to you right now." />
       ) : (

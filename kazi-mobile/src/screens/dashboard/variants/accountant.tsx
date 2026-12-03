@@ -40,7 +40,7 @@ export function AccountantDashboard() {
       {canView('billing') ? <InvoicesCard counts={c} /> : null}
 
       {canView('finance') ? (
-        <DashboardCard title="Spend · this month" onPress={() => router.push('/finance')}>
+        <DashboardCard title="Spend · this month" onPress={() => router.push('/module/finance')}>
           <Text style={[styles.figure, tabularNums, { color: theme.textPrimary }]}>
             {compactNpr(data.financeMTD)}
           </Text>

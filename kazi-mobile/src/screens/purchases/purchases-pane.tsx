@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { useToast } from '@/components/toast/toast-provider';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
@@ -260,13 +261,14 @@ export function PurchasesPane({
         parties={parties}
         onDelete={
           draft.id
-            ? () => {
-                const entry = list.find((e) => e.id === draft.id);
-                if (entry) {
-                  setSheetOpen(false);
-                  removeEntry(entry);
-                }
-              }
+            ? () =>
+                askConfirm({ title: 'Delete this purchase?', body: 'It is removed from the web app too.' }, () => {
+                  const entry = list.find((e) => e.id === draft.id);
+                  if (entry) {
+                    setSheetOpen(false);
+                    removeEntry(entry);
+                  }
+                })
             : undefined
         }
       />

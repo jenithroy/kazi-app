@@ -1,5 +1,10 @@
 # Edits made on top of the 27 Nov phone build
 
+> **2026-12-02: every edit below is now in the real source** (`kazi mobile/src`), ported from this list and from a module-by-module diff of the
+> two bundles. Nothing here needs doing again. The bundle in this folder and these notes are kept only as a record.
+> Two choices made while porting: the "tap again" confirms (staff, overtime) are gone for good, so their unused state was deleted; and the
+> menus keep their last contents while they slide away through React state, not a ref read while rendering (the lint rule refuses that).
+
 `phone-bundle-2026-11-27.js` is the untouched copy. `phone-bundle-working.js` is that copy plus the
 edits below. The same edits still have to be made in the TypeScript source (from the PC, or rebuilt).
 

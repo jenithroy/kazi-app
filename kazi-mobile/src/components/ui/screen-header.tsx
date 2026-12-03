@@ -10,7 +10,6 @@ import { Icon } from './icon';
 
 export interface ScreenHeaderProps {
   title: string;
-  subtitle?: string;
   showBack?: boolean;
   /** Overrides the default `router.back()` — e.g. a detail view stepping back to its own list instead of exiting the module. */
   onBack?: () => void;
@@ -35,8 +34,7 @@ export interface ScreenHeaderProps {
  *
  * It paints nothing of its own: the page light shows straight through, so the
  * title sits on the same glass world as the panes below it instead of on a
- * band of its own colour. The subtitle is a plain sentence in the secondary ink
- * (the web's "sentence-case rule"), not a tracked-out mono caption.
+ * band of its own colour. It carries the title only: no line under it.
  *
  * Back falls through to the dashboard when there is nothing to pop. Some
  * modules — Production, Billing, Marketing, Chat — are tab routes for the
@@ -44,7 +42,7 @@ export interface ScreenHeaderProps {
  * pushes, so anyone arriving from More or a dashboard quick link has no stack
  * entry behind them. Without the fallback that chevron would be dead.
  */
-export function ScreenHeader({ title, subtitle, showBack = true, onBack, rightSlot }: ScreenHeaderProps) {
+export function ScreenHeader({ title, showBack = true, onBack, rightSlot }: ScreenHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -68,11 +66,6 @@ export function ScreenHeader({ title, subtitle, showBack = true, onBack, rightSl
         <Text style={[styles.title, { color: theme.textPrimary, fontSize: showBack ? 18 : 25 }]} numberOfLines={1}>
           {title}
         </Text>
-        {subtitle ? (
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
       </View>
       {rightSlot ?? (showBack ? null : <HeaderAccount />)}
     </View>
@@ -102,9 +95,5 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fontFamily.semibold,
     letterSpacing: -0.02 * 20,
-  },
-  subtitle: {
-    fontFamily: fontFamily.regular,
-    fontSize: 12.5,
   },
 });

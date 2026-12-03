@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { router } from 'expo-router';
@@ -7,11 +7,13 @@ import { ROLE_LABEL } from '@/auth/roles';
 import { useAuth } from '@/auth/auth-context';
 import { useToast } from '@/components/toast/toast-provider';
 import { Avatar } from '@/components/ui/avatar';
-import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { askConfirm } from '@/components/ui/ask-confirm';
+import { BottomSheet, dismissAllSheets } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { DualDate } from '@/components/ui/dual-date';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { roleIconName } from '@/components/ui/role-icon';
+import { ScreenHeader } from '@/components/ui/screen-header';
 import { TextField } from '@/components/ui/text-field';
 import { isRelayConfigured } from '@/data/bug-reports/api';
 import { useAddBugReport } from '@/data/bug-reports/hooks';
@@ -20,6 +22,8 @@ import { pickAvatar } from '@/data/profile/api';
 import { useClearAvatar, usePeopleNames, usePersonEvents, usePersonProfile, useSetAvatar, useUpdateContact } from '@/data/profile/hooks';
 import { initialsOf, resolvePersonId } from '@/data/profile/resolve';
 import type { PersonEvent } from '@/data/profile/types';
+import { useBackHandler } from '@/lib/use-back-handler';
+import { useKeyboardInset } from '@/lib/use-keyboard-inset';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { AccessSummary } from '@/screens/account/access-summary';
 import { AccountActions } from '@/screens/account/session-actions';
@@ -27,6 +31,8 @@ import { EMPTY_DRAFT, ReportForm } from '@/screens/bug-reports/report-form';
 import { RoleSwitcher } from '@/screens/more/role-switcher';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily, tabularNums } from '@/theme';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { closePerson, useOpenPerson } from './person-sheet-store';
 
@@ -63,6 +69,48 @@ type Panel = 'profile' | 'access' | 'activity' | 'report';
 /** Which way the next view slides in: forward into a panel, back to the main view, or not at all when the sheet opens. */
 type Direction = 'none' | 'forward' | 'back';
 
+/** What the profile asks of whatever draws it, so the same content can sit in a sheet or on a page of its own. */
+interface ProfilePageProps {
+  title: string;
+  scrollRef: React.RefObject<ScrollView | null>;
+  onScrollOffset: (y: number) => void;
+  onContentSizeChange: () => void;
+  /** Inside a panel this steps back to the main view and returns `true`; on the main view it returns `false`. */
+  onBackPress: () => boolean;
+  children: ReactNode;
+}
+
+/** The same profile drawn as a page of its own, taking what the sheet would be given. */
+function ProfilePage({ title, scrollRef, onScrollOffset, onContentSizeChange, onBackPress, children }: ProfilePageProps) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const keyboardStyle = useKeyboardInset(0);
+  useBackHandler(() => onBackPress());
+
+  const back = () => {
+    if (onBackPress()) return;
+    if (router.canGoBack()) router.back();
+    else router.navigate('/');
+  };
+
+  return (
+    <Animated.View style={[{ flex: 1, backgroundColor: theme.screen }, keyboardStyle]}>
+      <ScreenHeader title={title} onBack={back} />
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 26 + insets.bottom, gap: 20 }}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        onScroll={(e) => onScrollOffset(e.nativeEvent.contentOffset.y)}
+        onContentSizeChange={() => onContentSizeChange()}
+      >
+        {children}
+      </ScrollView>
+    </Animated.View>
+  );
+}
+
 /**
  * The profile of the person whose picture or name was tapped. Your own profile
  * is the one you can edit: the picture can be changed and the phone and address
@@ -70,13 +118,20 @@ type Direction = 'none' | 'forward' | 'back';
  * slides in from the right, and go back with the arrow. Change password, report
  * a bug and sign out sit at the foot. The role icon beside the name opens
  * Roles & Duties. Other people's profiles show what the database lets you see.
- * Mounted once at the root, opened from anywhere by `openPerson`.
+ * Mounted once at the root, opened from anywhere by `openPerson`. With `page` it is your own profile as a page of its own
+ * (More > Profile), not a sheet.
  */
-export function PersonSheet() {
+export function PersonSheet({ page = false }: { page?: boolean }) {
   const theme = useTheme();
   const toast = useToast();
-  const open = useOpenPerson();
+  const stored = useOpenPerson();
   const { profile } = useAuth();
+  // As a page it is always the signed-in person; as a sheet, whoever was tapped.
+  const own = useMemo(
+    () => (page && profile ? { id: profile.personId ?? null, name: profile.name } : null),
+    [page, profile?.personId, profile?.name], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const open = page ? own : stored;
   const people = usePeopleNames();
 
   const id = open ? (open.id ?? resolvePersonId(open.name, people.data)) : null;
@@ -151,9 +206,9 @@ export function PersonSheet() {
     return true;
   }
 
-  /** The role icon: closes the sheet, which is a modal over the page behind it, and opens Roles & Duties. */
+  /** The role icon: closes every open menu, which are modals over the page behind them, and opens Roles & Duties. */
   function openRoles() {
-    closePerson();
+    dismissAllSheets();
     router.push('/roles');
   }
 
@@ -268,13 +323,17 @@ export function PersonSheet() {
               {d.name}
             </Text>
             {d.role ? (
-              <Pressable onPress={openRoles} accessibilityRole="button" accessibilityLabel={`${d.role}. Open Roles & Duties`} hitSlop={10}>
+              <Pressable onPress={openRoles} accessibilityRole="button" accessibilityLabel={`${d.role}. Open Roles & Duties`} hitSlop={10} style={styles.roleMark}>
                 <Icon name={roleIconName(d.role)} size={11} color={theme.accentShade} />
               </Pressable>
             ) : null}
           </View>
           {isSelf && d.avatarUrl ? (
-            <Pressable onPress={removePhoto} accessibilityRole="button" hitSlop={8}>
+            <Pressable
+              onPress={() => askConfirm({ title: 'Remove your photo?', body: 'Your initials are shown instead.', confirmLabel: 'Remove' }, removePhoto)}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
               <Text style={[styles.link, { color: theme.accent }]}>Remove photo</Text>
             </Pressable>
           ) : null}
@@ -408,6 +467,34 @@ export function PersonSheet() {
   };
   const pinned = isSelf && data && panel !== 'profile' ? panelHeader(panelTitles[panel] ?? '') : undefined;
 
+  const content = !id ? (
+    <Text style={[styles.note, { color: theme.textSecondary }]}>
+      {name ? `No one matches “${name}” exactly, so there is no profile to open.` : 'There is no profile to open.'}
+    </Text>
+  ) : person.isLoading ? (
+    <Text style={[styles.note, { color: theme.textSecondary }]}>Loading the profile…</Text>
+  ) : !data ? (
+    <Text style={[styles.note, { color: theme.textSecondary }]}>This profile is not available to you.</Text>
+  ) : (
+    <Animated.View key={panel} entering={transition} style={styles.body}>
+      {isSelf ? selfContent(data) : otherContent(data)}
+    </Animated.View>
+  );
+
+  if (page) {
+    return (
+      <ProfilePage
+        title={pinned ? (panelTitles[panel] ?? 'Profile') : 'Profile'}
+        scrollRef={scrollRef}
+        onScrollOffset={onScrollOffset}
+        onContentSizeChange={onContentSizeChange}
+        onBackPress={onHardwareBack}
+      >
+        {content}
+      </ProfilePage>
+    );
+  }
+
   return (
     <BottomSheet
       visible={!!open}
@@ -420,19 +507,7 @@ export function PersonSheet() {
       onBackPress={onHardwareBack}
       pinned={pinned}
     >
-      {!id ? (
-        <Text style={[styles.note, { color: theme.textSecondary }]}>
-          {name ? `No one matches “${name}” exactly, so there is no profile to open.` : 'There is no profile to open.'}
-        </Text>
-      ) : person.isLoading ? (
-        <Text style={[styles.note, { color: theme.textSecondary }]}>Loading the profile…</Text>
-      ) : !data ? (
-        <Text style={[styles.note, { color: theme.textSecondary }]}>This profile is not available to you.</Text>
-      ) : (
-        <Animated.View key={panel} entering={transition} style={styles.body}>
-          {isSelf ? selfContent(data) : otherContent(data)}
-        </Animated.View>
-      )}
+      {content}
     </BottomSheet>
   );
 }
@@ -483,6 +558,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   identityText: { flex: 1, gap: 1, alignItems: 'flex-start' },
+  // Level with the middle of the name's capitals, which sit below the middle of its line.
+  roleMark: { top: 1.67 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' },
   name: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 18, textAlign: 'left' },
   link: { fontFamily: fontFamily.semibold, fontSize: 12.5, marginTop: 2 },

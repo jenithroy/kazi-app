@@ -155,7 +155,7 @@ export function Leaderboard() {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Leaderboard" subtitle="Hours worked, plus approved overtime" />
+      <ScreenHeader title="Leaderboard" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         <View style={[styles.stepper, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Pressable onPress={() => setMonthISO((m) => shiftMonth(m, -1))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Earlier month" style={styles.stepperButton}>

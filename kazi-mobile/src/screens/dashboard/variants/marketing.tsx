@@ -47,7 +47,7 @@ export function MarketingDashboard() {
         <DashboardCard
           title="Coming up"
           meta={`${data.thisMonthCount} this month`}
-          onPress={() => router.push('/marketing')}
+          onPress={() => router.push('/module/marketing')}
         >
           {data.upcoming.length === 0 ? (
             <EmptyState icon="calendar" title="Nothing scheduled" message="No campaigns or posts booked ahead." />

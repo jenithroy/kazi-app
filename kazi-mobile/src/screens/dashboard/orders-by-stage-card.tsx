@@ -23,7 +23,7 @@ export function OrdersByStageCard({ stages, total }: OrdersByStageCardProps) {
   const ramp = theme.scheme === 'dark' ? stageRampDark : stageRampLight;
 
   return (
-    <DashboardCard title="Active orders by stage" meta={`${total} total`} onPress={() => router.push('/production')}>
+    <DashboardCard title="Active orders by stage" meta={`${total} total`} onPress={() => router.push('/module/production')}>
       <SegmentedProportionBar segments={stages.map((s, i) => ({ weight: s.count, color: ramp[i % ramp.length] }))} height={8} />
       <View style={styles.legend}>
         {stages.map((stage, i) => (

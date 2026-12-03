@@ -6,5 +6,6 @@
 import { router } from 'expo-router';
 
 export function openNotificationLink(deepLink: string | null | undefined): void {
-  if (deepLink) router.push(deepLink as never);
+  // A module opens as a pushed page, so it slides in; its bare path would only switch tabs.
+  if (deepLink) router.push(deepLink.replace(/^\/(production|tasks|inventory|finance|billing|marketing)(?=$|[/?#])/, '/module/$1') as never);
 }

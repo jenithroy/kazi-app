@@ -317,7 +317,6 @@ export function Attendance() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Attendance"
-        subtitle={month ? `${today} · ${month.shiftLabel}` : today}
         rightSlot={<HeaderAccount />}
       />
       {twoTabs ? <TabsHeader view={view} onChange={setView} /> : null}

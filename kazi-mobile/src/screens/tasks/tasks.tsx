@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { useToast } from '@/components/toast/toast-provider';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
@@ -78,7 +79,6 @@ export function Tasks({ taskId }: TasksProps = {}) {
     (f === 'all' || t.status === f) && (!dueTodayOnly || isDueToday(t)) && matchesQuery(t);
   const countFor = (f: TaskFilter) => tasks.filter((t) => matchesFilters(t, f)).length;
   const visible = tasks.filter((t) => matchesFilters(t, filter));
-  const openCount = tasks.filter((t) => t.status !== 'done').length;
   const dueTodayCount = tasks.filter((t) => isDueToday(t) && t.status !== 'done').length;
 
   const openNew = () => {
@@ -124,7 +124,8 @@ export function Tasks({ taskId }: TasksProps = {}) {
     closeSheet();
   };
 
-  const handleDelete = () => {
+  const handleDelete = () => askConfirm({ title: `Delete ${draft?.title || 'this task'}?`, body: 'It is removed from the web app too.' }, () => handleDeleteNow());
+  const handleDeleteNow = () => {
     if (!draft) return;
     const index = tasks.findIndex((t) => t.id === draft.id);
     const removed = draft;
@@ -142,7 +143,7 @@ export function Tasks({ taskId }: TasksProps = {}) {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-      <ScreenHeader title="Tasks" subtitle={`${openCount} open`} showBack={showBack} />
+      <ScreenHeader title="Tasks" showBack={showBack} />
 
       <View style={styles.chipsWrap}>
         <FilterChips

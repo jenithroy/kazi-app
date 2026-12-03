@@ -166,7 +166,7 @@ export function deriveOps(input: {
       id: 'active-orders',
       label: 'Active orders',
       value: `${activeTotal}`,
-      route: '/production',
+      route: '/module/production',
       section: 'order-management',
     },
     {
@@ -174,7 +174,7 @@ export function deriveOps(input: {
       label: 'Open tasks',
       value: `${openTotal}`,
       delta: counts.blocked ? { tone: 'bad', text: `${counts.blocked} blocked` } : undefined,
-      route: '/tasks',
+      route: '/module/tasks',
       section: 'tasks',
     },
   ];
@@ -183,7 +183,7 @@ export function deriveOps(input: {
       id: 'finance-mtd',
       label: 'Spend · MTD',
       value: compactNpr(mtd),
-      route: '/finance',
+      route: '/module/finance',
       section: 'finance',
     });
   }
@@ -223,7 +223,7 @@ export function deriveDirector(input: {
       id: 'revenue-paid',
       label: rev.isLastMonth ? 'Revenue · last month' : 'Revenue · this month',
       value: compactNpr(paidNPR),
-      route: '/finance',
+      route: '/module/finance',
       section: 'finance',
     },
     {
@@ -234,14 +234,14 @@ export function deriveDirector(input: {
         overdueNPR > 0
           ? { tone: 'bad', text: `${compactNpr(overdueNPR)} overdue` }
           : { tone: 'good', text: 'none overdue' },
-      route: '/billing',
+      route: '/module/billing',
       section: 'billing',
     },
     {
       id: 'active-orders',
       label: 'Active orders',
       value: `${activeTotal}`,
-      route: '/production',
+      route: '/module/production',
       section: 'order-management',
     },
     {
@@ -340,21 +340,21 @@ export function deriveAccountant(input: {
         overdueNPR > 0
           ? { tone: 'bad', text: `${compactNpr(overdueNPR)} overdue` }
           : { tone: 'good', text: 'none overdue' },
-      route: '/billing',
+      route: '/module/billing',
       section: 'billing',
     },
     {
       id: 'spend-mtd',
       label: 'Spend · MTD',
       value: compactNpr(mtd),
-      route: '/finance',
+      route: '/module/finance',
       section: 'finance',
     },
     {
       id: 'revenue-paid',
       label: 'Collected',
       value: compactNpr(paidNPR),
-      route: '/finance',
+      route: '/module/finance',
       section: 'finance',
     },
     {
@@ -362,7 +362,7 @@ export function deriveAccountant(input: {
       label: 'Invoices unpaid',
       value: `${counts.partial + counts.overdue + counts.draft}`,
       delta: counts.overdue ? { tone: 'bad', text: `${counts.overdue} overdue` } : undefined,
-      route: '/billing',
+      route: '/module/billing',
       section: 'billing',
     },
   ];
@@ -396,12 +396,12 @@ export function deriveDesigner(input: {
   const low = lowStockRows(input.stock);
 
   const kpis: DashKpi[] = [
-    { id: 'my-tasks', label: 'Your open tasks', value: `${mine.length}`, route: '/tasks', section: 'tasks' },
+    { id: 'my-tasks', label: 'Your open tasks', value: `${mine.length}`, route: '/module/tasks', section: 'tasks' },
     {
       id: 'active-orders',
       label: 'Active orders',
       value: `${activeTotal}`,
-      route: '/production',
+      route: '/module/production',
       section: 'order-management',
     },
     {
@@ -409,7 +409,7 @@ export function deriveDesigner(input: {
       label: 'Below reorder',
       value: `${low.length}`,
       delta: low.length ? { tone: 'bad', text: 'needs a PO' } : { tone: 'good', text: 'all stocked' },
-      route: '/inventory',
+      route: '/module/inventory',
       section: 'inventory',
     },
   ];
@@ -456,17 +456,17 @@ export function deriveMarketing(input: {
       id: 'upcoming',
       label: 'Scheduled ahead',
       value: `${dated.filter((e) => e.inDays >= 0).length}`,
-      route: '/marketing',
+      route: '/module/marketing',
       section: 'marketing',
     },
     {
       id: 'this-month',
       label: 'This month',
       value: `${dated.filter((e) => e.date.slice(0, 7) === month).length}`,
-      route: '/marketing',
+      route: '/module/marketing',
       section: 'marketing',
     },
-    { id: 'my-tasks', label: 'Your open tasks', value: `${mine.length}`, route: '/tasks', section: 'tasks' },
+    { id: 'my-tasks', label: 'Your open tasks', value: `${mine.length}`, route: '/module/tasks', section: 'tasks' },
   ];
 
   return {

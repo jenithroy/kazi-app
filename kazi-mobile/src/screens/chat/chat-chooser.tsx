@@ -58,7 +58,6 @@ export function ChatChooser() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Chat"
-        subtitle="Pick who you want to talk to"
         showBack={showBack}
         rightSlot={<HeaderAccount size="md" />}
       />

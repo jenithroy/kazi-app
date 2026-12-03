@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/bottom-sheet';
@@ -17,6 +18,8 @@ export interface OrderSheetProps {
   onClose: () => void;
   onChange: (patch: Partial<OrderDraft>) => void;
   onSave: () => void;
+  /** Draw only the form, for a panel inside a menu that is already open (the order menu's Edit panel). */
+  embedded?: boolean;
 }
 
 const toNum = (s: string) => parseInt(s.replace(/[^0-9]/g, ''), 10) || 0;
@@ -33,8 +36,12 @@ const STATUSES: { id: OrderStatus; label: string }[] = [
  * `emptyOrderForm`), minus the two things a phone has no business doing:
  * issuing an invoice inline, and picking a region.
  */
-export function OrderSheet({ visible, mode, draft, onClose, onChange, onSave }: OrderSheetProps) {
+export function OrderSheet({ visible, mode, draft: liveDraft, onClose, onChange, onSave, embedded }: OrderSheetProps) {
   const theme = useTheme();
+  // Closing clears `liveDraft` at once; the last one stays on screen while the menu slides away.
+  const [kept, setKept] = useState(liveDraft);
+  if (liveDraft && liveDraft !== kept) setKept(liveDraft);
+  const draft = liveDraft ?? kept;
   if (!draft) return null;
 
   const canSave = draft.customer.trim().length > 1 && draft.product.trim().length > 0 && toNum(draft.qty) > 0;
@@ -43,8 +50,8 @@ export function OrderSheet({ visible, mode, draft, onClose, onChange, onSave }: 
   const price = toNum(draft.pricePerPc);
   const fabricCost = toNum(draft.fabricCostPerPc);
 
-  return (
-    <BottomSheet visible={visible} onClose={onClose} title={mode === 'new' ? 'New order' : `Edit ${draft.ref}`}>
+  const form = (
+    <>
       <View style={styles.pairRow}>
         <View style={styles.pairCell}>
           <DateField label="Order date" value={draft.orderDate} onChange={(iso) => onChange({ orderDate: iso })} pickerTitle="Order date" compact />
@@ -167,11 +174,20 @@ export function OrderSheet({ visible, mode, draft, onClose, onChange, onSave }: 
       <View style={styles.footer}>
         <Button label={mode === 'new' ? 'Create order' : 'Save changes'} onPress={onSave} disabled={!canSave} fullWidth style={styles.save} />
       </View>
+    </>
+  );
+
+  if (embedded) return <View style={styles.embedded}>{form}</View>;
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title={mode === 'new' ? 'New order' : `Edit ${draft.ref}`}>
+      {form}
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
+  embedded: { gap: 20 },
   pairRow: { flexDirection: 'row', gap: 10 },
   pairCell: { flex: 1 },
   group: { gap: 9 },

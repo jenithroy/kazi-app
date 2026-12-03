@@ -24,7 +24,7 @@ export function InvoicesCard({ counts }: InvoicesCardProps) {
   const total = rows.reduce((n, r) => n + r.value, 0);
 
   return (
-    <DashboardCard title="Invoices by status" meta={`${total} total`} onPress={() => router.push('/billing')}>
+    <DashboardCard title="Invoices by status" meta={`${total} total`} onPress={() => router.push('/module/billing')}>
       <SegmentedProportionBar segments={rows.map((r) => ({ weight: r.value, color: r.color }))} height={8} />
       <View style={styles.legend}>
         {rows.map((r) => (

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Icon } from '@/components/ui/icon';
 import { Switch } from '@/components/ui/switch';
@@ -164,14 +165,6 @@ export function EmployeeSheet({
   const theme = useTheme();
   const shake = useSharedValue(0);
   const scrollRef = useRef<ScrollView | null>(null);
-  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Held as "which record is awaiting confirmation" rather than a bare flag, so
-  // closing the sheet or opening someone else drops the armed state for free.
-  const [confirmingId, setConfirmingId] = useState<number | null>(null);
-  const confirmDelete = visible && draft.id !== null && confirmingId === draft.id;
-
-  useEffect(() => () => { if (confirmTimer.current) clearTimeout(confirmTimer.current); }, []);
-
   const digits = acctDigits(draft.acct);
   const acctOk = acctValid(draft.acct);
   const emailOk = emailValid(draft.email);
@@ -223,18 +216,14 @@ export function EmployeeSheet({
 
   const handleDelete = () => {
     if (!onDelete) return;
-    if (!confirmDelete) {
-      // Armed, not done — the button now means something different from the
-      // one that was there a moment ago.
-      haptics.warned();
-      setConfirmingId(draft.id);
-      confirmTimer.current = setTimeout(() => setConfirmingId(null), 4000);
-      return;
-    }
-    if (confirmTimer.current) clearTimeout(confirmTimer.current);
-    setConfirmingId(null);
-    haptics.committed();
-    onDelete();
+    haptics.warned();
+    askConfirm(
+      { title: `Deactivate ${draft.name.trim() || 'this person'}?`, body: 'They are marked inactive and their login is revoked.', confirmLabel: 'Deactivate' },
+      () => {
+        haptics.committed();
+        onDelete();
+      },
+    );
   };
 
   const positionOptions = positions.map((p) => ({ id: p.id, label: p.label }));
@@ -495,10 +484,8 @@ export function EmployeeSheet({
               onPress={handleDelete}
               style={[styles.actionButton, { borderColor: theme.danger, backgroundColor: theme.dangerWash }]}
             >
-              <Icon name={confirmDelete ? 'alert-triangle' : 'trash-2'} size={16} color={theme.dangerWashText} />
-              <Text style={[styles.actionLabel, { color: theme.dangerWashText }]}>
-                {confirmDelete ? 'Tap again to deactivate' : 'Deactivate · revoke login'}
-              </Text>
+              <Icon name="trash-2" size={16} color={theme.dangerWashText} />
+              <Text style={[styles.actionLabel, { color: theme.dangerWashText }]}>Deactivate · revoke login</Text>
             </Pressable>
           ) : null}
         </View>

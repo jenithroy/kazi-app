@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { useToast } from '@/components/toast/toast-provider';
 import { HeaderAccount } from '@/components/ui/header-account';
 import { Icon } from '@/components/ui/icon';
@@ -17,7 +18,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { fontFamily } from '@/theme';
 import { useTheme } from '@/theme/theme-provider';
 import { useAddEntry, useEntries, useRemoveEntry, useRestoreEntry, useUpdateEntry } from '@/data/marketing/hooks';
-import { MONTHS_SHORT, TODAY } from '@/data/marketing/mock';
+import { TODAY } from '@/data/marketing/mock';
 import type { CalendarEntry, KindFilter, MarketingView, MonthCursor, SelectedDay } from '@/data/marketing/types';
 
 import { DayPanel } from './day-panel';
@@ -68,7 +69,6 @@ export function Marketing() {
       />
     );
 
-  const monthEntries = entries.filter((e) => e.y === cursor.y && e.m === cursor.m);
   const dayEntries = entries.filter((e) => e.y === selected.y && e.m === selected.m && e.d === selected.d);
 
   const shiftMonth = (n: number) => {
@@ -108,7 +108,8 @@ export function Marketing() {
     closeSheet();
   };
 
-  const handleDelete = () => {
+  const handleDelete = () => askConfirm({ title: 'Delete this entry?', body: 'It is removed from the web app too.' }, () => handleDeleteNow());
+  const handleDeleteNow = () => {
     if (!draft) return;
     const removed = draft;
     removeEntry.mutate(removed.id);
@@ -120,7 +121,6 @@ export function Marketing() {
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         title="Marketing"
-        subtitle={`${monthEntries.length} planned · ${MONTHS_SHORT[cursor.m]} ${cursor.y}`}
         showBack={showBack}
         rightSlot={<HeaderAccount size="md" />}
       />

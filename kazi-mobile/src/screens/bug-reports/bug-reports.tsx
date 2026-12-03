@@ -57,7 +57,6 @@ export function BugReports() {
     .slice()
     .sort((a, b) => SEVERITY_META[b.severity].order - SEVERITY_META[a.severity].order || b.createdAt.localeCompare(a.createdAt));
 
-  const openCount = reports.filter((r) => r.status === 'open' || r.status === 'in-progress').length;
   const relayOn = isRelayConfigured();
 
   const patchDraft = (patch: Partial<BugReportDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -90,7 +89,7 @@ export function BugReports() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-      <ScreenHeader title="Bug Report" subtitle={`${openCount} open · ${reports.length} total`} />
+      <ScreenHeader title="Bug Report" />
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
         {!canEdit ? <PermissionNotice section="bug-report" message="View only — you can’t file or update reports here." /> : null}

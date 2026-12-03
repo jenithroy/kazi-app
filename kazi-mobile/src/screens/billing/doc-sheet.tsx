@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { askConfirm } from '@/components/ui/ask-confirm';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { DateField } from '@/components/ui/date-field';
 import { Icon } from '@/components/ui/icon';
@@ -227,7 +228,7 @@ export function DocSheet({ visible, kind, draft, nextNumber, editing = false, on
                 style={[styles.lineDesc, { color: theme.textPrimary }]}
               />
               {draft.lines.length > 1 ? (
-                <Pressable onPress={() => removeLine(i)} hitSlop={8}>
+                <Pressable onPress={() => askConfirm({ title: 'Remove this line?', body: 'What is typed in it is lost.', confirmLabel: 'Remove' }, () => removeLine(i))} hitSlop={8}>
                   <Icon name="x" size={15} color={theme.textSecondary} />
                 </Pressable>
               ) : null}
