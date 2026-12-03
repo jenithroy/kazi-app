@@ -21,11 +21,14 @@ const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").
 const mine = (r, e) => (r.person_id ? String(r.person_id) === String(e.id) : same(r.staffName, e.name));
 const text = (v) => (Number(v) ? String(Number(v)) : "");
 
-/** The people a month is run for: still here, and with a basic salary to run it on. */
-export const runPeople = (employees) => employees.filter((e) => e.status !== "Inactive" && Number(e.basicSalaryNPR) > 0).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+/**
+ * Who can be put in a month's run: everyone still here, A to Z. The person using the run ticks who is in it (not everyone is paid
+ * every month), and somebody with no basic salary on their profile can still be ticked: their basic is typed in their line.
+ */
+export const runCandidates = (employees) => employees.filter((e) => e.status !== "Inactive").sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
-/** The people who are left out of a run because their profile has no basic salary. */
-export const runSkipped = (employees) => employees.filter((e) => e.status !== "Inactive" && !(Number(e.basicSalaryNPR) > 0)).map((e) => e.name).filter(Boolean);
+/** A person's basic salary for the run: the profile's, else the figure typed into their line (0 when neither). */
+export const basicOf = (e, m) => (Number(e.basicSalaryNPR) > 0 ? Number(e.basicSalaryNPR) : Number(m?.basic) || 0);
 
 /** The record already made for this person and month, or null. */
 export const recordOf = (payroll, e, month, year) => payroll.find((r) => r.month === month && Number(r.year) === Number(year) && mine(r, e)) || null;
@@ -78,7 +81,7 @@ export function runRows({ people, payroll, byPerson, manual, month, year }) {
   return people.map((e) => {
     const f = byPerson.get(e.id) || NO_FACTS;
     const m = manual[e.id] || {};
-    const line = payLine({ basic: e.basicSalaryNPR, rules, facts: f, manual: { ...m, tdsRate: m.tdsRate === "" || m.tdsRate == null ? "0" : m.tdsRate } });
+    const line = payLine({ basic: basicOf(e, m), rules, facts: f, manual: { ...m, tdsRate: m.tdsRate === "" || m.tdsRate == null ? "0" : m.tdsRate } });
     return { e, f, rec: recordOf(payroll, e, month, year), line, manual: m };
   });
 }

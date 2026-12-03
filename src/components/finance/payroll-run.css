@@ -42,12 +42,12 @@
 .pyr-note { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
 
 .pyr-scroll { overflow-x: auto; border-radius: 12px; border: 1px solid var(--kb-line, rgba(127, 127, 127, .25)); }
-.pyr-table--mixed { min-width: 1260px; }                  /* a month that holds the switch day has both the late-cut and the absence columns */
-.pyr-table { width: 100%; min-width: 1170px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.pyr-table th, .pyr-table td { display: table-cell; padding: 7px 10px; border-bottom: 1px solid var(--kb-line, rgba(127, 127, 127, .18)); vertical-align: middle; text-align: left; }      /* display: a global rule makes th a flex box, which would not stretch to the row */
+.pyr-table--mixed { min-width: 0; }                       /* fits the card: the table takes the card's width and the columns share it (no sideways scroll) */
+.pyr-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pyr-table th, .pyr-table td { display: table-cell; padding: 7px 6px; border-bottom: 1px solid var(--kb-line, rgba(127, 127, 127, .18)); vertical-align: middle; text-align: left; }      /* display: a global rule makes th a flex box, which would not stretch to the row */
 .pyr-table thead th { font-size: 11px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; color: var(--ink-3, #6b7280); }
 .pyr-table .pyr-n { text-align: right; white-space: nowrap; }
-.pyr-who { font-weight: 400; min-width: 170px; }
+.pyr-who { font-weight: 400; min-width: 130px; }
 .pyr-who b { display: block; font-weight: 600; }
 .pyr-who span, .pyr-table td small { display: block; font-size: 11.5px; line-height: 1.35; color: var(--ink-3, #6b7280); }
 .pyr-table td small.pyr-bad, .pyr-bad { color: var(--ec-bad, #b42318); }
@@ -60,7 +60,7 @@
 .pyr-cell .pyr-in--rate { width: 60px; }
 .pyr-cell .pyr-in--count { width: 68px; }                /* a count of days or cuts, not money */
 .pyr-in {
-  width: 92px; height: 32px; padding: 0 8px; box-sizing: border-box; text-align: right; font: inherit; font-variant-numeric: tabular-nums; color: inherit;
+  width: 74px; height: 32px; padding: 0 6px; box-sizing: border-box; text-align: right; font: inherit; font-variant-numeric: tabular-nums; color: inherit;
   border-radius: 8px; border: 1px solid var(--kb-line, rgba(127, 127, 127, .35)); background: transparent;
 }
 /* money fields have no up and down arrows (the cards' own number fields have none either) */
@@ -68,3 +68,13 @@
 .pyr-in::-webkit-outer-spin-button, .pyr-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pyr-in:focus-visible { outline: 2px solid var(--mint-deep, #1f6b4a); outline-offset: 1px; }
 .pyr-in:disabled { opacity: .6; }
+
+/* who is in the run: a tick box for each person, with a Everyone and No one either side */
+.pyr-people { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--kb-line, rgba(127, 127, 127, .25)); }
+.pyr-people-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 13px; margin-bottom: 8px; }
+.pyr-people-head span { color: var(--ink-3, #6b7280); font-variant-numeric: tabular-nums; }
+.pyr-people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; }
+.pyr-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; min-width: 0; }
+.pyr-check input { width: 16px; height: 16px; margin: 0; flex: none; cursor: pointer; }
+.pyr-check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pyr-check em { font-style: normal; color: var(--ec-warn, #b54708); font-size: 12px; }

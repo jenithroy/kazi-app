@@ -14,6 +14,8 @@ export const payrollOf = (rows, personId) => sortPayroll(rows.filter((r) => same
  * slip opened from the Payroll page, and the same values are what the monthly run prints.
  */
 export const slipOf = (r) => ({
+  // the record it came from: a slip edited from here is saved back to it
+  recordId: r.id,
   empName: r.staffName, designation: r.role, month: r.month, year: r.year,
   // somebody's own number on their slip (the last four of their id, as the card's "Pick someone" makes it), not the placeholder EMP-001
   ...(r.person_id ? { empId: `EMP-${String(r.person_id).slice(-4).toUpperCase()}` } : {}),

@@ -134,7 +134,10 @@ export const SCHEMA_MAP = {
       "reviewedAt": "reviewed_at",
       "createdAt": "created_at",
       "requested_by_id": "requested_by_id",
-      "region": "region"
+      "region": "region",
+      "invoiceFy": "invoice_fy",
+      "invoiceNo": "invoice_no",
+      "payrollPeriod": "payroll_period"
     },
     "derived": [],
     "columns": [

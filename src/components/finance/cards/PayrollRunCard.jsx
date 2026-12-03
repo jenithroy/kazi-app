@@ -22,8 +22,9 @@ import { MONTHS } from "../../../lib/finance";
 import { fmtMinutes } from "../../../lib/attendance";
 import { loadMonthFacts } from "../../../lib/payrollFacts";
 import { runTotals } from "../../../lib/payrollMath";
-import { bonusFor, runPeople, runRows, runSkipped, seedManual, slipFor } from "../../../lib/payrollRun";
+import { basicOf, bonusFor, recordOf, runCandidates, runRows, seedManual, slipFor } from "../../../lib/payrollRun";
 import { savePayrollRun } from "../../../lib/payrollWrites";
+import { syncPayrollRequest } from "../../../lib/payrollRequest";
 import { openPrintWindow, slipDocument } from "../../../lib/salarySlip";
 import { ABSENCES_PER_DAY_CUT, BONUS_REASON_MAX, BONUS_SUGGESTIONS, NEW_RULES_LABEL, rulesOfMonth } from "../../../lib/workRules";
 import "../payroll-run.css";
@@ -80,7 +81,7 @@ export function RunTable({ rows, totals, rules, money, canEdit, onCell }) {
                   <b>{e.name}</b>
                   <span>{e.role || ""}{rec ? " · saved" : ""}</span>
                 </th>
-                <td className="pyr-n">{money(line.basic)}</td>
+                <td className="pyr-n">{Number(e.basicSalaryNPR) > 0 ? money(line.basic) : <Cell value={manual.basic ?? ""} label={`Basic salary for ${e.name}`} disabled={!canEdit} onChange={(v) => onCell(e.id, "basic", v)} />}</td>
                 {showCuts && (
                   <td className="pyr-n" title={`A quarter of a day's pay for each late day flagged with the old cut${rules === "mixed" ? " (the days before the change)" : ""}. The grey number is what the attendance says; type another to use that instead.`}>
                     <Cell count value={manual.cuts ?? ""} placeholder={String(f.cuts)} label={`Late cuts for ${e.name}`} disabled={!canEdit} onChange={(v) => onCell(e.id, "cuts", v)} />
@@ -160,8 +161,10 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
   const payrollRef = useRef(payroll);
   payrollRef.current = payroll;
 
-  const people = useMemo(() => runPeople(employees), [employees]);
-  const skipped = useMemo(() => runSkipped(employees), [employees]);
+  // Everyone who could be in the run, and the ones ticked for this month. Somebody with a record already for the month starts ticked.
+  const candidates = useMemo(() => runCandidates(employees), [employees]);
+  const [picked, setPicked] = useState(() => new Set());
+  const chosen = useMemo(() => candidates.filter((e) => picked.has(e.id)), [candidates, picked]);
   const rules = rulesOfMonth(Number(year), MONTHS.indexOf(month));
   const yearOptions = useMemo(() => {
     const y = new Date().getFullYear();
@@ -188,22 +191,24 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
     const key = `${month}|${year}`;
     if (seededFor.current !== key) {
       seededFor.current = key;
-      setManual(seedManual({ people, payroll: payrollRef.current, byPerson: facts.byPerson, month, year }));
+      setManual(seedManual({ people: candidates, payroll: payrollRef.current, byPerson: facts.byPerson, month, year }));
+      setPicked(new Set(candidates.filter((e) => recordOf(payrollRef.current, e, month, year)).map((e) => e.id)));
       setBonus(NO_BONUS);                                                 // a bonus is for one month's run
       backup.current = {};
       return;
     }
     setManual((m) => {
-      const missing = people.filter((e) => !m[e.id]);
+      const missing = candidates.filter((e) => !m[e.id]);
       return missing.length ? { ...m, ...seedManual({ people: missing, payroll: payrollRef.current, byPerson: facts.byPerson, month, year }) } : m;
     });
-  }, [facts.status, facts.byPerson, month, year, people]);
+  }, [facts.status, facts.byPerson, month, year, candidates]);
 
   const ready = facts.status === "ready" && seededFor.current === `${month}|${year}`;
   const rows = useMemo(
-    () => (ready ? runRows({ people, payroll, byPerson: facts.byPerson, manual, month, year }) : []),
-    [ready, people, payroll, facts.byPerson, manual, month, year],
+    () => (ready ? runRows({ people: chosen, payroll, byPerson: facts.byPerson, manual, month, year }) : []),
+    [ready, chosen, payroll, facts.byPerson, manual, month, year],
   );
+  const togglePerson = (id, on) => setPicked((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
   const totals = useMemo(() => runTotals(rows.map((r) => r.line)), [rows]);
   const missedClockOuts = rules !== "old" ? rows.reduce((s, r) => s + r.f.missedClockOuts, 0) : 0;
 
@@ -217,7 +222,7 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
   function giveBonus(next) {
     if (next.on) {
       if (!bonus.on) backup.current = eachRow(manual, (m) => ({ bonus: m.bonus, bonusReason: m.bonusReason }));
-      const fill = bonusFor(people, next);
+      const fill = bonusFor(chosen, next);
       setManual((m) => eachRow(m, (v, id) => ({ ...v, bonus: fill[id] ?? "", bonusReason: fill[id] ? label(next.name) : "" })));
     } else if (bonus.on) {
       setManual((m) => eachRow(m, (v, id) => ({ ...v, bonus: backup.current[id]?.bonus ?? "", bonusReason: backup.current[id]?.bonusReason ?? "" })));
@@ -242,6 +247,16 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
     const res = await savePayrollRun({ entries, profile });
     setSavedIds((s) => ({ ...s, ...Object.fromEntries(Object.entries(res.ids || {}).map(([pid, id]) => [`${month}|${year}|${pid}`, id])) }));
     await reload();
+    // the month is one budget requirement for the directors, not one per person: brought up to date with what was saved
+    let requestNote = "";
+    try {
+      const req = await syncPayrollRequest({ month, year, profile });
+      if (req.skipped === "decided") requestNote = " The budget requirement for this month was already decided, so it was not changed.";
+      else if (req.invoiceNo) requestNote = ` Sent for approval as budget requirement invoice no. ${req.invoiceNo} (${req.invoiceFy}).`;
+    } catch (err) {
+      console.error("Failed to update the month's budget requirement:", err);
+      requestNote = " The budget requirement for this month did not update, so tell the admins.";
+    }
     setBusy(false);
     if (!res.ok) {
       setMsg({ tone: "err", text: `Saved ${res.saved} of ${entries.length}. Not saved: ${res.failed.map((f) => f.name).join(", ")}. ${res.failed[0].message}` });
@@ -251,7 +266,7 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
       setMsg({ tone: "err", text: "Saved, but your browser blocked the print window. Allow pop-ups for this site, then press Save and print again." });
       return;
     }
-    setMsg({ tone: "ok", text: `${print ? "Saved and sent to print: " : "Saved "}${res.saved} ${res.saved === 1 ? "record" : "records"} for ${month} ${year}.` });
+    setMsg({ tone: "ok", text: `${print ? "Saved and sent to print: " : "Saved "}${res.saved} ${res.saved === 1 ? "record" : "records"} for ${month} ${year}.${requestNote}` });
   }
 
   const loading = facts.status === "loading" || (facts.status === "ready" && !ready);
@@ -308,15 +323,30 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
       </p>
 
       {facts.status === "error" && <p className="pyr-note pyr-note--bad" role="alert"><Chip tone="bad">Problem</Chip> {facts.error} Nothing below can be trusted until it loads.</p>}
-      {ready && facts.records === 0 && people.length > 0 && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> No attendance could be read for {month} {year}, so no deductions or overtime are counted. If people were working, you may not be allowed to read Attendance.</p>}
+      <div className="pyr-people" role="group" aria-label="Who is in this run">
+        <div className="pyr-people-head">
+          <b>In this run</b>
+          <span aria-live="polite">{chosen.length} of {candidates.length}</span>
+          <button type="button" className="pyr-link" disabled={!canEdit || loading} onClick={() => setPicked(new Set(candidates.map((e) => e.id)))}>Everyone</button>
+          <button type="button" className="pyr-link" disabled={!canEdit || loading} onClick={() => setPicked(new Set())}>No one</button>
+        </div>
+        <div className="pyr-people-grid">
+          {candidates.map((e) => (
+            <label key={e.id} className="pyr-check">
+              <input type="checkbox" checked={picked.has(e.id)} disabled={!canEdit || loading} onChange={(ev) => togglePerson(e.id, ev.target.checked)} />
+              <span>{e.name}{Number(e.basicSalaryNPR) > 0 ? "" : <em> · no salary on profile</em>}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {ready && facts.records === 0 && chosen.length > 0 && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> No attendance could be read for {month} {year}, so no deductions or overtime are counted. If people were working, you may not be allowed to read Attendance.</p>}
       {ready && !facts.overtimeReady && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> Overtime is not switched on in the database yet (migration 0064), so none is counted.</p>}
       {ready && missedClockOuts > 0 && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> {missedClockOuts} of the absences {missedClockOuts === 1 ? "is a clock-in" : "are clock-ins"} with no clock-out. Correct {missedClockOuts === 1 ? "it" : "them"} on the Attendance page first if they were at work.</p>}
-      {skipped.length > 0 && <p className="pyr-note" role="status"><Chip>Left out</Chip> No basic salary on the profile of {skipped.join(", ")}.</p>}
-
       {loading ? (
         <p className="pyr-note" role="status">Reading the attendance…</p>
       ) : rows.length === 0 ? (
-        <p className="pyr-note" role="status">Nobody has a basic salary on their profile yet, so there is nothing to run.</p>
+        <p className="pyr-note" role="status">Tick the people who are in this run above.</p>
       ) : (
         <RunTable rows={rows} totals={totals} rules={rules} money={money} canEdit={canEdit} onCell={setCell} />
       )}

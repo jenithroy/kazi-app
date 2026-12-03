@@ -91,6 +91,8 @@ export default function RequestCard({ row, today, canDecide, onDecide, onClose }
           ["Type", kindLabel(row)],
           ...(isRequirement(row) ? [["Quantity", row.quantity || "—"]] : []),
           ...(row.brId ? [["Reference", row.brId]] : []),
+          ...(row.invoiceNo ? [["Invoice no.", `${row.invoiceNo} · ${row.invoiceFy || ""}`.trim()]] : []),
+          ...(row.payrollPeriod ? [["Payroll run", row.payrollPeriod]] : []),
           ...(region ? [["Region", regionLabel(region)]] : []),
           ["Status", <Tag key="s" tone={statusTone(row)}>{statusLabel(row)}</Tag>],
         ]}

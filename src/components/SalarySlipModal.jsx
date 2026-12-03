@@ -4,9 +4,12 @@ import { enterAdvance, thenAdvance } from "./finance/flow";
 import Select from "./Select";
 import { roundAmount } from "../utils/format";
 import { openPrintWindow, slipDocument, slipTotals, slipView } from "../lib/salarySlip";
+import { saveSlipRecord } from "../lib/payrollRequest";
+import { useAuth } from "../context/AuthContext";
 import "./salary-slip.css";
 
 export default function SalarySlipModal({ initialData, employees = [], onClose }) {
+  const { profile } = useAuth();
   // the starting values (and what they default to) are lib/salarySlip.js's, shared with the monthly payroll run's printing
   const [init] = useState(() => slipView(initialData));
   const [empId, setEmpId] = useState(init.empId);
@@ -233,6 +236,19 @@ export default function SalarySlipModal({ initialData, employees = [], onClose }
       savingLabel="Opening…"
       dirty={snap !== saved}
       onSave={async () => {
+        // a slip opened from a payroll record is saved back to it first, so reopening it shows what was typed (and the month's request follows)
+        if (initialData?.recordId) {
+          try {
+            await saveSlipRecord({
+              recordId: initialData.recordId,
+              slip: { basicSalary, allowances, otSalary, receivableDue, advance, computedTax, taxRatePct, leaveDayDeduction, otherPayment, totalEarnings, totalDeductions, netSalary, month: initialData.month, year: initialData.year },
+              profile,
+            });
+          } catch (err) {
+            console.error("Failed to save the salary slip to its record:", err);
+            return { ok: false, message: "Not saved to the payroll record, so nothing was printed. Check your connection and try again." };
+          }
+        }
         if (handlePrint() === false) return { ok: false, message: "Your browser blocked the print window. Allow pop-ups for this site, then print again." };
         setSaved(snap);
         return { ok: true, keepOpen: true };

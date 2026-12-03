@@ -13,6 +13,7 @@
  */
 import { fromNPR, toNPR } from "../utils/currency";
 import { kathmanduDate, tsMillis } from "../utils/date";
+import { currentFiscalYear } from "../utils/fiscalYear";
 import { daysBetween, fmtDay, fmtShort } from "./sales";
 
 export { fmtDay, fmtShort };
@@ -256,6 +257,8 @@ export function buildPayload(f, { rows, region, profile }) {
     requestedBy: profile?.name || "Unknown",
     requestedByRole: profile?.displayRole || profile?.role || "",
     requested_by_id: profile?.personId ?? profile?.id ?? null,
+    // the invoice number (1, 2, 3 … again each financial year) is given by the database when the row is made
+    invoiceFy: currentFiscalYear(),
   };
   if (f.kind === "budget") {
     const gbp = Number(f.amountGBP) || 0;
