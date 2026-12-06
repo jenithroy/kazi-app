@@ -5,5 +5,4 @@ export const leadsKeys = {
   list: () => [...leadsKeys.all, 'list'] as const,
   messages: (convo: LeadConvoId) => [...leadsKeys.all, 'messages', convo] as const,
   mute: (convo: LeadConvoId) => [...leadsKeys.all, 'mute', convo] as const,
-  watch: () => [...leadsKeys.all, 'watch'] as const,
 };

@@ -10,6 +10,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
+import { inAppCameraAvailable, takePhotoInApp } from '@/lib/camera/request';
+
 export type PictureSource = 'library' | 'camera' | 'file';
 
 export interface PreparedPicture {
@@ -68,6 +70,12 @@ export async function pickPicture(source: PictureSource): Promise<PreparedPictur
     const result = await DocumentPicker.getDocumentAsync({ type: ['image/*'], copyToCacheDirectory: true });
     const asset = result.canceled ? null : result.assets[0];
     return asset ? prepare(asset.uri, asset.mimeType, asset.name) : null;
+  }
+
+  // Taken and cropped in the app where the build has the camera module; the phone's own camera app is the fallback.
+  if (source === 'camera' && inAppCameraAvailable()) {
+    const taken = await takePhotoInApp();
+    return taken ? prepare(taken, 'image/jpeg', null) : null;
   }
 
   if (source === 'camera') {

@@ -6,8 +6,8 @@ import { fontFamily } from '@/theme';
 
 export interface SettingRowProps {
   label: string;
-  /** One line explaining what the choice actually changes. */
-  meta: string;
+  /** An optional line under the label. Settings leaves it out; the card says what it is by its label alone. */
+  meta?: string;
   /**
    * Put the control beside the text instead of under it. Only worth it for a
    * single compact control — a switch — where a full row of its own reads as a
@@ -36,7 +36,7 @@ export function SettingRow({ label, meta, inline = false, children }: SettingRow
     >
       <View style={[styles.textWrap, inline && styles.inlineTextWrap]}>
         <Text style={[styles.label, { color: theme.textPrimary }]}>{label}</Text>
-        <Text style={[styles.meta, { color: theme.textSecondary }]}>{meta}</Text>
+        {meta ? <Text style={[styles.meta, { color: theme.textSecondary }]}>{meta}</Text> : null}
       </View>
       {children}
     </View>

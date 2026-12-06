@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { useAuth } from '@/auth/auth-context';
 
+import { isKindShown, useKindsOff } from './preferences';
 import { markOneRead, markRead, subscribeNotifications } from './supabase';
 import type { NotificationRecord } from './types';
 
@@ -41,7 +42,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
   const fresh = snapshot.email === email;
 
-  const records = fresh ? snapshot.records : EMPTY.records;
+  // What the person switched off in Settings is hidden here, so the list and the bell's count agree.
+  const kindsOff = useKindsOff();
+  const all = fresh ? snapshot.records : EMPTY.records;
+  const records = useMemo(() => all.filter((r) => isKindShown(r, kindsOff)), [all, kindsOff]);
   const loading = fresh ? snapshot.loading : Boolean(email);
   const error = fresh ? snapshot.error : false;
 

@@ -11,7 +11,7 @@ import { askConfirm } from '@/components/ui/ask-confirm';
 import { BottomSheet, dismissAllSheets } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { DualDate } from '@/components/ui/dual-date';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon } from '@/components/ui/icon';
 import { roleIconName } from '@/components/ui/role-icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { TextField } from '@/components/ui/text-field';
@@ -25,7 +25,6 @@ import type { PersonEvent } from '@/data/profile/types';
 import { useBackHandler } from '@/lib/use-back-handler';
 import { useKeyboardInset } from '@/lib/use-keyboard-inset';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { AccessSummary } from '@/screens/account/access-summary';
 import { AccountActions } from '@/screens/account/session-actions';
 import { EMPTY_DRAFT, ReportForm } from '@/screens/bug-reports/report-form';
 import { RoleSwitcher } from '@/screens/more/role-switcher';
@@ -65,7 +64,7 @@ function when(iso: string): string {
 type PersonDetails = NonNullable<ReturnType<typeof usePersonProfile>['data']>;
 
 /** The main view of your own profile, or one of the panels opened from it. */
-type Panel = 'profile' | 'access' | 'activity' | 'report';
+type Panel = 'profile' | 'report';
 /** Which way the next view slides in: forward into a panel, back to the main view, or not at all when the sheet opens. */
 type Direction = 'none' | 'forward' | 'back';
 
@@ -114,8 +113,8 @@ function ProfilePage({ title, scrollRef, onScrollOffset, onContentSizeChange, on
 /**
  * The profile of the person whose picture or name was tapped. Your own profile
  * is the one you can edit: the picture can be changed and the phone and address
- * edited. Access, recent activity and report a bug each open as a panel that
- * slides in from the right, and go back with the arrow. Change password, report
+ * edited. Report a bug opens as a panel that slides in from the right, and
+ * goes back with the arrow. Change password, report
  * a bug and sign out sit at the foot. The role icon beside the name opens
  * Roles & Duties. Other people's profiles show what the database lets you see.
  * Mounted once at the root, opened from anywhere by `openPerson`. With `page` it is your own profile as a page of its own
@@ -352,22 +351,8 @@ export function PersonSheet({ page = false }: { page?: boolean }) {
     );
   }
 
-  /** Your own profile: the main view and its three panels. */
+  /** Your own profile: the main view and the report-a-bug panel. */
   function selfContent(d: PersonDetails) {
-    if (panel === 'access') {
-      return (
-        <>
-          <AccessSummary />
-        </>
-      );
-    }
-    if (panel === 'activity') {
-      return (
-        <>
-          {activityList}
-        </>
-      );
-    }
     if (panel === 'report') {
       return (
         <>
@@ -409,12 +394,6 @@ export function PersonSheet({ page = false }: { page?: boolean }) {
           {changed.length > 0 ? (
             <Button label="Save details" onPress={saveContact} loading={updateContact.isPending} fullWidth />
           ) : null}
-        </View>
-
-        <View style={[styles.navCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <NavRow icon="shield" label="Your access" onPress={() => openPanel('access')} />
-          <View style={[styles.divider, { backgroundColor: theme.border }]} />
-          <NavRow icon="activity" label="Recent activity" onPress={() => openPanel('activity')} />
         </View>
 
         {isSupabaseConfigured ? null : <RoleSwitcher />}
@@ -461,8 +440,6 @@ export function PersonSheet({ page = false }: { page?: boolean }) {
   }
 
   const panelTitles: Partial<Record<Panel, string>> = {
-    access: 'Your access',
-    activity: 'Recent activity',
     report: 'Report a bug',
   };
   const pinned = isSelf && data && panel !== 'profile' ? panelHeader(panelTitles[panel] ?? '') : undefined;
@@ -512,22 +489,6 @@ export function PersonSheet({ page = false }: { page?: boolean }) {
   );
 }
 
-/** A row in the navigation card: an icon, the label, and an arrow. Each icon and the arrow sit in a 20px box, the label on a 20px line, so they share one centre. */
-function NavRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.navRow, { opacity: pressed ? 0.6 : 1 }]}>
-      <View style={styles.rowSlot}>
-        <Icon name={icon} size={17} color={theme.textPrimary} />
-      </View>
-      <Text style={[styles.navLabel, { color: theme.textPrimary }]}>{label}</Text>
-      <View style={styles.rowSlot}>
-        <Icon name="chevron-right" size={17} color={theme.textSecondary} />
-      </View>
-    </Pressable>
-  );
-}
-
 /** The way back from a panel. The arrow and the label share one 20px line, so they line up. */
 function BackRow({ label, onPress }: { label: string; onPress: () => void }) {
   const theme = useTheme();
@@ -568,11 +529,6 @@ const styles = StyleSheet.create({
   label: { fontFamily: fontFamily.medium, fontSize: 12.5 },
   value: { flexShrink: 1, fontSize: 13.5, textAlign: 'right' },
   editBlock: { gap: 6 },
-  navCard: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
-  navRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 15 },
-  rowSlot: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
-  navLabel: { flex: 1, fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, includeFontPadding: false },
-  divider: { height: StyleSheet.hairlineWidth },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   backIcon: { width: 18, height: 20, alignItems: 'center', justifyContent: 'center' },
   backLabel: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20 },

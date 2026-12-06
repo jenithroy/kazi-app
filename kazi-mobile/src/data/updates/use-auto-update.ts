@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import * as Updates from 'expo-updates';
+
+type UpdatesModule = typeof import('expo-updates');
 
 /**
  * Keeps an installed build on the newest JavaScript published to the team's update channel.
@@ -14,7 +15,11 @@ import * as Updates from 'expo-updates';
  */
 export function useAutoUpdate(): void {
   useEffect(() => {
-    if (__DEV__ || !Updates.isEnabled) return;
+    if (__DEV__) return;
+    // Loaded here, not at the top of the file: a development build made before expo-updates was added has no native
+    // module for it, and importing it would throw and take the whole root layout down.
+    const Updates = require('expo-updates') as UpdatesModule;
+    if (!Updates.isEnabled) return;
 
     let busy = false;
     const checkAndApply = async () => {

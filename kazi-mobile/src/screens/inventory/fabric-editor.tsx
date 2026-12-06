@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Money } from '@/components/ui/money';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily } from '@/theme';
-import { FABRIC_STATUSES, FABRIC_TYPES } from '@/data/inventory/library';
+import { FABRIC_STATUSES, FABRIC_TYPES, isMaterial } from '@/data/inventory/library';
 import type { FabricDraft } from '@/data/inventory/types';
 
 import {
@@ -36,7 +36,7 @@ export interface FabricEditorProps {
 }
 
 /**
- * A fabric or trim, opened in place on the tab it was tapped from.
+ * A fabric or a material, opened in place on the tab it was tapped from.
  *
  * The fields are the reference's fabric form and drawer put together — the
  * `LibraryModal` fabrics tab has composition, GSM, colours, supplier and
@@ -66,24 +66,25 @@ export function FabricEditor({
 }: FabricEditorProps) {
   const theme = useTheme();
   const blocked = draft.name.trim() === '' ? 'A name is needed' : undefined;
+  const noun = isMaterial(draft) ? 'material' : 'fabric';
 
   return (
     <EditorSheet
       visible={visible}
-      title={isNew ? 'Add fabric or trim' : 'Edit fabric'}
+      title={isNew ? `Add ${noun}` : `Edit ${noun}`}
       dirty={dirty}
       saving={saving}
       blockedReason={blocked}
       readOnly={!editable}
       readOnlyNote="You can read the product library but not change it."
-      saveLabel={isNew ? 'Add fabric' : 'Save changes'}
+      saveLabel={isNew ? `Add ${noun}` : 'Save changes'}
       onClose={onClose}
       onDiscard={onDiscard}
       onSave={onSave}
     >
       <View style={styles.body}>
         <EditorTitle
-          title={isNew ? 'New fabric or trim' : draft.name || 'Untitled fabric'}
+          title={isNew ? `New ${noun}` : draft.name || `Untitled ${noun}`}
           meta={isNew ? 'Added to the library' : [draft.type || 'Fabric', draft.supplier].filter(Boolean).join(' · ')}
         />
 

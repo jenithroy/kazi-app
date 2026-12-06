@@ -34,7 +34,7 @@ import {
   useTechPacks,
   useUpdateStockItem,
 } from '@/data/inventory/hooks';
-import { fabricDraft, processDraft, techPackDraft } from '@/data/inventory/library';
+import { fabricDraft, isMaterial, processDraft, techPackDraft } from '@/data/inventory/library';
 import {
   AttachmentError,
   isLocalImage,
@@ -91,16 +91,14 @@ import { TechPacksView, techPackSizes } from './tech-packs-view';
  * Dropped on purpose: "Stock Ledger" (`stock_movements` has never been written
  * to) and "Samples" (0 rows since the table was created).
  */
-type InventoryTabId = 'fabrics' | 'processes' | 'tech-packs' | 'stock' | 'costs';
+type InventoryTabId = 'fabrics' | 'materials' | 'processes' | 'tech-packs' | 'stock' | 'costs';
 
-/**
- * `materials` is the fabric and trim library on its own page (More → Materials & fabric). `inventory` is the rest of the
- * module: stock, its costs, processes and tech packs.
- */
-export type InventoryMode = 'inventory' | 'materials';
+/** The tab the page opens on, and where Back from another tab returns to. The website opens on Stock too. */
+const HOME_TAB: InventoryTabId = 'stock';
 
 const SEARCH_PLACEHOLDER: Record<InventoryTabId, string> = {
-  fabrics: 'Search fabric, trim or composition…',
+  fabrics: 'Search fabric or composition…',
+  materials: 'Search material or supplier…',
   processes: 'Search process or category…',
   'tech-packs': 'Search style, product or designer…',
   stock: 'Search item, code or supplier…',
@@ -134,9 +132,7 @@ function imageAttachment(url: string, name: string): Attachment {
   return { kind: 'image', path: url, name, mime: 'image/*', size: 0, url };
 }
 
-export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {}) {
-  const materialsOnly = mode === 'materials';
-  const homeTab: InventoryTabId = materialsOnly ? 'fabrics' : 'stock';
+export function Inventory() {
   const theme = useTheme();
   const toast = useToast();
   const { can } = useAuth();
@@ -172,12 +168,9 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
   const saveTechPack = useSaveTechPack();
   const deleteTechPack = useDeleteTechPack();
 
-  const presentation = useModulePresentation('inventory');
-  // The materials page is always pushed from More, so it always has a back chevron, whichever bar its owner has.
-  const showBack = materialsOnly || presentation.showBack;
-  const bottomInset = presentation.bottomInset;
+  const { showBack, bottomInset } = useModulePresentation('inventory');
 
-  const [tab, setTab] = useState<InventoryTabId>(homeTab);
+  const [tab, setTab] = useState<InventoryTabId>(HOME_TAB);
   const scrollRef = useScrollTop(tab);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StockFilter>('all');
@@ -226,8 +219,8 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
       setSelectedId(null);
       return true;
     }
-    if (tab !== homeTab) {
-      setTab(homeTab);
+    if (tab !== HOME_TAB) {
+      setTab(HOME_TAB);
       setQuery('');
       return true;
     }
@@ -266,13 +259,16 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
     [itemCosts, stock, q],
   );
 
+  // The library holds fabrics and materials together (see `isMaterial`); each tab shows its own.
+  const libraryMatch = (f: Fabric) =>
+    !q || `${f.name} ${f.type} ${f.composition} ${f.supplier} ${f.status} ${f.colors.join(' ')}`.toLowerCase().includes(q);
   const fabricRows = useMemo(
-    () =>
-      (fabrics ?? []).filter(
-        (f) =>
-          !q || `${f.name} ${f.type} ${f.composition} ${f.supplier} ${f.status} ${f.colors.join(' ')}`.toLowerCase().includes(q),
-      ),
-    [fabrics, q],
+    () => (fabrics ?? []).filter((f) => !isMaterial(f) && libraryMatch(f)),
+    [fabrics, q], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const materialRows = useMemo(
+    () => (fabrics ?? []).filter((f) => isMaterial(f) && libraryMatch(f)),
+    [fabrics, q], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const processRows = useMemo(
@@ -334,15 +330,15 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
   const flash = (message: string) => toast.show({ message, tone: 'ok' });
   const complain = (err: unknown) => toast.show({ message: messageOf(err), tone: 'bad' });
 
-  const fabricTab: TabDef<InventoryTabId> = { id: 'fabrics', label: 'Materials & fabric', group: 'Library', count: fabrics.length };
-  const tabs: TabDef<InventoryTabId>[] = materialsOnly
-    ? [fabricTab]
-    : [
-        { id: 'processes', label: 'Processes', group: 'Library', count: processes.length },
-        { id: 'tech-packs', label: 'Tech packs', group: 'Library', count: techPacks.length },
-        { id: 'stock', label: 'Stock', group: 'On hand', count: stock.length },
-        { id: 'costs', label: 'Items cost', group: 'On hand', count: itemCosts.length },
-      ];
+  // The website's order: what is on hand first, then the library (materials, fabric, processes, tech packs).
+  const tabs: TabDef<InventoryTabId>[] = [
+    { id: 'stock', label: 'Stock', group: 'On hand', count: stock.length },
+    { id: 'costs', label: 'Items cost', group: 'On hand', count: itemCosts.length },
+    { id: 'materials', label: 'Materials', group: 'Library', count: fabrics.filter(isMaterial).length },
+    { id: 'fabrics', label: 'Fabric', group: 'Library', count: fabrics.filter((f) => !isMaterial(f)).length },
+    { id: 'processes', label: 'Processes', group: 'Library', count: processes.length },
+    { id: 'tech-packs', label: 'Tech packs', group: 'Library', count: techPacks.length },
+  ];
 
   const goTab = (id: InventoryTabId) => {
     setTab(id);
@@ -351,8 +347,8 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
 
   // ---- The product library -------------------------------------------------
 
-  const openFabric = (fabric: Fabric | null) => {
-    const next = fabricDraft(fabric);
+  const openFabric = (fabric: Fabric | null, as: 'Fabric' | 'Material' = 'Fabric') => {
+    const next = fabricDraft(fabric, as);
     setEditing({ kind: 'fabric', id: fabric?.id ?? null, draft: next, original: next });
     setEditorOpen(true);
   };
@@ -370,7 +366,8 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
   /** Add a record of whatever the current library tab holds. */
   const openLibraryAdd = () => {
     if (!canEditLibrary) return;
-    if (tab === 'fabrics') openFabric(null);
+    if (tab === 'fabrics') openFabric(null, 'Fabric');
+    else if (tab === 'materials') openFabric(null, 'Material');
     else if (tab === 'processes') openProcess(null);
     else if (tab === 'tech-packs') openTechPack(null);
   };
@@ -668,25 +665,29 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
     );
   }
 
-  const libraryTab = tab === 'fabrics' || tab === 'processes' || tab === 'tech-packs';
-  const addLabel = tab === 'fabrics' ? 'Add fabric' : tab === 'processes' ? 'Add process' : 'Add tech pack';
+  const libraryTab = tab === 'fabrics' || tab === 'materials' || tab === 'processes' || tab === 'tech-packs';
+  const addLabel =
+    tab === 'fabrics' ? 'Add fabric' : tab === 'materials' ? 'Add material' : tab === 'processes' ? 'Add process' : 'Add tech pack';
   const showAddButton = libraryTab ? canEditLibrary : tab === 'stock' && canEdit;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
       <ScreenHeader
         showBack={showBack}
-        title={materialsOnly ? 'Materials & fabric' : 'Inventory'}
+        title="Inventory"
       />
 
       {/* Air between the header and the pills. Finance has its KPI strip in
           this gap; Inventory has nothing, and without it the first pill reads
           as part of the title block. */}
-      {materialsOnly ? null : (
-        <View style={styles.tabSpacer}>
-          <TabStrip tabs={tabs} active={tab} onChange={goTab} />
-        </View>
-      )}
+      <View style={styles.tabSpacer}>
+        <TabStrip tabs={tabs} active={tab} onChange={goTab} />
+      </View>
+
+      {/* Pinned with the section button: the search stays put while the list scrolls under it. */}
+      <View style={styles.searchPin}>
+        <SearchField value={query} onChange={setQuery} placeholder={SEARCH_PLACEHOLDER[tab]} />
+      </View>
 
       <ScrollView
         ref={scrollRef}
@@ -695,10 +696,10 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
       >
         <PermissionNotice section="inventory" />
 
-        <SearchField value={query} onChange={setQuery} placeholder={SEARCH_PLACEHOLDER[tab]} />
-
         {tab === 'fabrics' ? (
-          <FabricsView fabrics={fabricRows} query={query} onOpen={openFabric} />
+          <FabricsView fabrics={fabricRows} query={query} onOpen={openFabric} noun="fabric" />
+        ) : tab === 'materials' ? (
+          <FabricsView fabrics={materialRows} query={query} onOpen={openFabric} noun="material" />
         ) : tab === 'processes' ? (
           <ProcessesView processes={processRows} query={query} onOpen={openProcess} />
         ) : tab === 'tech-packs' ? (
@@ -838,6 +839,7 @@ export function Inventory({ mode = 'inventory' }: { mode?: InventoryMode } = {})
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   tabSpacer: { paddingTop: 14 },
+  searchPin: { paddingHorizontal: 20, paddingBottom: 8 },
   content: { padding: 20, paddingTop: 4, paddingBottom: 110, gap: 12 },
   fab: {
     position: 'absolute',

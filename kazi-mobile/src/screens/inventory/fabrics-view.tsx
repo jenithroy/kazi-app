@@ -11,6 +11,8 @@ export interface FabricsViewProps {
   fabrics: Fabric[];
   query: string;
   onOpen: (fabric: Fabric) => void;
+  /** What the list holds, for the empty message. Default 'fabric'. */
+  noun?: 'fabric' | 'material';
 }
 
 /** Status → the wash palette it reads as. Anything unrecognised stays neutral. */
@@ -28,13 +30,13 @@ export function fabricStatusTone(status: string): 'ok' | 'low' | 'out' | 'none' 
  * and 40% of the live rows have no photo, so the fallback tile has to look
  * deliberate rather than broken.
  */
-export function FabricsView({ fabrics, query, onOpen }: FabricsViewProps) {
+export function FabricsView({ fabrics, query, onOpen, noun = 'fabric' }: FabricsViewProps) {
   if (fabrics.length === 0) {
     return (
       <EmptyState
         icon="search"
-        title={query ? 'Nothing matches' : 'No fabrics yet'}
-        message={query ? 'Try a shorter search.' : 'Add the first fabric or trim with the button below.'}
+        title={query ? 'Nothing matches' : `No ${noun}s yet`}
+        message={query ? 'Try a shorter search.' : `Add the first ${noun} with the button below.`}
       />
     );
   }

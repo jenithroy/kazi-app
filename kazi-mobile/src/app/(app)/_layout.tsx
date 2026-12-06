@@ -95,7 +95,6 @@ export default function AppLayout() {
       <Stack.Screen name="purchases" />
       <Stack.Screen name="accounting" />
       <Stack.Screen name="budget-requirements" />
-      <Stack.Screen name="materials" />
       <Stack.Screen name="employees-hr" />
       <Stack.Screen name="attendance" />
       <Stack.Screen name="admin-panel" />

@@ -23,7 +23,7 @@ export function AccountingKpis({ totalIncome, totalExpenses, netProfit, entryCou
   const profitColor = netProfit >= 0 ? theme.accentWashText : theme.dangerWashText;
 
   return (
-    <StatGrid>
+    <StatGrid inset={false}>
       <StatTile label="Total income">
         <Money npr={totalIncome} compact size={18} />
       </StatTile>

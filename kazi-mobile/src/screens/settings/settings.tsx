@@ -10,6 +10,7 @@ import { AppearanceCard } from './appearance-card';
 import { CalendarCard } from './calendar-card';
 import { CurrencyCard } from './currency-card';
 import { HapticsCard } from './haptics-card';
+import { NotificationsCard } from './notifications-card';
 
 /**
  * Every app-wide display preference, in one place instead of scattered across
@@ -29,6 +30,7 @@ export function Settings() {
         <AppearanceCard />
         <CurrencyCard />
         <CalendarCard />
+        <NotificationsCard />
         <HapticsCard />
         {isSupabaseConfigured ? null : <RoleSwitcher />}
       </ScrollView>

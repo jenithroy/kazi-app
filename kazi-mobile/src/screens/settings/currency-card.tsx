@@ -15,15 +15,6 @@ const OPTIONS: SegmentedOption<Currency>[] = [
   { value: 'GBP', label: 'GBP' },
 ];
 
-/** `2 hours ago` — how stale the rate we're converting at is. */
-function ago(ms: number): string {
-  const mins = Math.round((Date.now() - ms) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  return hrs === 1 ? 'an hour ago' : `${hrs} hours ago`;
-}
-
 /**
  * The app-wide display currency. Every amount is stored in rupees; this decides
  * what they are shown as, at the live GBP rate the reference web app also
@@ -33,13 +24,8 @@ function ago(ms: number): string {
  */
 export function CurrencyCard() {
   const theme = useTheme();
-  const { primary, setPrimary, rate, live, fetchedAt, refresh } = useCurrency();
+  const { primary, setPrimary, refresh } = useCurrency();
   const [refreshing, setRefreshing] = useState(false);
-
-  const shown = rate.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const source = live
-    ? `live rate${fetchedAt ? ` · ${ago(fetchedAt)}` : ''}`
-    : 'offline — using the fixed rate';
 
   const onRefresh = async () => {
     if (refreshing) return;
@@ -50,7 +36,7 @@ export function CurrencyCard() {
   };
 
   return (
-    <SettingRow label="Currency" meta={`Amounts show in ${primary} · £1 = रु ${shown} · ${source}`}>
+    <SettingRow label="Currency">
       <Segmented options={OPTIONS} value={primary} onChange={setPrimary} fill />
       <Pressable onPress={onRefresh} accessibilityRole="button" hitSlop={8}>
         <Text style={[styles.refresh, { color: refreshing ? theme.textSecondary : theme.link }]}>

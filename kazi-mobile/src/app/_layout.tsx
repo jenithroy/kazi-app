@@ -19,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { ToastProvider } from '@/components/toast/toast-provider';
+import { CameraHost } from '@/components/camera/camera-host';
 import { PersonSheet } from '@/components/person/person-sheet';
 import { ConfirmHost } from '@/components/ui/ask-confirm';
 import { NotificationsProvider } from '@/data/notifications/context';
@@ -26,7 +27,6 @@ import '@/data/push/handler';
 import { useAutoUpdate } from '@/data/updates/use-auto-update';
 import { usePushRegistration } from '@/data/push/use-push-registration';
 import { usePushResponseListener } from '@/data/push/use-push-response-listener';
-import { isLeadsBotConfigured, useLeadNotificationWatcher } from '@/data/leads/hooks';
 import { AccountInactive } from '@/screens/account/account-inactive';
 import { queryClient } from '@/data/client';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -64,12 +64,11 @@ if (__DEV__) {
 }
 
 function RootNavigator() {
-  const { session, profile, isLoading, messengerTab } = useAuth();
+  const { session, profile, isLoading } = useAuth();
   const theme = useTheme();
   usePushRegistration();
   usePushResponseListener();
   useAutoUpdate();
-  useLeadNotificationWatcher(!!session && isLeadsBotConfigured && messengerTab('leads'));
   useActivityLog(profile?.personId ?? null);
 
   // Follows the *resolved* theme rather than the OS: an explicit Light/Dark
@@ -149,6 +148,7 @@ export default function RootLayout() {
                   <ToastProvider>
                     <RootNavigator />
                     <PersonSheet />
+                    <CameraHost />
                     <ConfirmHost />
                   </ToastProvider>
                 </NotificationsProvider>

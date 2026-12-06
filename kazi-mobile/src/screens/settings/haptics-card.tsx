@@ -17,15 +17,7 @@ export function HapticsCard() {
   const enabled = useHapticsEnabled();
 
   return (
-    <SettingRow
-      inline
-      label="Haptics"
-      meta={
-        enabled
-          ? 'A short tap when a swipe arms, a clock-in lands, or something is deleted'
-          : 'Off — the app gives feedback on screen only'
-      }
-    >
+    <SettingRow inline label="Haptics">
       <Switch value={enabled} onValueChange={() => setHapticsEnabled(!enabled)} />
     </SettingRow>
   );

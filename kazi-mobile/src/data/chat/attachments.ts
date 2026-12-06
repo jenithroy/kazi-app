@@ -32,6 +32,7 @@ import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import { inAppCameraAvailable, takePhotoInApp } from '@/lib/camera/request';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
 import type { Attachment, ThreadId } from './types';
@@ -150,6 +151,13 @@ async function requirePermission(granted: boolean, what: string): Promise<void> 
 async function pickImageOrVideo(source: PickSource, pick: PickOptions = {}): Promise<PendingAttachment | null> {
   const wantsVideo = source === 'video';
 
+  // A still from the camera is taken and cropped inside the app, where the build has the camera module; the phone's own
+  // camera app (below) is the fallback for a build that does not.
+  if (source === 'camera' && inAppCameraAvailable()) {
+    const taken = await takePhotoInApp();
+    return taken ? stagePhoto(taken) : null;
+  }
+
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     await requirePermission(perm.granted, 'camera');
@@ -196,9 +204,14 @@ async function pickImageOrVideo(source: PickSource, pick: PickOptions = {}): Pro
     };
   }
 
-  const shrunk = await compressImage(asset.uri);
+  return stagePhoto(asset.uri, asset.fileName);
+}
+
+/** Shrink a still and describe it as an attachment. */
+async function stagePhoto(uri: string, fileName?: string | null): Promise<PendingAttachment> {
+  const shrunk = await compressImage(uri);
   const size = new File(shrunk.uri).size;
-  const name = (asset.fileName ?? 'photo').replace(/\.[^.]+$/, '') + '.jpg';
+  const name = (fileName ?? 'photo').replace(/\.[^.]+$/, '') + '.jpg';
   enforceLimit('image', size, name);
   return { kind: 'image', uri: shrunk.uri, name, mime: 'image/jpeg', size, width: shrunk.width, height: shrunk.height };
 }

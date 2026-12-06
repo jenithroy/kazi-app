@@ -34,6 +34,13 @@
           "microphonePermission": "Kazi records sound with any video you send in a chat."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kazi lets you take photos of fabrics, stock, designs and chats inside the app.",
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-document-picker",
       "expo-video",
       [

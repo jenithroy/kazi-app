@@ -29,7 +29,7 @@ export function KpiStrip({
   const profitColor = netProfit >= 0 ? theme.accentWashText : theme.dangerWashText;
 
   return (
-    <StatGrid>
+    <StatGrid inset={false}>
       <StatTile label="Income">
         <Money npr={income} compact size={18} />
       </StatTile>

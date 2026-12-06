@@ -22,14 +22,7 @@ export function CalendarCard() {
   const calendar = useCalendarPreference();
 
   return (
-    <SettingRow
-      label="Date entry"
-      meta={
-        calendar === 'bs'
-          ? 'Dates lead in Bikram Sambat, with A.D. alongside · always stored as A.D.'
-          : 'Dates lead in Gregorian, with B.S. alongside · always stored as A.D.'
-      }
-    >
+    <SettingRow label="Date entry">
       <Segmented options={OPTIONS} value={calendar} onChange={setCalendarPreference} fill />
     </SettingRow>
   );

@@ -62,7 +62,6 @@ import type { DayBookRowW, LedgerRowW } from '@/data/finance/website-books';
 import { expenseCategory } from '@/data/finance/mock';
 import { buildOrderPnl, labourRatePerUnit, summariseOrderPnl, type OrderPnlRow } from '@/data/finance/order-pnl';
 import { billingSummary, filterByRegion, localDay, payableExpenses, payrollTile, profitAndLoss } from '@/data/finance/website-rules';
-import { RegionSwitch } from '@/components/ui/region-switch';
 import { useRegion } from '@/lib/region-store';
 import { lakh } from '@/data/finance/utils';
 import { toCSV } from '@/lib/export/csv';
@@ -911,12 +910,10 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
         showBack={showBack}
         title={isAccounting ? 'Accounting' : 'Finance'}
       />
-      {isAccounting ? null : (
-        <View style={styles.regionWrap}>
-          <RegionSwitch />
-        </View>
-      )}
-      <View style={styles.kpiWrap}>
+      <TabStrip tabs={tabs} active={tab} onChange={setTab} />
+
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: 110 + bottomInset }]}>
+        {/* The headline cards scroll with the page, like Production's, and the tab strip stays pinned above them. */}
         {isAccounting ? (
           <AccountingKpis
             totalIncome={pnl.totalIncome}
@@ -936,10 +933,7 @@ export function Finance({ variant = 'finance' }: FinanceProps = {}) {
             onPressPurchases={() => financeTab('purchases') && setTab('purchases')}
           />
         )}
-      </View>
-      <TabStrip tabs={tabs} active={tab} onChange={setTab} />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: 110 + bottomInset }]}>
         {!canEdit ? <PermissionNotice section={section} /> : null}
 
         {tab === 'overview' ? (
@@ -1109,10 +1103,8 @@ function FinanceFab({ label, onPress, bottom }: { label: string; onPress: () => 
 }
 
 const styles = StyleSheet.create({
-  regionWrap: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
   flex: { flex: 1 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  kpiWrap: { paddingBottom: 8 },
   headerAction: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 20, paddingTop: 4, paddingBottom: 110, gap: 12 },
   fab: {

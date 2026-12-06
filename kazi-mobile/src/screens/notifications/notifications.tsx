@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
+import { SearchField } from '@/components/ui/search-field';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { useNotifications } from '@/data/notifications/context';
 import { openNotificationLink } from '@/data/notifications/open-notification';
@@ -14,7 +15,8 @@ import { useCalendarPreference } from '@/lib/calendar-preference';
 import { dateText, isoDay } from '@/lib/date-display';
 import { useScrollTop } from '@/lib/use-scroll-top';
 
-import { FilterChips, type NotifFilter } from './filter-chips';
+import { applyFilters, NO_FILTERS, activeFilterCount, type NotifFilters } from './filter-model';
+import { NotificationFilter } from './filter-sheet';
 import { NotificationRow } from './notification-row';
 
 function dayLabel(iso: string): string {
@@ -33,22 +35,12 @@ export function Notifications() {
   // `dayLabel` reads the calendar preference, so subscribe to it.
   useCalendarPreference();
   const { records, loading, error, unreadCount, markAllRead, markReadById } = useNotifications();
-  const [filter, setFilter] = useState<NotifFilter>('all');
+  const [filters, setFilters] = useState<NotifFilters>(NO_FILTERS);
   const scrollRef = useScrollTop();
   const [refreshing, setRefreshing] = useState(false);
 
-  const visible = useMemo(() => {
-    switch (filter) {
-      case 'unread':
-        return records.filter((r) => !r.read);
-      case 'for-you':
-        return records.filter((r) => r.type === 'action' || r.type === 'mention');
-      case 'mentions':
-        return records.filter((r) => r.type === 'mention');
-      default:
-        return records;
-    }
-  }, [records, filter]);
+  const visible = useMemo(() => applyFilters(records, filters), [records, filters]);
+  const filtering = activeFilterCount(filters) > 0;
 
   const groups = useMemo(() => {
     const map = new Map<string, NotificationRecord[]>();
@@ -83,7 +75,7 @@ export function Notifications() {
                 <Text style={[styles.markAll, { color: theme.accentDeep }]}>Mark all read</Text>
               </Pressable>
             ) : null}
-            <FilterChips active={filter} onPick={setFilter} unreadCount={unreadCount} />
+            <NotificationFilter filters={filters} onChange={setFilters} records={records} />
           </View>
         }
       />
@@ -98,6 +90,10 @@ export function Notifications() {
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
         >
+          {records.length > 0 ? (
+            <SearchField value={filters.query} onChange={(query) => setFilters((f) => ({ ...f, query }))} placeholder="Search notifications" />
+          ) : null}
+
           {!isSupabaseConfigured ? (
             <View style={[styles.banner, { backgroundColor: theme.warningWash, borderColor: theme.border }]}>
               <Icon name="wifi-off" size={14} color={theme.warningWashText} />
@@ -119,9 +115,9 @@ export function Notifications() {
               icon="bell"
               title="Nothing here"
               message={
-                filter === 'all'
-                  ? 'You’ll be notified when something relevant to your work changes.'
-                  : 'No notifications match this filter.'
+                filtering
+                  ? 'No notifications match these filters.'
+                  : 'You’ll be notified when something relevant to your work changes.'
               }
             />
           ) : (

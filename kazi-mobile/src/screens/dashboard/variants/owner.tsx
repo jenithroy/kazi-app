@@ -1,7 +1,5 @@
-import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
-import { RegionSwitch } from '@/components/ui/region-switch';
 import { ScreenGate } from '@/components/ui/screen-gate';
 import { useDirectorDashboard } from '@/data/dashboard/hooks';
 
@@ -30,10 +28,6 @@ export function OwnerDashboard() {
 
   return (
     <DashboardScroll isRefetching={isRefetching} onRefresh={refetch} loading={isLoading && nothingYet}>
-      {/* The Nepal / UK switch the website keeps on its owner dashboard: the figures below follow it. */}
-      <View style={styles.regionWrap}>
-        <RegionSwitch />
-      </View>
       <KpiRow kpis={data.kpis} canView={canView} />
 
       {canView('order-management') ? <OrdersByStageCard stages={data.stages} total={data.activeOrdersTotal} /> : null}
@@ -56,7 +50,3 @@ export function OwnerDashboard() {
     </DashboardScroll>
   );
 }
-
-const styles = StyleSheet.create({
-  regionWrap: { paddingHorizontal: 20, paddingBottom: 4 },
-});

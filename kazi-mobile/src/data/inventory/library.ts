@@ -22,7 +22,15 @@ import type {
 
 /** `LibraryModal` fabrics tab + `FabricDrawer`. */
 export const FABRIC_STATUSES = ['In Stock', 'Low Stock', 'Out of Stock'] as const;
-export const FABRIC_TYPES = ['Fabric', 'Trim'] as const;
+export const FABRIC_TYPES = ['Fabric', 'Material'] as const;
+
+/**
+ * The library table holds fabrics and materials together; `type` says which. A row whose type is "Material" (a trim, a
+ * thread, a button) is a material, any other row is a fabric. The website draws the same line.
+ */
+export function isMaterial(f: Pick<Fabric, 'type'>): boolean {
+  return f.type.trim().toLowerCase() === 'material';
+}
 
 /** Reference `PROCESS_CATEGORIES`. */
 export const PROCESS_CATEGORIES = ['printing', 'embellishment', 'construction', 'finishing', 'other'] as const;
@@ -40,10 +48,10 @@ const numText = (n: number): string => (n ? String(n) : '');
 
 // ------------------------------------------------------------------ fabrics
 
-export function fabricDraft(fabric: Fabric | null): FabricDraft {
+export function fabricDraft(fabric: Fabric | null, newType: (typeof FABRIC_TYPES)[number] = 'Fabric'): FabricDraft {
   if (!fabric) {
     return {
-      name: '', type: '', composition: '', supplier: '', gsm: '', weight: '',
+      name: '', type: newType, composition: '', supplier: '', gsm: '', weight: '',
       pricePerMeter: '', pricePerKg: '', colors: '', status: 'In Stock', notes: '', swatchUrl: '',
     };
   }
