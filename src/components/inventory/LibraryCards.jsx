@@ -88,8 +88,11 @@ function deleter(table, item, onChanged, canEdit) {
 
 /* ── A fabric ───────────────────────────────────────────────────── */
 
-export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
+export function FabricCard({ item, kind, canEdit, region, onChanged, onClose }) {
   const editing = Boolean(item);
+  // The library holds fabrics and materials in one table; `type` says which. An existing row keeps its own, a new one takes the tab it was added from.
+  const itemType = editing ? (String(item.type || "").trim().toLowerCase() === "material" ? "Material" : "Fabric") : (kind === "Material" ? "Material" : "Fabric");
+  const noun = itemType.toLowerCase();
   const [f, setF] = useState(() => ({
     code: item?.code || "", name: item?.name || "", composition: item?.composition || "", gsm: text(item?.gsm), weight: item?.weight || "",
     pricePerKg: text(item?.pricePerKg), status: item?.status || "In Stock", region: editing ? normaliseRegion(item.region) : (region || ""),
@@ -123,7 +126,7 @@ export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
 
   async function save() {
     if (!canEdit) return { ok: false, message: "You can look at this, but changing it is for people who can edit Inventory." };
-    if (!f.name.trim()) return { ok: false, message: "Give the fabric a name." };
+    if (!f.name.trim()) return { ok: false, message: `Give the ${noun} a name.` };
     if (uploading) return { ok: false, message: "Wait for the picture to finish uploading." };
     const payload = {
       code: f.code.trim() || null, name: f.name, gsm: numOrNull(f.gsm), weight: f.weight, composition: f.composition, status: f.status,
@@ -133,7 +136,7 @@ export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
       if (editing) {
         await updateRow("fabrics", item.id, { ...payload, swatchImageUrl: swatch, updatedAt: new Date().toISOString() });
       } else {
-        const made = await insertRow("fabrics", { ...payload, swatchImageUrl: "" });
+        const made = await insertRow("fabrics", { ...payload, type: itemType, swatchImageUrl: "" });
         if (picked) {
           const url = await uploadFabricSwatch(made.id, await compressFabricImage(picked));
           await updateRow("fabrics", made.id, { swatchImageUrl: url });
@@ -148,23 +151,23 @@ export function FabricCard({ item, canEdit, region, onChanged, onClose }) {
 
   return (
     <EditCard
-      title={editing ? item.name || "Fabric" : "New fabric"}
+      title={editing ? item.name || itemType : `New ${noun}`}
       subtitle={editing ? [item.composition, item.gsm ? `${item.gsm} GSM` : ""].filter(Boolean).join(" · ") || undefined : "Add it to the library."}
       creating={!editing}
       canEdit={canEdit}
-      mainLabel="The fabric"
+      mainLabel={`The ${noun}`}
       sideLabel="Price and photo"
-      submitLabel={editing ? "Save changes" : "Add fabric"}
+      submitLabel={editing ? "Save changes" : `Add ${noun}`}
       savingLabel={editing ? "Saving…" : "Adding…"}
       onSave={save}
       onDelete={editing ? deleter("fabrics", item, onChanged, canEdit) : undefined}
       deleteName={item?.name}
       deleteNote="It is gone from the library; tech packs that name it keep the name."
-      footerExtra={editing ? <ShareButton type="fabric" record={{ ...item, swatchImageUrl: swatch }} compact title="Send this fabric to someone in Chat" /> : undefined}
+      footerExtra={editing ? <ShareButton type="fabric" record={{ ...item, swatchImageUrl: swatch }} compact title={`Send this ${noun} to someone in Chat`} /> : undefined}
       onClose={onClose}
       main={(
         <>
-          <Field label="Fabric name" htmlFor="fab-name" wide>
+          <Field label={`${itemType} name`} htmlFor="fab-name" wide>
             <input id="fab-name" value={f.name} onChange={type("name")} placeholder="e.g. SOS Cotton, 30s Sinker Nepali" maxLength={120} disabled={ro} aria-required="true" />
           </Field>
           <IdField id="fab-code" value={f.code} onChange={type("code")} placeholder="e.g. FAB-001" disabled={ro} />

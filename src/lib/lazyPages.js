@@ -57,7 +57,6 @@ const BY_PATH = [
   [under("/attendance"), Attendance],
   [under("/production"), Production],
   [under("/inventory"), Inventory],
-  [under("/materials"), Inventory],
   [under("/digitizer"), Digitizer],
   [under("/sales"), Sales],
   [exact("/finance"), Finance],

@@ -71,11 +71,14 @@ const DEFAULT_FABRICS = [
   { name: "Sinker Cotton", gsm: 140, composition: "Cotton 100%", status: "In Stock" },
 ];
 
-const TAB_NOUN = { stock: "item", cost: "cost item", ledger: "item", fabrics: "fabric", processes: "process", patterns: "tech pack", samples: "sample" };
+const TAB_NOUN = { stock: "item", cost: "cost item", ledger: "item", fabrics: "fabric", materials: "material", processes: "process", patterns: "tech pack", samples: "sample" };
+
+// The fabrics table holds both: a row whose `type` is "Material" (a trim, a thread, a button) is a material, any other row is a fabric.
+const isMaterial = (r) => String(r?.type || "").trim().toLowerCase() === "material";
 
 const has = (hay, q) => String(hay || "").toLowerCase().includes(q);
 
-function Inventory({ materialsOnly = false }) {
+function Inventory() {
   const { profile } = useAuth();
   const { region, label: regionLabel } = useRegion();
   const { money } = useCurrency();
@@ -85,19 +88,18 @@ function Inventory({ materialsOnly = false }) {
   const canEdit = sectionCanEdit(profile, "inventory") || sectionCanEdit(profile, "library") || isNepalStaff;
   const showPage = sectionVisible(profile, "inventory") || sectionVisible(profile, "library");
 
-  // Materials & fabric is its own page (/materials): the same fabric library, with no other tabs. Inventory keeps the rest.
-  const tabList = useMemo(() => (showPage ? (materialsOnly ? [
-    { id: "fabrics", label: "Materials & fabric" },
-  ] : [
+  const tabList = useMemo(() => (showPage ? [
     { id: "stock", label: "Stock" },
     { id: "cost", label: "Items cost" },
     { id: "ledger", label: "Stock ledger" },
     { gap: true },
+    { id: "materials", label: "Materials" },
+    { id: "fabrics", label: "Fabric" },
     { id: "processes", label: "Processes" },
     { id: "patterns", label: "Tech packs" },
     { id: "samples", label: "Samples" },
-  ]) : []), [showPage, materialsOnly]);
-  const [tab, setTab] = useState(materialsOnly ? "fabrics" : "stock");
+  ] : []), [showPage]);
+  const [tab, setTab] = useState("stock");
   const [query, setQuery] = useState("");
   const [ledgerFrom, setLedgerFrom] = useState(() => kathmanduDate().slice(0, 8) + "01");
   const [ledgerTo, setLedgerTo] = useState(() => kathmanduDate());
@@ -167,7 +169,9 @@ function Inventory({ materialsOnly = false }) {
      `movements` stays whole on purpose: it is only ever looked up by item id, and the item is what carries the region.
      `data.rows` likewise stays whole where an id is minted, because an item's code must be unique across the company. */
   const rows = useMemo(() => filterByRegion(data.rows, region), [data.rows, region]);
-  const fabrics = useMemo(() => filterByRegion(data.fabrics, region), [data.fabrics, region]);
+  const libraryRows = useMemo(() => filterByRegion(data.fabrics, region), [data.fabrics, region]);
+  const fabrics = useMemo(() => libraryRows.filter((r) => !isMaterial(r)), [libraryRows]);
+  const materials = useMemo(() => libraryRows.filter(isMaterial), [libraryRows]);
   const processes = useMemo(() => filterByRegion(data.processes, region), [data.processes, region]);
   // Tech packs are the exception: a pattern has always carried a `market` ("UK" / "Nepal"), the same question the switch asks.
   const patterns = useMemo(() => filterByRegionField(data.patterns, region, "market"), [data.patterns, region]);
@@ -184,7 +188,9 @@ function Inventory({ materialsOnly = false }) {
     () => stock.filter((s) => !q || has(s.row.item, q) || has(s.row.itemId, q) || has(s.row.category, q) || has(s.row.supplier, q)),
     [stock, q],
   );
-  const fabricsFound = useMemo(() => fabrics.filter((r) => !q || has(r.name, q) || has(r.code, q) || has(r.composition, q) || has(r.supplier, q)), [fabrics, q]);
+  const libraryMatch = (r) => !q || has(r.name, q) || has(r.code, q) || has(r.composition, q) || has(r.supplier, q);
+  const fabricsFound = useMemo(() => fabrics.filter(libraryMatch), [fabrics, q]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const materialsFound = useMemo(() => materials.filter(libraryMatch), [materials, q]);  // eslint-disable-line react-hooks/exhaustive-deps
   const processesFound = useMemo(() => processes.filter((r) => !q || has(r.name, q) || has(r.category, q) || has(r.description, q)), [processes, q]);
   // A tech pack with what the cards and filters need beside it: the pack as the app reads it, whether it is complete, who it is for, how many orders.
   const customerById = useMemo(() => new Map(data.customers.map((c) => [String(c.id), c])), [data.customers]);
@@ -237,6 +243,7 @@ function Inventory({ materialsOnly = false }) {
     [ledgerReport, today, ledgerFrom, ledgerTo],
   );
   const fabricDefs = useMemo(() => fabricFilters({ fabrics }), [fabrics]);
+  const materialDefs = useMemo(() => fabricFilters({ fabrics: materials }), [materials]);
   const processDefs = useMemo(() => processFilters({ processes }), [processes]);
   const patternDefs = useMemo(() => patternFilters({ packs }), [packs]);
   const sampleDefs = useMemo(() => sampleFilters({ samples }), [samples]);
@@ -244,14 +251,16 @@ function Inventory({ materialsOnly = false }) {
   const tfCost = useFilters(costDefs, stockFound);
   const tfLedger = useFilters(ledgerDefs, ledgerFound);
   const tfFabrics = useFilters(fabricDefs, fabricsFound);
+  const tfMaterials = useFilters(materialDefs, materialsFound);
   const tfProcesses = useFilters(processDefs, processesFound);
   const tfPatterns = useFilters(patternDefs, patternsFound);
   const tfSamples = useFilters(sampleDefs, samplesFound);
-  const tf = { stock: tfStock, cost: tfCost, ledger: tfLedger, fabrics: tfFabrics, processes: tfProcesses, patterns: tfPatterns, samples: tfSamples }[tab];
+  const tf = { stock: tfStock, cost: tfCost, ledger: tfLedger, fabrics: tfFabrics, materials: tfMaterials, processes: tfProcesses, patterns: tfPatterns, samples: tfSamples }[tab];
   const stockShown = tfStock.rows;
   const costShown = tfCost.rows;
   const ledgerShown = tfLedger.rows;
   const fabricsShown = tfFabrics.rows;
+  const materialsShown = tfMaterials.rows;
   const processesShown = tfProcesses.rows;
   const patternsShown = tfPatterns.rows;
   const samplesShown = tfSamples.rows;
@@ -317,7 +326,8 @@ function Inventory({ materialsOnly = false }) {
     const open = {
       stock: () => setDialog({ kind: "item", mode: "create-stock" }),
       cost: () => setDialog({ kind: "item", mode: "create-cost" }),
-      fabrics: () => setDialog({ kind: "fabric", mode: "create" }),
+      fabrics: () => setDialog({ kind: "fabric", mode: "create", as: "Fabric" }),
+      materials: () => setDialog({ kind: "fabric", mode: "create", as: "Material" }),
       processes: () => setDialog({ kind: "process", mode: "create" }),
       samples: () => setDialog({ kind: "sample", mode: "create" }),
       patterns: newPack,
@@ -331,7 +341,7 @@ function Inventory({ materialsOnly = false }) {
 
   // Tech packs count a missing `market`; everything else a missing `region`.
   const untagged = tab === "patterns" ? countUntaggedBy(data.patterns, "market") : countUntagged(
-    tab === "fabrics" ? data.fabrics : tab === "processes" ? data.processes : tab === "samples" ? data.samples : data.rows,
+    tab === "fabrics" ? data.fabrics.filter((r) => !isMaterial(r)) : tab === "materials" ? data.fabrics.filter(isMaterial) : tab === "processes" ? data.processes : tab === "samples" ? data.samples : data.rows,
   );
 
   // what is on screen, in words: the side of the business (its switch is in the Filters panel), then what the tab holds
@@ -348,7 +358,7 @@ function Inventory({ materialsOnly = false }) {
         </>
       );
     }
-    const n = { fabrics: fabrics.length, processes: processes.length, patterns: patterns.length, samples: samples.length }[tab];
+    const n = { fabrics: fabrics.length, materials: materials.length, processes: processes.length, patterns: patterns.length, samples: samples.length }[tab];
     return (
       <>
         <span>{regionLabel}</span>
@@ -361,7 +371,7 @@ function Inventory({ materialsOnly = false }) {
   const tabs = tabList.map((t) => (t.gap ? t : {
     ...t,
     count: t.id === "stock" || t.id === "cost" ? rows.length
-      : t.id === "fabrics" ? fabrics.length : t.id === "processes" ? processes.length : t.id === "patterns" ? patterns.length : t.id === "samples" ? samples.length : undefined,
+      : t.id === "fabrics" ? fabrics.length : t.id === "materials" ? materials.length : t.id === "processes" ? processes.length : t.id === "patterns" ? patterns.length : t.id === "samples" ? samples.length : undefined,
   }));
 
   /* ── what to say when a table is empty ──────────────────────── */
@@ -389,7 +399,7 @@ function Inventory({ materialsOnly = false }) {
   if (!showPage) {
     return (
       <BentoPage className="inv-page">
-        <header className="kb-head"><div className="kb-head-l"><h1>{materialsOnly ? "Materials & fabric" : "Inventory & library"}</h1></div></header>
+        <header className="kb-head"><div className="kb-head-l"><h1>Inventory & library</h1></div></header>
         <EmptyNote icon={<Icons.Inventory size={22} sw={1.5} />}>Inventory is not part of your position.</EmptyNote>
       </BentoPage>
     );
@@ -399,7 +409,7 @@ function Inventory({ materialsOnly = false }) {
     <BentoPage className="inv-page">
       <header className="kb-head">
         <div className="kb-head-l">
-          <h1>{materialsOnly ? "Materials & fabric" : "Inventory & library"}</h1>
+          <h1>Inventory & library</h1>
           <p className="kb-head-sub">{sub}</p>
         </div>
         <div className="kb-head-r">
@@ -424,11 +434,9 @@ function Inventory({ materialsOnly = false }) {
       )}
 
       <div className="inv-bar">
-        {materialsOnly ? null : (
-          <div className="inv-tabs" data-tour="inventory-tabs">
-            <PageTabs label="Inventory sections" tabs={tabs} value={tab} onChange={handleTabChange} />
-          </div>
-        )}
+        <div className="inv-tabs" data-tour="inventory-tabs">
+          <PageTabs label="Inventory sections" tabs={tabs} value={tab} onChange={handleTabChange} />
+        </div>
         <div className="inv-find fn-barrow">
           <FindBar
             filters={tf}
@@ -469,16 +477,27 @@ function Inventory({ materialsOnly = false }) {
                 loading={loading}
                 onOpen={(r) => setDialog({ kind: "fabric", mode: "edit", id: r.id })}
                 activeId={dialog?.kind === "fabric" ? dialog.id : undefined}
-                empty={fabrics.length === 0 && canEdit ? (
+                empty={libraryRows.length === 0 && canEdit ? (
                   <EmptyNote icon={<Icons.Inventory size={22} sw={1.5} />}>
                     <span>No fabrics in the library yet.</span>
                     <button type="button" className="kb-btn kb-btn--primary" onClick={seedDefaultFabrics} disabled={seeding}>
                       {seeding ? <><span className="kb-spin" aria-hidden="true" /> Adding…</> : "Add the standard catalog"}
                     </button>
                   </EmptyNote>
-                ) : emptyFor(fabrics.length, fabricsShown.length, () => setDialog({ kind: "fabric", mode: "create" }))}
+                ) : emptyFor(fabrics.length, fabricsShown.length, () => setDialog({ kind: "fabric", mode: "create", as: "Fabric" }))}
               />
             </>
+          )}
+
+          {tab === "materials" && (
+            <FabricTable
+              noun="Material"
+              rows={materialsShown}
+              loading={loading}
+              onOpen={(r) => setDialog({ kind: "fabric", mode: "edit", id: r.id })}
+              activeId={dialog?.kind === "fabric" ? dialog.id : undefined}
+              empty={emptyFor(materials.length, materialsShown.length, () => setDialog({ kind: "fabric", mode: "create", as: "Material" }))}
+            />
           )}
 
           {tab === "processes" && (
@@ -522,7 +541,7 @@ function Inventory({ materialsOnly = false }) {
         />
       )}
       {dialog?.kind === "fabric" && (dialog.mode !== "edit" || found.fabric) && (
-        <FabricCard key={dialog.id || "new"} item={found.fabric} canEdit={canEdit} region={region} onChanged={reload} onClose={() => setDialog(null)} />
+        <FabricCard key={dialog.id || "new"} item={found.fabric} kind={dialog.as} canEdit={canEdit} region={region} onChanged={reload} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "process" && (dialog.mode !== "edit" || found.process) && (
         <ProcessCard key={dialog.id || "new"} item={found.process} canEdit={canEdit} region={region} onChanged={reload} onClose={() => setDialog(null)} />

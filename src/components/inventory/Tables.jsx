@@ -142,11 +142,11 @@ export function CostTable({ rows, economics, loading, onOpen, activeId, empty })
 
 const FABRIC_TONE = { "In Stock": "good", "Low Stock": "warn", "Out of Stock": "bad" };
 
-export function FabricTable({ rows, loading, onOpen, activeId, empty }) {
+export function FabricTable({ rows, loading, onOpen, activeId, empty, noun = "Fabric" }) {
   const cur = useCurrency();
   const columns = useMemo(() => [
     {
-      id: "name", label: "Fabric", grow: true, min: 170, max: 400, sort: (r) => (r.name || "").toLowerCase(),
+      id: "name", label: noun, grow: true, min: 170, max: 400, sort: (r) => (r.name || "").toLowerCase(),
       render: (r, { dropped }) => <TwoLine lead={<Thumb url={r.swatchImageUrl} name={r.name} />} main={r.name} sub={underName(r.code, r.composition || "No composition", dropped)} />,
     },
     idColumn((r) => r.code, 3),
@@ -155,11 +155,11 @@ export function FabricTable({ rows, loading, onOpen, activeId, empty }) {
     { id: "status", label: "Status", width: 112, render: (r) => <span className={`kb-tag kb-tag--${FABRIC_TONE[r.status] || "good"}`}>{r.status || "In Stock"}</span> },
     { id: "weight", label: "Roll", width: 100, drop: 5, render: (r) => (r.weight ? <span className="dt-clip dt-dim">{r.weight}</span> : <Blank />) },
     { id: "region", label: "Region", width: 76, drop: 6, render: (r) => <RegionTag value={r.region} /> },
-  ], [cur]);
+  ], [cur, noun]);
 
   return (
     <DataTable
-      label="Fabrics"
+      label={`${noun}s`}
       rows={rows}
       rowKey={(r) => r.id}
       columns={columns}
