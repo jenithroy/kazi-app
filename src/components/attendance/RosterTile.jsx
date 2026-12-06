@@ -4,16 +4,24 @@ import { EmptyNote, Tile } from "../bento/Bento";
 import { Undo } from "../bento/icons";
 import PersonLink from "../profile/PersonLink";
 import { FindBar } from "../filters/FilterMenu";
-import { STATE_LABEL, dayTitle, fmtClock, fmtMinutes, humanNote, isSat } from "../../lib/attendance";
-import { rulesOn } from "../../lib/workRules";
+import { dayTitle, fmtClock, fmtMinutes, humanNote, isSat, labelOf } from "../../lib/attendance";
+import { hoursRulesOn, rulesOn } from "../../lib/workRules";
 import StatusTag from "./StatusTag";
 import ModeSwitch from "./ModeSwitch";
 import NoteEditor from "./NoteEditor";
+import ClockEditor from "./ClockEditor";
 
 // [what is saved, what the button says, the state it paints in]
 const CHIPS = [
   ["Present", "Present", "present"],
   ["Late", "Late", "late"],
+  ["Half-day", "Half", "half"],
+  ["Leave", "Leave", "leave"],
+  ["Absent", "Absent", "absent"],
+];
+// From the hours era (lib/workRules.js) nobody is marked late, and "present" is only that they came: the hours say how the day went.
+const HOURS_CHIPS = [
+  ["Present", "Came in", "present"],
   ["Half-day", "Half", "half"],
   ["Leave", "Leave", "leave"],
   ["Absent", "Absent", "absent"],
@@ -26,12 +34,12 @@ const CHIPS = [
  * `aria-disabled` rather than `disabled`, so the one that was pressed keeps the keyboard focus (a
  * disabled button drops it). A note needs a day somebody has recorded, so it waits for a status.
  */
-function Chips({ row, busy, onSet, onCut, noting, onToggleNote, noteRef, showCut }) {
-  const stored = row.missedClockOut ? null : row.status;
+function Chips({ row, busy, onSet, onCut, noting, onToggleNote, noteRef, showCut, hours, clocking, onClock }) {
+  const stored = row.missedClockOut ? null : row.status === "Late" && hours ? "Present" : row.status;
   const hasNote = Boolean(humanNote(row.record));
   return (
     <span className="at-chips" role="group" aria-label={`Status for ${row.name}`}>
-      {CHIPS.map(([status, label, state]) => (
+      {(hours ? HOURS_CHIPS : CHIPS).map(([status, label, state]) => (
         <button
           key={status}
           type="button"
@@ -54,6 +62,19 @@ function Chips({ row, busy, onSet, onCut, noting, onToggleNote, noteRef, showCut
           25% cut
         </button>
       )}
+      {[["in", "In time", row.inAt], ["out", "Out time", row.outAt]].map(([which, label, at]) => (
+        <button
+          key={which}
+          type="button"
+          className={cn("at-chip at-chip--clock", clocking === which && "is-on")}
+          aria-expanded={clocking === which}
+          aria-disabled={busy || (which === "out" && !row.inAt) || undefined}
+          title={which === "out" && !row.inAt ? "Set the clock-in first" : `Change the clock-${which}${at ? ` (now ${fmtClock(at)})` : " (none recorded)"}. A note is needed.`}
+          onClick={() => { if (!busy && !(which === "out" && !row.inAt)) onClock(which); }}
+        >
+          <Icons.Clock size={12} sw={1.9} aria-hidden="true" /> {label}
+        </button>
+      ))}
       <button
         ref={noteRef}
         type="button"
@@ -81,13 +102,16 @@ function overtimeText(row) {
 function detail(row, rules) {
   const note = humanNote(row.record);
   let first = "";
-  if (row.state === "late") first = `${row.lateMinutes ? `${row.lateMinutes} min late` : "late"}${rules === "old" ? ` · ${row.lateCut ? "25% cut" : "no cut"}` : ""}`;
+  if (row.state === "short") first = `${fmtMinutes(row.shortMin)} short`;
+  else if (row.state === "late") first = `${row.lateMinutes ? `${row.lateMinutes} min late` : "late"}${rules === "old" ? ` · ${row.lateCut ? "25% cut" : "no cut"}` : ""}`;
   else if (row.missedClockOut) first = "no clock-out";
   return [first, overtimeText(row), note].filter(Boolean).join(" · ");
 }
 
-function Row({ row, date, edit, busy, onSet, onCut, onNote }) {
+function Row({ row, date, edit, busy, onSet, onCut, onNote, onClock }) {
   const [noting, setNoting] = useState(false);
+  const [clocking, setClocking] = useState(null);                // "in" | "out": which clock time is being changed (one at a time)
+  const hoursEra = hoursRulesOn(date);
   const li = useRef(null);
   const noteBtn = useRef(null);
   const giveBack = useRef(false);                              // the box was closed from inside (Save, Cancel, Escape): the keyboard goes back to the Note button
@@ -95,10 +119,10 @@ function Row({ row, date, edit, busy, onSet, onCut, onNote }) {
   const hours = row.worked != null ? fmtMinutes(row.worked) : live ? fmtMinutes(row.sofar) : "";
   const rules = rulesOn(date);                                // the day decides which rule judged it
   const sub = detail(row, rules);
-  const open = edit && noting;
+  const open = edit && (noting || clocking);
 
   // another day, or leaving Edit: a box left open would save what was typed onto the wrong day
-  useEffect(() => { setNoting(false); }, [date, edit]);
+  useEffect(() => { setNoting(false); setClocking(null); }, [date, edit]);
   // a box opened under a row near the foot of the list has to come into view, or pressing Note seems to do nothing
   useEffect(() => { if (open) li.current?.scrollIntoView({ block: "nearest" }); }, [open]);
   useEffect(() => {
@@ -107,9 +131,14 @@ function Row({ row, date, edit, busy, onSet, onCut, onNote }) {
     noteBtn.current?.focus({ preventScroll: true });
   }, [open]);
 
-  const close = () => { giveBack.current = true; setNoting(false); };
+  const close = () => { giveBack.current = true; setNoting(false); setClocking(null); };
   async function saveNote(text) {
     const result = await onNote(row, text);
+    if (result === true) close();
+    return result;
+  }
+  async function saveClock(time, reason) {
+    const result = await onClock(row, clocking, time, reason);
     if (result === true) close();
     return result;
   }
@@ -127,10 +156,14 @@ function Row({ row, date, edit, busy, onSet, onCut, onNote }) {
       </span>
       <span className="at-c-st">
         {edit ? (
-          <Chips row={row} busy={busy} onSet={onSet} onCut={onCut} noting={noting} onToggleNote={() => setNoting((v) => !v)} noteRef={noteBtn} showCut={rules === "old"} />
+          <Chips
+            row={row} busy={busy} onSet={onSet} onCut={onCut} noting={noting} noteRef={noteBtn} showCut={rules === "old"} hours={hoursEra}
+            onToggleNote={() => { setClocking(null); setNoting((v) => !v); }}
+            clocking={clocking} onClock={(which) => { setNoting(false); setClocking((c) => (c === which ? null : which)); }}
+          />
         ) : (
           <>
-            {row.state === "closed" ? <span className="at-dim">—</span> : <StatusTag state={row.state} />}
+            {row.state === "closed" ? <span className="at-dim">—</span> : <StatusTag state={row.state} date={date} />}
             {sub && <span className="at-sub" title={sub}>{sub}</span>}
           </>
         )}
@@ -139,7 +172,12 @@ function Row({ row, date, edit, busy, onSet, onCut, onNote }) {
       <span className="at-c-time kb-w-400">{fmtClock(row.outAt) || "—"}</span>
       <span className={cn("at-c-hrs kb-w-460", live && "is-live")} title={live ? "Still clocked in" : undefined}>{hours || "—"}</span>
       <span className="at-c-dist kb-w-520">{row.distanceM != null ? `${row.distanceM} m` : "—"}</span>
-      {open && (
+      {open && clocking && (
+        <div className="at-rownote">
+          <ClockEditor key={clocking} row={row} which={clocking} onSave={saveClock} onCancel={close} />
+        </div>
+      )}
+      {open && noting && (
         <div className="at-rownote">
           <NoteEditor
             value={humanNote(row.record)}
@@ -177,7 +215,7 @@ function dayOffNote(rows) {
  */
 export default function RosterTile({
   rows, shown, filter, filters, query, onQuery, onClear, date, today, onStep, onToday,
-  canEdit, edit, onEdit, busyIds, onSet, onCut, onNote, toast, mode, onMode, loading,
+  canEdit, edit, onEdit, busyIds, onSet, onCut, onNote, onClock, toast, mode, onMode, loading,
 }) {
   const offNote = dayOffNote(rows) || (isSat(date) && rows.length === 0 ? "Saturday is the office's day off." : "");
   const narrowed = Boolean(query) || filters.count > 0;
@@ -227,14 +265,14 @@ export default function RosterTile({
       {shown.length === 0 ? (
         <EmptyNote icon={<Icons.Users size={22} sw={1.5} />}>
           {rows.length === 0 ? "No staff to show yet."
-            : onlyStatus ? `No one is ${STATE_LABEL[filter].toLowerCase()} on this day.`
+            : onlyStatus ? `No one is ${labelOf(filter, date).toLowerCase()} on this day.`
               : narrowed ? <>No one matches. <button type="button" className="at-link" onClick={onClear}>Clear the filters</button></>
                 : "No one to show."}
         </EmptyNote>
       ) : (
         <ul className="at-list kb-fill" tabIndex={0} aria-label={`People, ${dayTitle(date)}`}>
           {shown.map((r) => (
-            <Row key={r.personId} row={r} date={date} edit={edit} busy={busyIds.has(r.personId)} onSet={onSet} onCut={onCut} onNote={onNote} />
+            <Row key={r.personId} row={r} date={date} edit={edit} busy={busyIds.has(r.personId)} onSet={onSet} onCut={onCut} onNote={onNote} onClock={onClock} />
           ))}
         </ul>
       )}

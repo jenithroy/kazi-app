@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Tile } from "../bento/Bento";
 import { Icons, cn } from "../ui";
-import { STATE_LABEL, dayShort, fmtClock, fmtMinutes, humanNote } from "../../lib/attendance";
-import { rulesOn } from "../../lib/workRules";
+import { STATE_LABEL, dayShort, fmtClock, fmtMinutes, humanNote, labelOf } from "../../lib/attendance";
+import { expectedMinutes, hoursRulesOn, rulesOn } from "../../lib/workRules";
 import NoteEditor from "./NoteEditor";
 
 const ICON = {
   present: Icons.Check, late: Icons.Clock, half: Icons.Clock, leave: Icons.Calendar,
-  absent: Icons.X, none: Icons.Clock, closed: Icons.Calendar,
+  absent: Icons.X, none: Icons.Clock, closed: Icons.Calendar, short: Icons.Clock, in: Icons.Check,
 };
 
 /** What a closed day is called: the holiday's name, or just "Closed" for the weekly Saturday. */
@@ -17,7 +17,11 @@ const closedWord = (row) => (row?.off?.kind === "holiday" ? "Holiday" : STATE_LA
 function why(row, isToday, date) {
   if (!row) return isToday ? "Not clocked in yet" : "Nothing was recorded";
   switch (row.state) {
-    case "present": return row.inAt ? "You were on time" : "Marked present";
+    case "present":
+      if (hoursRulesOn(date)) return row.inAt ? `You were in for your whole ${fmtMinutes(expectedMinutes(row.shift))} day` : "Marked as having come in";
+      return row.inAt ? "You were on time" : "Marked present";
+    case "short": return `You were in ${fmtMinutes(row.worked ?? 0)} of ${fmtMinutes(expectedMinutes(row.shift))}: ${fmtMinutes(row.shortMin)} short. Nothing is cut for it`;
+    case "in": return "You are clocked in. The day is complete once you have been in for your whole shift";
     case "late": {
       const by = row.lateMinutes
         ? `${row.lateMinutes} min after ${row.shift?.start || "the start"}`
@@ -87,7 +91,7 @@ export default function TodayTile({ row, date, today, loading, onSaveNote }) {
       <div className={cn("at-state", `at-state--${state}`)}>
         <span className="at-state-ic" aria-hidden="true"><Icon size={18} sw={2} /></span>
         <div>
-          <b>{state === "closed" ? closedWord(row) : STATE_LABEL[state]}</b>
+          <b>{state === "closed" ? closedWord(row) : labelOf(state, date)}</b>
           <span>{why(row, isToday, date)}</span>
         </div>
       </div>

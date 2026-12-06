@@ -2,6 +2,7 @@ import { Avatar, Icons, hueFromName } from "../ui";
 import PersonLink from "../profile/PersonLink";
 import { EmptyNote, Figure, RowList, Tile } from "../bento/Bento";
 import { StackBar } from "../bento/charts";
+import { HOURS_RULES_FROM } from "../../lib/workRules";
 
 const GOOD = "var(--kb-good-fill)";
 const WARN = "var(--kb-warn-fill)";
@@ -13,17 +14,31 @@ const BAD = "var(--kb-bad-fill)";
  * day anyone was recorded, with the people who were late most often underneath when there is room.
  * `summary` is personMonth() or teamMonth() from lib/attendance.js: they have the same counts.
  */
-export default function StatsTile({ kind, summary, label, loading, showCuts = true }) {
+export default function StatsTile({ kind, summary, label, loading, showCuts = true, monthStart = "" }) {
   const { present, late, cuts, absent, leave, minutes } = summary;
+  const short = summary.short || 0;
+  const open = summary.open || 0;                    // clocked in today and still working: neither complete nor short yet
+  // a month wholly in the hours era (lib/workRules.js) has no Present or Late: days are hours complete or short, or absent
+  const hoursOnly = Boolean(monthStart) && monthStart >= HOURS_RULES_FROM;
   const arrived = present + late;
-  const onTime = kind === "team" ? summary.onTimePct : (arrived ? Math.round((present / arrived) * 100) : null);
+  const onTime = hoursOnly
+    ? (present - open > 0 ? Math.round(((present - open - short) / (present - open)) * 100) : null)
+    : kind === "team" ? summary.onTimePct : (arrived ? Math.round((present / arrived) * 100) : null);
   const hours = Math.round(minutes / 60);
-  const rows = [
-    { label: "Present", n: present, color: GOOD },
-    { label: "Late", n: late, color: WARN },
-    { label: "On leave", n: leave, color: INFO },
-    { label: "Absent", n: absent, color: BAD },
-  ];
+  const rows = hoursOnly
+    ? [
+      { label: "Hours complete", n: present - open - short, color: GOOD },
+      ...(open ? [{ label: "Clocked in", n: open, color: "var(--kb-r3)" }] : []),
+      { label: "Hours short", n: short, color: WARN },
+      { label: "On leave", n: leave, color: INFO },
+      { label: "Absent", n: absent, color: BAD },
+    ]
+    : [
+      { label: "Present", n: present, color: GOOD },
+      { label: "Late", n: late, color: WARN },
+      { label: "On leave", n: leave, color: INFO },
+      { label: "Absent", n: absent, color: BAD },
+    ];
   const lateOnes = kind === "team"
     ? summary.people.filter((p) => p.late > 0).sort((a, b) => b.late - a.late || b.cuts - a.cuts || a.name.localeCompare(b.name)).slice(0, 8)
     : [];
@@ -31,7 +46,7 @@ export default function StatsTile({ kind, summary, label, loading, showCuts = tr
   return (
     <Tile area="stats" icon={<Icons.Clock size={14} sw={1.8} />} title="This month" note={label} loading={loading} align="top" className="at-stats">
       <div className="at-stat-top">
-        <div><span className="kb-lbl">On time</span><Figure unit={onTime == null ? undefined : "%"}>{onTime == null ? "—" : onTime}</Figure></div>
+        <div><span className="kb-lbl">{hoursOnly ? "Full hours" : "On time"}</span><Figure unit={onTime == null ? undefined : "%"}>{onTime == null ? "—" : onTime}</Figure></div>
         <div><span className="kb-lbl">Hours</span><Figure unit="h">{hours.toLocaleString("en-GB")}</Figure></div>
       </div>
       <StackBar parts={rows.map((r) => ({ v: r.n, color: r.color }))} />
@@ -53,7 +68,7 @@ export default function StatsTile({ kind, summary, label, loading, showCuts = tr
         )}
       </ul>
 
-      {kind === "team" && (
+      {kind === "team" && !hoursOnly && (
         <div className="at-late">
           <span className="kb-lbl">Late most often</span>
           {lateOnes.length === 0 ? (

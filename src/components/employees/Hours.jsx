@@ -8,7 +8,7 @@ import { Icons } from "../ui";
 import Select from "../Select";
 import { WEEKDAYS } from "../../constants";
 import { effectiveWeek, hhmm, hoursOf } from "../../lib/employees";
-import { GRACE_MIN, NEW_RULES_FROM, localIso, rulesOn } from "../../lib/workRules";
+import { GRACE_MIN, HOURS_RULES_LABEL, NEW_RULES_FROM, PAY_PER_ABSENCE_LABEL, hoursRulesOn, localIso, rulesOn } from "../../lib/workRules";
 
 /** Which days count as working days. An unset list means every day counts (the attendance rules), so it reads as all seven on. */
 export function DaysPicker({ value, onChange, disabled, label }) {
@@ -106,6 +106,15 @@ export function RuleNote({ form, name }) {
   // from the switch day (NEW_RULES_FROM) the memo's rules apply (a 10-minute grace, lateness recorded in minutes, no pay cut)
   const memo = rulesOn(localIso(new Date())) === "new";
   const since = new Date(`${NEW_RULES_FROM}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  // from HOURS_RULES_FROM nobody is marked late: the hours are only how long a day is, and the day is complete or short
+  if (hoursRulesOn(localIso(new Date()))) {
+    return (
+      <p className="ec-note ec-wide">
+        {own ? <>These hours set how long a day is. </> : <>No hours are set, so a day is the standard <b>8 hours</b>. </>}
+        Nobody is marked present or late: a day is <b>hours complete</b> when they were clocked in for the whole shift and <b>hours short</b> when they were not. Since {HOURS_RULES_LABEL}. From the salary of {PAY_PER_ABSENCE_LABEL}, a day marked absent costs that day's salary.
+      </p>
+    );
+  }
   if (own) {
     return (
       <p className="ec-note ec-wide">

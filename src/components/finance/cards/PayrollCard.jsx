@@ -24,7 +24,7 @@ import { MONTHS } from "../../../lib/finance";
 import { fmtMinutes } from "../../../lib/attendance";
 import { leaveAmountOf, payLine } from "../../../lib/payrollMath";
 import { emptyPayroll, removePayroll, savePayroll } from "../../../lib/payrollWrites";
-import { rulesOfMonth, ABSENCES_PER_DAY_CUT, BONUS_REASON_MAX, BONUS_SUGGESTIONS, NEW_RULES_LABEL } from "../../../lib/workRules";
+import { rulesOfMonth, absencesPerCut, BONUS_REASON_MAX, BONUS_SUGGESTIONS, NEW_RULES_LABEL } from "../../../lib/workRules";
 import { enterAdvance, focusFirst, thenAdvance } from "../flow";
 import "../payroll-run.css";
 
@@ -54,6 +54,7 @@ export default function PayrollCard({ record, employees, canEdit, profile, reloa
   const personId = form.personId || employees.find((e) => e.name === form.staffName)?.id || "";
   const att = usePayrollFacts({ personId, month: form.month, year: form.year });
   const rules = rulesOfMonth(Number(form.year) || 0, MONTHS.indexOf(form.month));
+  const perCut = absencesPerCut(Number(form.year) || 0, MONTHS.indexOf(form.month));      // how many absences cost a day: 1 from the January 2027 salary, else 7
   const deductionName = rules === "new" ? "Absence deduction" : rules === "mixed" ? "Late and absence deduction" : "Late deduction";
   const facts = att.facts;
 
@@ -63,7 +64,7 @@ export default function PayrollCard({ record, employees, canEdit, profile, reloa
     bonus: form.bonusNPR, receivable: form.receivableDueNPR, advance: form.advanceNPR, other: form.pfDeductionNPR,
     leaveAmount: form.leaveAmount, adjustment: form.lateAdjustmentNPR, tdsRate: form.tdsRatePct,
   };
-  const line = payLine({ basic: form.basicNPR, rules, facts, manual });
+  const line = payLine({ basic: form.basicNPR, rules, perCut, facts, manual });
 
   // Opening a saved record: only the final deduction was stored, so what the attendance gives now is shown against it as an adjustment,
   // which keeps the record as it was unless somebody changes it.
@@ -151,12 +152,12 @@ export default function PayrollCard({ record, employees, canEdit, profile, reloa
           {rules === "mixed" ? (
             <>
               <div><span>Quarter-day cuts (before {NEW_RULES_LABEL})</span><b className={facts.cuts > 0 ? "is-bad" : undefined}>{att.loading ? "…" : facts.cuts}</b></div>
-              <div><span>Unapproved absences (from then)</span><b className={facts.absences >= ABSENCES_PER_DAY_CUT ? "is-bad" : undefined}>{att.loading ? "…" : facts.absences}</b></div>
+              <div><span>Unapproved absences (from then)</span><b className={facts.absences >= perCut ? "is-bad" : undefined}>{att.loading ? "…" : facts.absences}</b></div>
             </>
           ) : rules === "new" ? (
             <>
               <div><span>Unapproved absences</span><b>{att.loading ? "…" : facts.absences}</b></div>
-              <div><span>Days cut ({ABSENCES_PER_DAY_CUT} absences = 1 day)</span><b className={facts.absences >= ABSENCES_PER_DAY_CUT ? "is-bad" : undefined}>{att.loading ? "…" : Math.floor(facts.absences / ABSENCES_PER_DAY_CUT)}</b></div>
+              <div><span>Days cut ({perCut === 1 ? "each absence = 1 day" : `${perCut} absences = 1 day`})</span><b className={facts.absences >= perCut ? "is-bad" : undefined}>{att.loading ? "…" : Math.floor((line.counts.absences) / perCut)}</b></div>
             </>
           ) : (
             <>
@@ -213,6 +214,7 @@ export default function PayrollCard({ record, employees, canEdit, profile, reloa
         <p className="ec-note ec-wide" role="status"><Chip tone="warn">Check</Chip> No attendance was found for {form.staffName} in {form.month}. If they were here, you may not be allowed to read the attendance, so nothing is deducted.</p>
       )}
       {!personId && form.staffName && <p className="ec-note ec-wide" role="status"><Chip tone="warn">Check</Chip> {form.staffName} is not in the staff list, so no attendance can be read for them.</p>}
+      {facts.unmarked > 0 && <p className="ec-note ec-wide" role="status"><Chip tone="warn">Check</Chip> {facts.unmarked} working {facts.unmarked === 1 ? "day has" : "days have"} no attendance record at all (no clock-in and nobody marked it), so {facts.unmarked === 1 ? "it is" : "they are"} not counted as {facts.unmarked === 1 ? "an absence" : "absences"}. Mark {facts.unmarked === 1 ? "it" : "them"} Absent on the Attendance page if they were away.</p>}
       {missed > 0 && <p className="ec-note ec-wide" role="status"><Chip tone="warn">Check</Chip> {missed} of the absences {missed === 1 ? "is a clock-in" : "are clock-ins"} with no clock-out. Correct {missed === 1 ? "it" : "them"} on the Attendance page first if they were at work.</p>}
       {att.ready && !att.overtimeReady && <p className="ec-note ec-wide" role="status"><Chip tone="warn">Check</Chip> Overtime is not switched on in the database yet (migration 0064), so none is counted.</p>}
       {att.error && <p className="ec-note ec-wide" role="alert"><Chip tone="warn">Check</Chip> {att.error}</p>}

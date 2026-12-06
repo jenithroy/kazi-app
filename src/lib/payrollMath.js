@@ -16,7 +16,9 @@
  *
  * The attendance deduction follows the rules of the month (lib/workRules.js). Before them: a quarter of a day's pay for each late
  * day flagged with the old cut ("Late Time" on the slips: every such line in the October slips is a whole number of quarter days).
- * From them: one day of salary for every ABSENCES_PER_DAY_CUT unapproved absences. In both: the LEAVE AMOUNT typed is taken off as it
+ * From them: one day of salary for every ABSENCES_PER_DAY_CUT unapproved absences, and from the salary of PAY_PER_ABSENCE_FROM (a month
+ * start) one day of salary for EACH absence (`perCut` is 1; lib/workRules.js `absencesPerCut` says which a month follows). Short hours
+ * cost nothing by themselves. In both: the LEAVE AMOUNT typed is taken off as it
  * is ("Leave Day" on the slips). The amount is typed, not read from the attendance: the attendance rows of October could not
  * reproduce the slips' leave lines (they are too thin), and the accountant's own register is where they come from. (Records made when
  * leave was typed in days hold the days: `leaveAmountOf` prices them at a day's pay each.)
@@ -56,7 +58,7 @@ export function leaveAmountOf(rec) {
 }
 
 /** What a month's attendance gave for one person when nothing has been read yet. */
-export const NO_FACTS = Object.freeze({ records: 0, lateDays: 0, cuts: 0, absences: 0, missedClockOuts: 0, leaveRecorded: 0, overtimeMinutes: 0, overtimeShifts: 0 });
+export const NO_FACTS = Object.freeze({ records: 0, lateDays: 0, cuts: 0, absences: 0, missedClockOuts: 0, unmarked: 0, leaveRecorded: 0, overtimeMinutes: 0, overtimeShifts: 0 });
 
 /**
  * The old rule: how many days were late and how many of those flagged a quarter-day cut, from one person's attendance rows for the
@@ -71,14 +73,14 @@ export function lateCounts(rows) {
  * What the month takes off the basic for attendance, under the rules of that month ("old", "new", or "mixed": the month that holds
  * the switch day, whose `cuts` are those of the days before it and whose `absences` are those of the days from it, lib/workRules.js).
  * `counts` is { cuts, absences, leaveAmount }; the old rule reads cuts, the new one absences, a mixed month both, and the leave amount
- * (rupees, typed) always. Resolves to { amount, days, parts }: the deduction, the days of salary it stands for, and what each part
+ * (rupees, typed) always. `perCut` is how many absences cost a day (the memo's 7, or 1 from the hours era). Resolves to { amount, days, parts }: the deduction, the days of salary it stands for, and what each part
  * came to (`cuts`, `absences`, `late` the two together, `leave`).
  */
-export function attendanceDeduction(rules, counts, basic) {
+export function attendanceDeduction(rules, counts, basic, perCut = ABSENCES_PER_DAY_CUT) {
   const day = dayRate(basic);
   const leave = Math.max(0, round2(counts?.leaveAmount));
   const cutCount = rules === "new" ? 0 : num(counts?.cuts);
-  const absentDays = rules === "old" ? 0 : Math.floor(num(counts?.absences) / ABSENCES_PER_DAY_CUT);
+  const absentDays = rules === "old" ? 0 : Math.floor(num(counts?.absences) / (num(perCut) > 0 ? num(perCut) : ABSENCES_PER_DAY_CUT));
   const cuts = Math.round(day * 0.25 * cutCount);          // whole rupees, as the old rule always was
   const absences = round2(absentDays * day);
   return { amount: round2(cuts + absences + leave), days: cutCount / 4 + absentDays + (day > 0 ? leave / day : 0), parts: { cuts, absences, late: round2(cuts + absences), leave } };
@@ -130,10 +132,10 @@ export function computePayroll(f) {
  * attendance's). The card and the monthly run both build their numbers here, so they cannot disagree.
  * `counts` in the answer is what was used, so it can be kept with the record.
  */
-export function payLine({ basic, rules, facts, manual = {} }) {
+export function payLine({ basic, rules, facts, manual = {}, perCut }) {
   const f = facts || NO_FACTS;
   const counts = { cuts: typedOr(manual.cuts, f.cuts), absences: typedOr(manual.absences, f.absences), leaveAmount: typedOr(manual.leaveAmount, 0) };
-  const att = attendanceDeduction(rules, counts, basic);
+  const att = attendanceDeduction(rules, counts, basic, perCut);
   const overtimeNPR = overtimePay(f.overtimeShifts, basic);
   const calc = computePayroll({
     basicNPR: basic,
@@ -146,7 +148,7 @@ export function payLine({ basic, rules, facts, manual = {} }) {
     pfDeductionNPR: manual.other,
     tdsRatePct: manual.tdsRate,
   });
-  return { ...calc, att, counts, rules, overtimeMinutes: num(f.overtimeMinutes) };
+  return { ...calc, att, counts, rules, perCut: num(perCut) > 0 ? num(perCut) : ABSENCES_PER_DAY_CUT, overtimeMinutes: num(f.overtimeMinutes) };
 }
 
 /** The sums a monthly run shows at its foot. */

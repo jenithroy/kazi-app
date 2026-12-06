@@ -11,12 +11,15 @@
  *   Department       only when somebody has one
  *   switches         not clocked in (yet), still at work, forgot to clock out, has a salary cut, has a note
  */
-import { STATE_LABEL, humanNote } from "../../lib/attendance";
+import { humanNote, labelOf } from "../../lib/attendance";
+import { hoursRulesOn } from "../../lib/workRules";
 import { REGIONS } from "../../utils/region";
 
 /** The states the key lists, in its order. */
 export const STATES = ["present", "late", "half", "leave", "absent", "none"];
-const TONE = { late: "warn", absent: "bad" };
+/** The hours era's key: no late, and the day's hours are complete or short (lib/workRules.js). */
+export const HOURS_STATES = ["present", "in", "short", "half", "leave", "absent", "none"];
+const TONE = { late: "warn", short: "warn", absent: "bad" };
 
 /**
  * `info` maps a person's id to { location ("nepal" | "uk" | ""), department } (what the page read about them besides the day).
@@ -29,7 +32,7 @@ export function rosterFilters({ roster, info, date, today }) {
   return [
     {
       id: "state", label: "Status", kind: "chips",
-      options: [{ value: "", label: "Everyone" }, ...STATES.map((s) => ({ value: s, label: STATE_LABEL[s], tone: TONE[s] }))],
+      options: [{ value: "", label: "Everyone" }, ...(hoursRulesOn(date) ? HOURS_STATES : STATES).map((s) => ({ value: s, label: labelOf(s, date), tone: TONE[s] }))],
       test: (r, v) => r.state === v,
     },
     { id: "position", label: "Position", kind: "select", of: (r) => r.role, any: "Any position", none: "No position" },
@@ -44,7 +47,7 @@ export function rosterFilters({ roster, info, date, today }) {
     },
     isToday ? { id: "atwork", label: "Still at work", kind: "toggle", text: "Still at work", pill: "Still at work", test: (r) => r.sofar != null } : null,
     { id: "noout", label: "Forgot to clock out", kind: "toggle", text: "Forgot to clock out", pill: "Forgot to clock out", test: (r) => r.missedClockOut },
-    { id: "cut", label: "Salary cut", kind: "toggle", text: "25% salary cut", pill: "Salary cut", test: (r) => r.lateCut },
+    hoursRulesOn(date) ? null : { id: "cut", label: "Salary cut", kind: "toggle", text: "25% salary cut", pill: "Salary cut", test: (r) => r.lateCut },
     { id: "note", label: "Has a note", kind: "toggle", text: "Has a note", pill: "Has a note", test: (r) => Boolean(humanNote(r.record)) },
   ].filter(Boolean);
 }

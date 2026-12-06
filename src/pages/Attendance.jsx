@@ -14,10 +14,11 @@
  * choice, drawn twice, plus position, where they work and a few switches such as "Not clocked in yet".
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { deleteRow, fetchAll, updateRow, upsertRow } from "../lib/db";
+import { deleteRow, fetchAll, insertRow, updateRow, upsertRow } from "../lib/db";
 import { addHoliday, holidaysNotSetUp, removeHoliday } from "../lib/holidays";
 import { fetchOvertimeDays, fetchRequests, requestState } from "../lib/overtime";
 import { rulesOfMonth, rulesOn } from "../lib/workRules";
+import { tsDate } from "../utils/date";
 import { refreshHolidays, useHolidays } from "../hooks/useHolidays";
 import { useAuth } from "../context/AuthContext";
 import { financeTabAllowed, sectionCanEdit, sectionVisible, tier } from "../utils/permissions";
@@ -39,8 +40,8 @@ import StatsTile from "../components/attendance/StatsTile";
 import TodayTile from "../components/attendance/TodayTile";
 import RecentTile from "../components/attendance/RecentTile";
 import {
-  STATE_LABEL, addDays, buildRoster, dateInMonth, dayTitle, daySummary, hoursFor, isoFromDate, monthOf,
-  monthTitle, personMonth, shiftFor, shiftMonth, stateOf, teamMonth,
+  addDays, buildRoster, clockAt, clockEditNote, clockEditProblem, dateInMonth, dayTitle, daySummary, fmtClock, hoursFor, isoFromDate, labelOf, monthOf,
+  monthTitle, personMonth, shiftFor, shiftMonth, stateOf, teamMonth, CLOCK_NOTE_MIN,
 } from "../lib/attendance";
 import "../components/attendance/attendance.css";
 
@@ -186,8 +187,8 @@ export default function Attendance() {
   const setFilter = (state) => tf.set("state", state);
   const team = useMemo(() => (seesTeam ? teamMonth({ staff, records, clocks, month, today, holidays }) : null), [seesTeam, staff, records, clocks, month, today, holidays]);
   const mine = useMemo(
-    () => personMonth({ records: records.filter((r) => r.person_id === me), clocks: clocks.filter((c) => c.person_id === me), month, today, holidays, region: profile?.location }),
-    [records, clocks, me, month, today, holidays, profile?.location],
+    () => personMonth({ records: records.filter((r) => r.person_id === me), clocks: clocks.filter((c) => c.person_id === me), month, today, holidays, region: profile?.location, shiftOf: (iso) => shiftFor(profile?.name || "", iso) }),
+    [records, clocks, me, month, today, holidays, profile?.location, profile?.name],
   );
   const myDays = useMemo(() => new Map(mine.days.map((d) => [d.iso, d])), [mine]);
   const myRow = roster.find((r) => r.personId === me) || null;
@@ -236,6 +237,13 @@ export default function Attendance() {
     setData((d) => ({
       ...d,
       records: d.records.some((r) => r.id === saved.id) ? d.records.map((r) => (r.id === saved.id ? saved : r)) : [...d.records, saved],
+    }));
+  };
+  const keepClock = (saved) => {
+    writes.current += 1;
+    setData((d) => ({
+      ...d,
+      clocks: d.clocks.some((c) => c.id === saved.id) ? d.clocks.map((c) => (c.id === saved.id ? saved : c)) : [...d.clocks, saved],
     }));
   };
   const dropRow = (id) => {
@@ -298,7 +306,7 @@ export default function Attendance() {
       flash({
         text: patch.cut !== undefined
           ? `${first}: 25% cut ${patch.cut ? "on" : "off"}`
-          : `${first}: ${STATE_LABEL[row.state]} → ${STATE_LABEL[stateOf({ status })]}`,
+          : `${first}: ${labelOf(row.state, date)} → ${labelOf(stateOf({ status }), date)}`,
         undo,
       });
       return true;
@@ -337,6 +345,61 @@ export default function Attendance() {
     } catch (err) {
       console.error("Failed to save the note:", err);
       return "Not saved. Check your connection and try again.";
+    }
+  }
+
+  /**
+   * Change ONE clock time of one person's day (`which` is "in" or "out"), with the reason that has to go with it. The clock row is
+   * changed (or made, for a clock-in nobody pressed), the day's hours follow, and the reason is added to the day's note with what the
+   * time was and what it is now; the database's change history keeps who did it and when. Somebody marked absent (or not marked at all)
+   * who now has a clock-in is Present; any other mark stays. Resolves to true, or to a sentence saying what went wrong.
+   */
+  async function saveClock(row, which, time, reason) {
+    if (!canEdit) return "You are not allowed to change clock times.";
+    const problem = clockEditProblem({ which, date, time, inAt: row.inAt, outAt: row.outAt });
+    if (problem) return problem;
+    if (String(reason || "").trim().length < CLOCK_NOTE_MIN) return "Say why the time is being changed.";
+
+    const first = row.name.split(" ")[0];
+    const at = clockAt(date, time);
+    const before = fmtClock(which === "out" ? row.outAt : row.inAt);
+    const inAt = which === "in" ? at : row.inAt;
+    const outAt = which === "out" ? at : row.outAt;
+    const hours = inAt && outAt ? Math.round(((outAt - inAt) / 3600000) * 10) / 10 : null;
+    const field = which === "out" ? "clockedOutAt" : "clockedInAt";
+    const prev = row.record;
+    working(row.personId, true);
+    try {
+      let clock = row.clock;
+      if (clock?.id) {
+        clock = await updateRow("clock_ins", clock.id, { [field]: at.toISOString(), ...(hours != null ? { workedHours: hours } : {}) });
+      } else {
+        clock = await insertRow("clock_ins", { person_id: row.personId, staffName: row.name, role: row.role, date, clockedInAt: at.toISOString() });
+      }
+      // a write the database does not allow comes back as the row it was; only the stored time proves it took
+      const stored = tsDate(clock?.[field]);
+      if (!stored || Math.abs(stored.getTime() - at.getTime()) > 1000) throw new Error("The database kept the old time.");
+      keepClock(clock);
+
+      const status = !prev || prev.status === "Absent" ? "Present" : prev.status;
+      const body = {
+        date, person_id: row.personId, staffName: row.name, role: row.role, status,
+        note: clockEditNote(prev?.note, { which, before, after: time, reason, by: profile?.name || "" }),
+        // new day or a day turned from Absent: the hours it means; any other day keeps the figure it has until a clock-out gives the real one
+        ...(hours != null ? { hours } : !prev || prev.status === "Absent" ? { hours: hoursFor(status, null) } : {}),
+        ...(prev ? {} : { loggedBy: "GPS" }),      // made from a clock time, so a clock-in with no clock-out still reads as no clock-out (lib/attendance.js effectiveRecord)
+        ...(status === "Present" && prev?.status === "Absent" ? { lateCutApplied: false, lateMinutes: 0 } : {}),
+      };
+      const savedDay = await upsertRow("attendance", body, ["person_id", "date"]);
+      if (!savedDay || String(savedDay.note ?? "") !== body.note) throw new Error("The database kept the old note.");
+      keepRow(savedDay);
+      flash({ text: `${first}: clock-${which} ${before ? `${before} → ${time}` : `set to ${time}`}` });
+      return true;
+    } catch (err) {
+      console.error("Failed to change the clock time:", err);
+      return "Not saved. Check your connection and try again.";
+    } finally {
+      working(row.personId, false);
     }
   }
 
@@ -449,7 +512,7 @@ export default function Attendance() {
               rows={roster} shown={shown} filter={filter} filters={tf} query={query} onQuery={setQuery}
               onClear={() => { setQuery(""); tf.clear(); }}
               date={date} today={today} onStep={(n) => goDate(addDays(date, n))} onToday={backToToday}
-              canEdit={canEdit} edit={edit && canEdit} onEdit={setEdit} busyIds={busy} onSet={onSet} onCut={onCut} onNote={saveNote}
+              canEdit={canEdit} edit={edit && canEdit} onEdit={setEdit} busyIds={busy} onSet={onSet} onCut={onCut} onNote={saveNote} onClock={saveClock}
               toast={toast} mode={mode} onMode={(m) => { setEdit(false); setMode(m); }} loading={loadingTiles}
             />
           ) : (
@@ -459,14 +522,14 @@ export default function Attendance() {
             />
           )}
           <MonthTile kind="team" month={month} onMonth={stepMonth} date={date} onPick={goDate} today={today} byDay={ready ? team.byDay : NOTHING} loading={firstLoad} holidays={holidays} />
-          <StatsTile kind="team" summary={team} label={monthTitle(month)} loading={loadingTiles} showCuts={rulesOfMonth(month.y, month.m) !== "new"} />
+          <StatsTile kind="team" summary={team} label={monthTitle(month)} loading={loadingTiles} showCuts={rulesOfMonth(month.y, month.m) !== "new"} monthStart={month.start} />
         </BentoGrid>
       ) : (
         <BentoGrid layout={layout}>
           <ClockTile profile={profile} onClockChange={() => load({ silent: true })} />
           <TodayTile row={myRow} date={date} today={today} loading={loadingTiles} onSaveNote={(text) => saveNote(myRow, text)} />
           <MonthTile kind="me" month={month} onMonth={stepMonth} date={date} onPick={goDate} today={today} days={ready ? myDays : NO_DAYS} loading={firstLoad} holidays={holidays} region={profile?.location} />
-          <StatsTile kind="me" summary={mine} label={monthTitle(month)} loading={loadingTiles} showCuts={rulesOfMonth(month.y, month.m) !== "new"} />
+          <StatsTile kind="me" summary={mine} label={monthTitle(month)} loading={loadingTiles} showCuts={rulesOfMonth(month.y, month.m) !== "new"} monthStart={month.start} />
           <RecentTile days={mine.days} today={today} date={date} onPick={goDate} loading={loadingTiles} />
         </BentoGrid>
       )}
@@ -507,7 +570,7 @@ export default function Attendance() {
           onConfirm={() => mark(confirm.row, { status: confirm.status })}
           onClose={() => setConfirm(null)}
         >
-          {confirm.row.name} was marked late with a 25% salary cut on {dayTitle(date)}. Making them {STATE_LABEL[stateOf({ status: confirm.status })].toLowerCase()} takes the cut off too. You can undo it straight after.
+          {confirm.row.name} was marked late with a 25% salary cut on {dayTitle(date)}. Making them {labelOf(stateOf({ status: confirm.status }), date).toLowerCase()} takes the cut off too. You can undo it straight after.
         </ConfirmDialog>
       )}
     </BentoPage>

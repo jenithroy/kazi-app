@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Icons, cn } from "../ui";
 import { Tile } from "../bento/Bento";
+import { HOURS_RULES_FROM } from "../../lib/workRules";
 import { STATE_LABEL, addDays, dayTitle, fmtClock, fmtHoursShort, holidayOn, isSat, monthTitle, monthWeeks, stateOf, workedMinutes } from "../../lib/attendance";
 import { parseLocalDate } from "../../constants";
 import { tsDate } from "../../utils/date";
@@ -75,11 +76,12 @@ export default function MonthTile({ kind, month, onMonth, date, onPick, today, b
       );
     } else {
       const d = days.get(iso);
-      const state = future ? "none" : stateOf(d?.record, { closed: Boolean(hol) || isSat(iso) });
+      const base = future ? "none" : stateOf(d?.record, { closed: Boolean(hol) || isSat(iso) });
+      const state = base === "present" && d?.hours?.state === "short" ? "short" : base;       // the hours era: a day with short hours is drawn in the warning colour
       const inT = fmtClock(tsDate(d?.clock?.clockedInAt));
       const mins = workedMinutes(d?.clock);
       tone = d?.record || state === "closed" ? state : "";
-      speech = `${dayTitle(iso)}: ${future ? "not yet" : STATE_LABEL[state]}${inT ? `, in ${inT}` : ""}${mins != null ? `, ${fmtHoursShort(mins)} worked` : ""}`;
+      speech = `${dayTitle(iso)}: ${future ? "not yet" : state === "present" && iso >= HOURS_RULES_FROM ? "Hours complete" : STATE_LABEL[state]}${inT ? `, in ${inT}` : ""}${mins != null ? `, ${fmtHoursShort(mins)} worked` : ""}`;
       // the times are drawn from `data-v` by the stylesheet: the button's spoken name already says them
       // (a button's name has to contain the words seen on it, and a sentence cannot contain "08:58 9.7h" cut in two)
       body = (
@@ -131,8 +133,10 @@ export default function MonthTile({ kind, month, onMonth, date, onPick, today, b
 
       <div className="at-cal-key" aria-hidden="true">
         {kind === "team"
-          ? BAR.map(([k, color]) => <span key={k}><i style={{ background: color }} />{k === "leave" ? "Leave" : k[0].toUpperCase() + k.slice(1)}</span>)
-          : [["present", "Present"], ["late", "Late"], ["leave", "Leave"], ["absent", "Absent"]].map(([k, label]) => <span key={k}><i className={`at-sw at-sw--${k}`} />{label}</span>)}
+          ? BAR.filter(([k]) => !(k === "late" && month.start >= HOURS_RULES_FROM)).map(([k, color]) => <span key={k}><i style={{ background: color }} />{k === "leave" ? "Leave" : k === "present" && month.start >= HOURS_RULES_FROM ? "Came in" : k[0].toUpperCase() + k.slice(1)}</span>)
+          : (month.start >= HOURS_RULES_FROM
+            ? [["present", "Hours complete"], ["short", "Hours short"], ["leave", "Leave"], ["absent", "Absent"]]
+            : [["present", "Present"], ["late", "Late"], ["leave", "Leave"], ["absent", "Absent"]]).map(([k, label]) => <span key={k}><i className={`at-sw at-sw--${k}`} />{label}</span>)}
         {holidays.some((h) => h.end >= month.start && h.start <= month.end) && <span><i className="at-sw at-sw--holiday" />Holiday</span>}
       </div>
     </Tile>

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchAll, insertRow, updateRow, upsertRow } from "../lib/db";
 import { haversineDistance } from "../utils/geo";
-import { WORK_SITE, GEOFENCE_RADIUS_M, GPS_ACCURACY_THRESHOLD_M, calculateAttendanceStatus, setEmployeeScheduleOverrides } from "../constants";
+import { WORK_SITE, GEOFENCE_RADIUS_M, GPS_ACCURACY_THRESHOLD_M, calculateAttendanceStatus, getEmployeeScheduleForDate, setEmployeeScheduleOverrides } from "../constants";
+import { GRACE_MIN, minutesPastStart } from "../lib/workRules";
 import { todayDate, isSaturday, tsDate } from "../utils/date";
 import { Icons } from "./ui";
 import { awardPoints } from "../utils/rewardService";
@@ -229,8 +230,10 @@ export default function ClockInCard({ profile, onClockChange, variant = "ring", 
       setStatus("clocked");
       hapticSuccess();
 
-      // Award attendance points if clocked in on time
-      if (statusCalc.status === "Present" && personId) {
+      // Award attendance points if clocked in on time. Nobody is marked late any more (the hours decide the day), but the reward for
+      // arriving within the grace of the start is its own thing and stays as it was.
+      const onTime = minutesPastStart(getEmployeeScheduleForDate(profile?.name || "", now), now) <= GRACE_MIN;
+      if (statusCalc.status === "Present" && onTime && personId) {
         const pts = await awardPoints({
           uid: personId,
           displayName: profile?.name || "",

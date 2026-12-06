@@ -2,12 +2,23 @@ import { Avatar, Icons, cn, hueFromName } from "../ui";
 import PersonLink from "../profile/PersonLink";
 import { EmptyNote, Figure, RowList, Tile } from "../bento/Bento";
 import { Ring, StackBar } from "../bento/charts";
-import { STATE_LABEL, dayShort } from "../../lib/attendance";
+import { dayShort, labelOf } from "../../lib/attendance";
+import { hoursRulesOn } from "../../lib/workRules";
 
 // Each state, in the order the ring and the key list them.
 const KEY = [
   ["present", "Present", "var(--kb-good-fill)"],
   ["late", "Late", "var(--kb-warn-fill)"],
+  ["half", "Half-day", "var(--kb-r2)"],
+  ["leave", "On leave", "var(--kb-info-fill)"],
+  ["absent", "Absent", "var(--kb-bad-fill)"],
+  ["none", "No record", "var(--kb-mute-fill)"],
+];
+// From the hours era (lib/workRules.js) nobody is present or late: a day somebody came is complete or short, or they are still in.
+const HOURS_KEY = [
+  ["present", "Full hours", "var(--kb-good-fill)"],       // short enough for the ring's key; the tags and filters say "Hours complete"
+  ["in", "Clocked in", "var(--kb-r3)"],
+  ["short", "Hours short", "var(--kb-warn-fill)"],
   ["half", "Half-day", "var(--kb-r2)"],
   ["leave", "On leave", "var(--kb-info-fill)"],
   ["absent", "Absent", "var(--kb-bad-fill)"],
@@ -21,8 +32,8 @@ const KEY = [
  */
 export default function DayTile({ rows, summary, filter, onFilter, date, today, loading }) {
   const isToday = date === today;
-  const parts = KEY.map(([state, label, color]) => ({ state, label, color, v: summary[state] }));
-  const listed = parts.filter((p) => p.state !== "half" || p.v > 0);
+  const parts = (hoursRulesOn(date) ? HOURS_KEY : KEY).map(([state, label, color]) => ({ state, label, color, v: summary[state] }));
+  const listed = parts.filter((p) => (p.state !== "half" && p.state !== "in") || p.v > 0);
   const out = rows.filter((r) => r.state === "none" || r.state === "absent");
   const closed = summary.total === 0;
   const off = rows.find((r) => r.off)?.off;            // why nobody is expected, when nobody is
@@ -72,7 +83,7 @@ export default function DayTile({ rows, summary, filter, onFilter, date, today, 
                       <Avatar name={r.name} personId={r.personId} hue={hueFromName(r.name)} size={24} />
                     </PersonLink>
                     <span className="kb-tk-t"><b><PersonLink className="kpl--clip" personId={r.personId} name={r.name} /></b></span>
-                    {!(r.state === "none" && isToday) && <span className={cn("kb-tag", r.state === "absent" && "kb-tag--bad")}>{STATE_LABEL[r.state]}</span>}
+                    {!(r.state === "none" && isToday) && <span className={cn("kb-tag", r.state === "absent" && "kb-tag--bad")}>{labelOf(r.state, date)}</span>}
                   </li>
                 ))}
               </RowList>

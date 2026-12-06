@@ -26,7 +26,7 @@ import { basicOf, bonusFor, recordOf, runCandidates, runRows, seedManual, slipFo
 import { savePayrollRun } from "../../../lib/payrollWrites";
 import { syncPayrollRequest } from "../../../lib/payrollRequest";
 import { openPrintWindow, slipDocument } from "../../../lib/salarySlip";
-import { ABSENCES_PER_DAY_CUT, BONUS_REASON_MAX, BONUS_SUGGESTIONS, NEW_RULES_LABEL, rulesOfMonth } from "../../../lib/workRules";
+import { BONUS_REASON_MAX, BONUS_SUGGESTIONS, NEW_RULES_LABEL, PAY_PER_ABSENCE_LABEL, absencesPerCut, rulesOfMonth } from "../../../lib/workRules";
 import "../payroll-run.css";
 
 const MONTH_OPTIONS = MONTHS.map((m) => ({ value: m, label: m }));
@@ -50,7 +50,7 @@ function Cell({ value, onChange, label, disabled, unit, placeholder = "0", count
  * The table: a row for each person, and the month's totals. Plain props in, so it can be drawn (and checked) on its own.
  * `rows` are lib/payrollRun.js runRows; `onCell(personId, key, value)` is a typed cell changing.
  */
-export function RunTable({ rows, totals, rules, money, canEdit, onCell }) {
+export function RunTable({ rows, totals, rules, perCut = 7, money, canEdit, onCell }) {
   const showCuts = rules !== "new";            // the old rule's column: a quarter day for each flagged late day (old months, and the days before the switch)
   const showAbs = rules !== "old";             // the new rule's column: unapproved absences (new months, and the days from the switch)
   return (
@@ -90,7 +90,7 @@ export function RunTable({ rows, totals, rules, money, canEdit, onCell }) {
                   </td>
                 )}
                 {showAbs && (
-                  <td className="pyr-n" title={`${ABSENCES_PER_DAY_CUT} unapproved absences cost a day of salary${rules === "mixed" ? " (the days from the change)" : ""}. The grey number is what the attendance says; type another to use that instead.`}>
+                  <td className="pyr-n" title={`${perCut === 1 ? "Each unapproved absence costs" : `${perCut} unapproved absences cost`} a day of salary${rules === "mixed" ? " (the days from the change)" : ""}. The grey number is what the attendance says; type another to use that instead.`}>
                     <Cell count value={manual.absences ?? ""} placeholder={String(f.absences)} label={`Unapproved absences for ${e.name}`} disabled={!canEdit} onChange={(v) => onCell(e.id, "absences", v)} />
                     <small className={line.att.parts.absences > 0 ? "pyr-bad" : undefined}>{line.att.parts.absences > 0 ? `− ${money(line.att.parts.absences)}` : "—"}</small>
                     {!showCuts && line.adjustment ? <small className="pyr-warn">{line.adjustment > 0 ? "+" : "−"} {money(Math.abs(line.adjustment))} adjusted</small> : null}
@@ -166,6 +166,7 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
   const [picked, setPicked] = useState(() => new Set());
   const chosen = useMemo(() => candidates.filter((e) => picked.has(e.id)), [candidates, picked]);
   const rules = rulesOfMonth(Number(year), MONTHS.indexOf(month));
+  const perCut = absencesPerCut(Number(year), MONTHS.indexOf(month));
   const yearOptions = useMemo(() => {
     const y = new Date().getFullYear();
     return [y - 1, y, y + 1].map((v) => ({ value: String(v), label: String(v) }));
@@ -211,6 +212,7 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
   const togglePerson = (id, on) => setPicked((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
   const totals = useMemo(() => runTotals(rows.map((r) => r.line)), [rows]);
   const missedClockOuts = rules !== "old" ? rows.reduce((s, r) => s + r.f.missedClockOuts, 0) : 0;
+  const unmarked = rows.reduce((s, r) => s + r.f.unmarked, 0);       // only ever counted on days from the hours era
 
   // a bonus typed into a line is for the same thing as the panel says, unless that line already says what its own is for
   const setCell = (id, key, value) => setManual((m) => ({
@@ -314,10 +316,12 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
       </div>
 
       <p className="pyr-rule">
-        {rules === "new"
-          ? `From ${NEW_RULES_LABEL}: ${ABSENCES_PER_DAY_CUT} unapproved absences cost a day of salary (basic ÷ 30). No cut for lateness.`
+        {perCut === 1
+          ? `From the salary of ${PAY_PER_ABSENCE_LABEL}: each day marked Absent costs that day's salary (basic ÷ 30). Nothing is cut for lateness or for short hours.`
+          : rules === "new"
+          ? `From ${NEW_RULES_LABEL}: 7 unapproved absences cost a day of salary (basic ÷ 30). No cut for lateness or for short hours. From the salary of ${PAY_PER_ABSENCE_LABEL} each absence costs a day.`
           : rules === "mixed"
-            ? `This month holds the change on ${NEW_RULES_LABEL}. Late days before it cost a quarter of a day's pay each (the old cut); from it, ${ABSENCES_PER_DAY_CUT} unapproved absences cost a day of salary (basic ÷ 30) and lateness costs nothing. Each day is judged by the rule of its own day.`
+            ? `This month holds the change on ${NEW_RULES_LABEL}. Late days before it cost a quarter of a day's pay each (the old cut); from it, 7 unapproved absences cost a day of salary (basic ÷ 30) and lateness costs nothing. Each day is judged by the rule of its own day.`
             : `Before ${NEW_RULES_LABEL}: a quarter of a day's pay for each late day flagged with the old cut.`}
         {" "}The leave amount is typed, as on the slip: it is taken off as it is. If your own record of late days or absences differs from the attendance's, type your count over it. TDS is taken on the basic salary and any bonus.
       </p>
@@ -342,13 +346,14 @@ export default function PayrollRunCard({ employees, payroll, canEdit, profile, r
 
       {ready && facts.records === 0 && chosen.length > 0 && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> No attendance could be read for {month} {year}, so no deductions or overtime are counted. If people were working, you may not be allowed to read Attendance.</p>}
       {ready && !facts.overtimeReady && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> Overtime is not switched on in the database yet (migration 0064), so none is counted.</p>}
+      {ready && unmarked > 0 && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> {unmarked} working {unmarked === 1 ? "day has" : "days have"} no attendance record at all (no clock-in and nobody marked it). {unmarked === 1 ? "It is" : "They are"} not counted as {unmarked === 1 ? "an absence" : "absences"} until somebody marks {unmarked === 1 ? "it" : "them"} Absent on the Attendance page.</p>}
       {ready && missedClockOuts > 0 && <p className="pyr-note" role="status"><Chip tone="warn">Check</Chip> {missedClockOuts} of the absences {missedClockOuts === 1 ? "is a clock-in" : "are clock-ins"} with no clock-out. Correct {missedClockOuts === 1 ? "it" : "them"} on the Attendance page first if they were at work.</p>}
       {loading ? (
         <p className="pyr-note" role="status">Reading the attendance…</p>
       ) : rows.length === 0 ? (
         <p className="pyr-note" role="status">Tick the people who are in this run above.</p>
       ) : (
-        <RunTable rows={rows} totals={totals} rules={rules} money={money} canEdit={canEdit} onCell={setCell} />
+        <RunTable rows={rows} totals={totals} rules={rules} perCut={perCut} money={money} canEdit={canEdit} onCell={setCell} />
       )}
       </div>
     </Modal>

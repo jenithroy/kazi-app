@@ -11,7 +11,8 @@ import { useMemo, useState } from "react";
 import { Icons, cn } from "../ui";
 import { useHolidays } from "../../hooks/useHolidays";
 import { usePersonDays } from "../../hooks/usePersonProfile";
-import { STATE_LABEL, STATE_TONE, dayShort, humanNote, isoFromDate, monthOf, monthTitle, stateOf } from "../../lib/attendance";
+import { STATE_TONE, dayShort, humanNote, isoFromDate, labelOf, monthOf, monthTitle, shiftFor, stateOf } from "../../lib/attendance";
+import { HOURS_RULES_FROM, hoursRulesOn } from "../../lib/workRules";
 import { dayTimes, hoursLabel, isLatestMonth, monthOfDays, stepMonth } from "../../lib/personProfile";
 import { Skel, Stat, Tag, useMinute } from "./ProfileBits";
 
@@ -26,13 +27,16 @@ function DayItem({ day, today }) {
   const here = iso === today && inT && !outT;                         // in right now
   // what somebody wrote on the day (a reason for leave or absence), not the clock-in's own "GPS" on every line
   const note = humanNote(record) || (state === "closed" && off?.kind === "holiday" ? off.name : "");
-  const label = state === "closed" ? (off?.kind === "holiday" ? "Holiday" : "Day off") : STATE_LABEL[state];
+  // the hours era has no Present or Late: a day is complete or short (or still going), or absent
+  const shown = state === "present" && day.hours?.state === "short" ? "short"
+    : state === "present" && hoursRulesOn(iso) && here ? "in" : state;
+  const label = state === "closed" ? (off?.kind === "holiday" ? "Holiday" : "Day off") : labelOf(shown, iso);
   const times = inT ? `${inT} – ${outT || (here ? "now" : "—")}` : "—";
 
   return (
     <li className={cn("kpp-day", state === "closed" && "is-off")}>
       <span className="kpp-day-d">{dayShort(iso)}</span>
-      <Tag tone={STATE_TONE[state] || "mute"}>{label}</Tag>
+      <Tag tone={STATE_TONE[shown] || "mute"}>{label}</Tag>
       <span className="kpp-day-t">{times}</span>
       <span className="kpp-day-w">{mins != null ? hoursLabel(mins) || `${mins}m` : ""}</span>
       {note ? <span className="kpp-day-n" title={note}>{note}</span> : null}
@@ -50,8 +54,8 @@ export default function AttendancePanel({ person, enabled = true }) {
   const data = usePersonDays(person.id, { enabled, from: month.start, to: month.end, poll: latest });
 
   const sum = useMemo(
-    () => monthOfDays({ records: data.records, clocks: data.clocks, month, today, holidays, region: person.location }),
-    [data.records, data.clocks, month, today, holidays, person.location],
+    () => monthOfDays({ records: data.records, clocks: data.clocks, month, today, holidays, region: person.location, shiftOf: (iso) => shiftFor(person.name, iso) }),
+    [data.records, data.clocks, month, today, holidays, person.location, person.name],
   );
 
   const go = (by) => {
@@ -61,10 +65,13 @@ export default function AttendancePanel({ person, enabled = true }) {
   };
   const days = all ? sum.days : sum.days.slice(0, FIRST_DAYS);
   const ready = data.status === "ready";
+  const hoursOnly = month.start >= HOURS_RULES_FROM;       // a month with no Present or Late
   const facts = [
     sum.minutes > 0 && `${hoursLabel(sum.minutes)} worked`,
     sum.cuts > 0 && `${sum.cuts} salary ${plural(sum.cuts, "cut")}`,
-    sum.onTimePct != null && `On time ${sum.onTimePct}%`,
+    hoursOnly
+      ? (sum.present - sum.open > 0 && `Full hours ${Math.round(((sum.present - sum.open - sum.short) / (sum.present - sum.open)) * 100)}%`)
+      : sum.onTimePct != null && `On time ${sum.onTimePct}%`,
   ].filter(Boolean);
 
   return (
@@ -96,8 +103,17 @@ export default function AttendancePanel({ person, enabled = true }) {
       {ready && (
         <>
           <div className="kpp-stats">
-            <Stat n={sum.present} label="Present" />
-            <Stat n={sum.late} label="Late" tone="warn" />
+            {hoursOnly ? (
+              <>
+                <Stat n={sum.present - sum.open - sum.short} label="Hours complete" />
+                <Stat n={sum.short} label="Hours short" tone="warn" />
+              </>
+            ) : (
+              <>
+                <Stat n={sum.present} label="Present" />
+                <Stat n={sum.late} label="Late" tone="warn" />
+              </>
+            )}
             <Stat n={sum.absent} label="Absent" tone="bad" />
             <Stat n={sum.leave} label="Leave" tone="info" />
           </div>

@@ -1,5 +1,5 @@
 import { dayShort, fmtClock, fmtMinutes, noteText, stateOf, workedMinutes } from "../../lib/attendance";
-import { rulesOn } from "../../lib/workRules";
+import { hoursRulesOn, rulesOn } from "../../lib/workRules";
 import { tsDate } from "../../utils/date";
 import { cn } from "../ui";
 import StatusTag from "./StatusTag";
@@ -26,7 +26,10 @@ export function DayRow({ day, today, onPick, active }) {
       <span className="at-day-s">
         {state === "closed"
           ? <StatusTag state="closed">{off?.kind === "holiday" ? "Holiday" : "Day off"}</StatusTag>
-          : future ? <span className="at-dim">—</span> : <StatusTag state={state} />}
+          : future ? <span className="at-dim">—</span>
+            : state === "present" && day.hours?.state === "short" ? <StatusTag state="short" />
+              : state === "present" && hoursRulesOn(iso) && iso === today && inT && !outT ? <StatusTag state="in" />     // still at work: the day is not complete yet
+                : <StatusTag state={state} date={iso} />}
         {record?.status === "Late" && record.lateCutApplied === true && rulesOn(iso) === "old" && <span className="kb-tag kb-tag--bad">25% cut</span>}
       </span>
       <span className="at-day-in">{inT}</span>

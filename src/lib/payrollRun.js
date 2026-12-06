@@ -15,7 +15,7 @@ import { NO_FACTS, attendanceDeduction, bonusAmount, leaveAmountOf, payLine, rou
 import { periodKey } from "./payroll";
 import { slipOf } from "./personPay";
 import { slipView } from "./salarySlip";
-import { DEFAULT_TDS_PCT, rulesOfMonth } from "./workRules";
+import { DEFAULT_TDS_PCT, absencesPerCut, rulesOfMonth } from "./workRules";
 
 const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 const mine = (r, e) => (r.person_id ? String(r.person_id) === String(e.id) : same(r.staffName, e.name));
@@ -46,6 +46,7 @@ export function lastRate(payroll, e) {
  */
 export function seedManual({ people, payroll, byPerson, month, year }) {
   const rules = rulesOfMonth(Number(year), MONTHS.indexOf(month));
+  const perCut = absencesPerCut(Number(year), MONTHS.indexOf(month));
   const out = {};
   for (const e of people) {
     const rec = recordOf(payroll, e, month, year);
@@ -60,7 +61,7 @@ export function seedManual({ people, payroll, byPerson, month, year }) {
       cuts: typed.cuts === "" ? f.cuts : Number(typed.cuts),
       absences: typed.absences === "" ? f.absences : Number(typed.absences),
       leaveAmount: Number(typed.leaveAmount) || 0,
-    }, e.basicSalaryNPR).amount;
+    }, e.basicSalaryNPR, perCut).amount;
     out[e.id] = {
       bonus: text(rec?.bonusNPR),
       bonusReason: rec?.bonusReason || "",
@@ -78,10 +79,11 @@ export function seedManual({ people, payroll, byPerson, month, year }) {
 /** Every row of the run: { e (the person), f (their attendance facts), rec (the record already made, or null), line (the figures), manual (what is typed) }. */
 export function runRows({ people, payroll, byPerson, manual, month, year }) {
   const rules = rulesOfMonth(Number(year), MONTHS.indexOf(month));
+  const perCut = absencesPerCut(Number(year), MONTHS.indexOf(month));
   return people.map((e) => {
     const f = byPerson.get(e.id) || NO_FACTS;
     const m = manual[e.id] || {};
-    const line = payLine({ basic: basicOf(e, m), rules, facts: f, manual: { ...m, tdsRate: m.tdsRate === "" || m.tdsRate == null ? "0" : m.tdsRate } });
+    const line = payLine({ basic: basicOf(e, m), rules, perCut, facts: f, manual: { ...m, tdsRate: m.tdsRate === "" || m.tdsRate == null ? "0" : m.tdsRate } });
     return { e, f, rec: recordOf(payroll, e, month, year), line, manual: m };
   });
 }

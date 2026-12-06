@@ -61,11 +61,12 @@ export const isLatestMonth = (month, today) => month.start >= monthOf(today).sta
  * The month's counts and its days, newest first and none after today: { present, late, absent, leave, cuts, minutes, onTimePct, days, blank }.
  * This is `personMonth` (the Attendance page's own), so the card and the page can never disagree.
  */
-export function monthOfDays({ records, clocks, month, today, holidays = [], region }) {
-  const pm = personMonth({ records, clocks, month, today, holidays, region });
+export function monthOfDays({ records, clocks, month, today, holidays = [], region, shiftOf }) {
+  const pm = personMonth({ records, clocks, month, today, holidays, region, shiftOf });
   const arrived = pm.present + pm.late;
   return {
     present: pm.present, late: pm.late, absent: pm.absent, leave: pm.leave, cuts: pm.cuts, minutes: pm.minutes,
+    short: pm.short, open: pm.open,                      // the hours era: days with short hours, and today's day still going
     onTimePct: arrived ? Math.round((pm.present / arrived) * 100) : null,
     days: pm.days.filter((d) => d.iso <= today).reverse(),
     // nobody marked a single day and nothing was clocked: a month before they joined, or one nobody has looked at, not a run of absences
