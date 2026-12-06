@@ -60,10 +60,8 @@ mentions/
 # Instagram DM bot (separate running service, not part of this app's build)
 meta-dm-bot/
 
-# Project docs (root level only; README and CONTRIBUTING stay for GitHub)
-/*.md
-!/README.md
-!/CONTRIBUTING.md
+# Documents are NEVER ignored: plans, notes, decisions and rules (*.md and the like) belong in the repository so they are not lost.
+# Do not add a rule here that hides them. Secrets, recordings and other people's files are the only things this file is for.
 
 # Speech test kit (scripts/transcription-test): private business recordings, the transcripts of them,
 # the glossary (it can hold customer and staff names) and its Python environment. Never commit these.
