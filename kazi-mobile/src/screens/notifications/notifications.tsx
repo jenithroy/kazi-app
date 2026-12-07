@@ -18,6 +18,7 @@ import { useScrollTop } from '@/lib/use-scroll-top';
 import { applyFilters, NO_FILTERS, activeFilterCount, type NotifFilters } from './filter-model';
 import { NotificationFilter } from './filter-sheet';
 import { NotificationRow } from './notification-row';
+import { UpdateNotice } from './update-notice';
 
 function dayLabel(iso: string): string {
   const d = new Date(iso);
@@ -79,6 +80,8 @@ export function Notifications() {
           </View>
         }
       />
+
+      <UpdateNotice />
 
       {loading ? (
         <View style={styles.center}>
