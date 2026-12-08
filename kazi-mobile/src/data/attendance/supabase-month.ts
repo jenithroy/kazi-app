@@ -200,6 +200,7 @@ function buildMonth({ schedule, basicSalaryNPR, records, punches }: BuildInput):
   return {
     monthLabel: `${MONTH_NAMES[month1 - 1]} ${year}`,
     shiftLabel: todayShift ? `${todayShift.start}–${todayShift.end}` : 'Weekly off',
+    schedule,
     monthISOStart: firstISO,
     monthISOEnd: lastISO,
     workingDays,

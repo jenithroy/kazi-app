@@ -11,6 +11,7 @@ import Animated, {
 
 import { Icon } from '@/components/ui/icon';
 import { Switch } from '@/components/ui/switch';
+import { ClockReminderRows } from './clock-reminders-card';
 import {
   NOTIFICATION_KINDS,
   setAllKindsShown,
@@ -80,6 +81,7 @@ export function NotificationsCard() {
               </View>
             );
           })}
+          <ClockReminderRows />
         </Animated.View>
       ) : null}
     </Animated.View>

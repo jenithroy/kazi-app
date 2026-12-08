@@ -31,6 +31,7 @@ import { AccountInactive } from '@/screens/account/account-inactive';
 import { queryClient } from '@/data/client';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useActivityLog } from '@/lib/supabase/use-activity-log';
+import { useShiftReminders } from '@/data/attendance/use-shift-reminders';
 import { CurrencyProvider } from '@/lib/currency-context';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
@@ -70,6 +71,7 @@ function RootNavigator() {
   usePushResponseListener();
   useAutoUpdate();
   useActivityLog(profile?.personId ?? null);
+  useShiftReminders(!!profile?.personId);
 
   // Follows the *resolved* theme rather than the OS: an explicit Light/Dark
   // choice in Settings can disagree with the phone, and `userInterfaceStyle:

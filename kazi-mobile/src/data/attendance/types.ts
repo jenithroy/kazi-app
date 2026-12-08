@@ -229,6 +229,8 @@ export interface MyMonth {
   workingDays: number;
   /** The signed-in user's shift window, e.g. "09:00–17:00". */
   shiftLabel: string;
+  /** The signed-in user's full rostered schedule, used to set the clock-in/out reminders. */
+  schedule?: WorkSchedule;
   /** Day-of-month for today, or 0 when the displayed month isn't the current one. */
   todayDay: number;
   /** 6-row grid: leading blanks + one cell per day. */
