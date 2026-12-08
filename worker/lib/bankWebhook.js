@@ -41,6 +41,22 @@ function transactionTime(dateText, emailTime) {
 
 const tidy = (text) => String(text || "").replace(/\s+/g, " ").trim();
 
+/**
+ * NPR per £1 right now, from the same open rates feed the app reads. Saved on the bank row so the notification's
+ * £ amount keeps the rate of the day the money moved. Null when the feed can't be reached or the value is implausible
+ * (the same band the app accepts); the database then falls back to the app's fixed rate.
+ */
+async function nprPerGbpNow() {
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/GBP", { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const rate = Number((await res.json())?.rates?.NPR);
+    return rate >= 50 && rate <= 1000 ? rate : null;
+  } catch {
+    return null;
+  }
+}
+
 const isNumber = (value) => value !== null && value !== "" && Number.isFinite(Number(value));
 
 export async function handleBankWebhook(request, env, keySha256 = BANK_KEY_SHA256) {
@@ -91,6 +107,7 @@ export async function handleBankWebhook(request, env, keySha256 = BANK_KEY_SHA25
     });
     const times = [Date.parse(row.txn_at), emailTime.getTime()];
     if (alike.some((r) => times.includes(Date.parse(r.txn_at)) && tidy(r.remarks) === tidy(row.remarks))) return Response.json({ success: true, store: "supabase", duplicate: true });
+    row.fx_npr_per_gbp = await nprPerGbpNow();
     await insert(env, "bank_transactions", [row]);
   } catch (err) {
     console.error("Bank webhook:", err.message);
