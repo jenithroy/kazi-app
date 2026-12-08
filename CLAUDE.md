@@ -2,3 +2,12 @@
 
 - **Never gitignore documents.** Plans, notes, decisions, rules and any other written document (`*.md` and the like, in the repo root or anywhere) belong in the repository. Do not add a `.gitignore` rule that hides them, and do not write a document and then leave it ignored or force-add it around a rule. If a document turns out to be ignored, fix the `.gitignore`. `.gitignore` is only for secrets, build output, machine-local files, recordings and other people's files.
 - Written plans and notes go in a markdown file in the repo root (for example `PAYROLL_AUTOMATION.md`).
+
+## Commit messages: mobile or website
+
+Both the website's and the mobile app's Changelog show every commit and filter them into Mobile app and Website. A commit counts as **mobile** when it changes files under `kazi-mobile/`, and **website** otherwise. That is decided by the folder, not the message, so the message's scope is for readers. Still, every commit's subject line must say which app it is for, using a conventional-commit scope:
+
+- **Mobile app** (anything under `kazi-mobile/`): `feat(mobile): ...`, `fix(mobile): ...`, `chore(mobile): ...`. Write the subject in plain words a team member would understand, because it appears in the app.
+- **Website** (`src/`, `worker/`, website files under `supabase/`): `feat(web): ...`, `fix(web): ...`, `chore(web): ...`.
+- **Both** (one change touching both apps): split it into two commits, one per scope. If that is not practical, use `(mobile)` when the change is for the phone, since only those commits show in the Changelog.
+- Never leave out the scope on a mobile or website commit. A commit without it is hard to tell apart in the history.
