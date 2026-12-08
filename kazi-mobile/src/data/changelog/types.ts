@@ -11,7 +11,15 @@ export type ChangeType =
   | 'Revert'
   | 'Other';
 
+/** Which app a commit changed: `mobile` when it touches the mobile app's folder, else `website`. */
+export type AppKey = 'mobile' | 'website';
+
+/** The app filter: everything, or one app. */
+export type AppFilter = 'all' | AppKey;
+
 export interface Commit {
+  /** Which app the commit is for (see `AppKey`). */
+  app: AppKey;
   sha: string;
   shortSha: string;
   /** Derived from the conventional-commit prefix (`feat:` → Feature); `Other` when there's no recognised prefix. */

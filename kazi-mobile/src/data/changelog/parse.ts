@@ -30,6 +30,7 @@ export const TYPE_ORDER: ChangeType[] = [
   'Feature', 'Fix', 'Performance', 'Refactor', 'Docs', 'Chore', 'Style', 'Test', 'Build', 'Revert', 'Other',
 ];
 
+/** `app` is decided by the caller (which folder the commit touched); the parser defaults it to website. */
 export function parseCommit(raw: RawCommit): Commit {
   const message = raw.commit?.message ?? '';
   const [firstLine, ...rest] = message.split('\n');
@@ -50,6 +51,7 @@ export function parseCommit(raw: RawCommit): Commit {
     authorLogin: raw.author?.login ?? '',
     date: raw.commit?.author?.date ?? new Date().toISOString(),
     url: raw.html_url,
+    app: 'website',
   };
 }
 

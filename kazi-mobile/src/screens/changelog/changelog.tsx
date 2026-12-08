@@ -4,6 +4,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View }
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { HeaderAccount } from '@/components/ui/header-account';
+import { FilterChips } from '@/components/ui/filter-chips';
 import { Icon } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { useScrollTop } from '@/lib/use-scroll-top';
@@ -11,7 +12,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { fontFamily } from '@/theme';
 import { useCommitFeed } from '@/data/changelog/hooks';
 import { buildFilters, groupByDay } from '@/data/changelog/parse';
-import type { Commit, FilterKey } from '@/data/changelog/types';
+import type { AppFilter, Commit, FilterKey } from '@/data/changelog/types';
 
 import { CommitDetailSheet } from './commit-detail-sheet';
 import { CommitSummaryCard } from './commit-summary-card';
@@ -24,11 +25,21 @@ export function Changelog() {
   const { data: feed, isLoading, isError, error, refetch, isRefetching } = useCommitFeed();
 
   const [filter, setFilter] = useState<FilterKey>('All');
+  const [appFilter, setAppFilter] = useState<AppFilter>('all');
   const [openSha, setOpenSha] = useState<string | null>(null);
 
   const commits = useMemo(() => feed?.commits ?? [], [feed]);
   const filters = useMemo(() => buildFilters(commits), [commits]);
-  const visible = filter === 'All' ? commits : commits.filter((c) => c.type === filter);
+  const appCounts = useMemo(
+    () => ({
+      all: commits.length,
+      mobile: commits.filter((c) => c.app === 'mobile').length,
+      website: commits.filter((c) => c.app === 'website').length,
+    }),
+    [commits],
+  );
+  const byApp = appFilter === 'all' ? commits : commits.filter((c) => c.app === appFilter);
+  const visible = filter === 'All' ? byApp : byApp.filter((c) => c.type === filter);
   const days = useMemo(() => groupByDay(visible), [visible]);
   const openCommit: Commit | null = commits.find((c) => c.sha === openSha) ?? null;
 
@@ -67,6 +78,18 @@ export function Changelog() {
         title="Changelog"
         rightSlot={<HeaderAccount size="sm" />}
       />
+      <View style={styles.filters}>
+        <FilterChips
+          title="App"
+          chips={[
+            { id: 'all', label: 'All', count: appCounts.all },
+            { id: 'mobile', label: 'Mobile app', count: appCounts.mobile },
+            { id: 'website', label: 'Website', count: appCounts.website },
+          ]}
+          active={appFilter}
+          onChange={(id) => setAppFilter(id as AppFilter)}
+        />
+      </View>
       <FilterChipsBar filters={filters} active={filter} onPick={setFilter} />
 
       <ScrollView
@@ -99,6 +122,7 @@ export function Changelog() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  filters: { flexGrow: 0, paddingHorizontal: 20, paddingTop: 10 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 20, paddingTop: 16, paddingBottom: 40, gap: 18 },
   errorWrap: { padding: 20, gap: 14 },
