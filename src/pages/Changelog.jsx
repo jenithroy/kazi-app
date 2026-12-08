@@ -3,7 +3,13 @@ import { Icons } from "../components/ui";
 
 const REPO = "jenithroy/kazi-app";
 const PER_PAGE = 30;
-const CACHE_KEY = "kazi_changelog_commits_p1_v2";
+const MOBILE_PATH = "kazi-mobile"; // a commit is "mobile" when it touches this folder, else "website"
+const CACHE_KEY = "kazi_changelog_commits_p1_v3";
+const APP_CHOICES = [
+  { id: "all", label: "All" },
+  { id: "mobile", label: "Mobile app" },
+  { id: "website", label: "Website" },
+];
 const CACHE_TTL = 10 * 60 * 1000; // 10 minutes — avoid hammering GitHub's unauthenticated rate limit
 
 // Maps a conventional-commit type prefix ("feat:", "fix(scope):", ...) to a label/color.
@@ -59,17 +65,38 @@ function setCachedPage1(commits, hasMore) {
   } catch {}
 }
 
-async function fetchCommitPage(pageNum) {
+function rateOrStatusError(res) {
+  return new Error(res.status === 403
+    ? "GitHub rate limit reached — try again in a few minutes."
+    : `Couldn't load the changelog (${res.status}).`);
+}
+
+// Every commit that touches the mobile app's folder, as a set of SHAs (up to 1,000 commits).
+async function fetchMobileShas() {
+  const shas = new Set();
+  for (let p = 1; p <= 10; p++) {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/commits?path=${MOBILE_PATH}&per_page=100&page=${p}`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) throw rateOrStatusError(res);
+    const data = await res.json();
+    const batch = Array.isArray(data) ? data : [];
+    batch.forEach(c => shas.add(c.sha));
+    if (batch.length < 100) break;
+  }
+  return shas;
+}
+
+async function fetchCommitPage(pageNum, mobileShas) {
   const res = await fetch(`https://api.github.com/repos/${REPO}/commits?per_page=${PER_PAGE}&page=${pageNum}`, {
     headers: { Accept: "application/vnd.github+json" },
   });
-  if (!res.ok) {
-    throw new Error(res.status === 403
-      ? "GitHub rate limit reached — try again in a few minutes."
-      : `Couldn't load the changelog (${res.status}).`);
-  }
+  if (!res.ok) throw rateOrStatusError(res);
   const data = await res.json();
-  const commits = (Array.isArray(data) ? data : []).map(parseCommit);
+  const commits = (Array.isArray(data) ? data : []).map(raw => ({
+    ...parseCommit(raw),
+    app: mobileShas.has(raw.sha) ? "mobile" : "website",
+  }));
   return { commits, hasMore: commits.length === PER_PAGE };
 }
 
@@ -104,8 +131,11 @@ export default function Changelog() {
   const [error, setError] = useState("");
   const [loadMoreError, setLoadMoreError] = useState("");
 
+  const [appFilter, setAppFilter] = useState("all");
+
   const fetchingRef = useRef(false);
   const sentinelRef = useRef(null);
+  const mobileShasRef = useRef(null);
 
   const loadNextPage = useCallback(() => {
     if (fetchingRef.current) return;
@@ -116,7 +146,12 @@ export default function Changelog() {
     if (isFirst) setLoading(true); else setLoadingMore(true);
     setLoadMoreError("");
 
-    fetchCommitPage(nextPage)
+    const mobileReady = mobileShasRef.current
+      ? Promise.resolve(mobileShasRef.current)
+      : fetchMobileShas().then(shas => (mobileShasRef.current = shas));
+
+    mobileReady
+      .then(shas => fetchCommitPage(nextPage, shas))
       .then(({ commits: newCommits, hasMore: more }) => {
         setCommits(prev => (isFirst ? newCommits : [...prev, ...newCommits]));
         setPage(nextPage);
@@ -157,7 +192,12 @@ export default function Changelog() {
     return () => observer.disconnect();
   }, [hasMore, loading, loadNextPage]);
 
-  const groups = groupByDay(commits);
+  const appCounts = {
+    all: commits.length,
+    mobile: commits.filter(c => c.app === "mobile").length,
+    website: commits.filter(c => c.app === "website").length,
+  };
+  const groups = groupByDay(appFilter === "all" ? commits : commits.filter(c => c.app === appFilter));
 
   return (
     <div className="kchg-wrap">
@@ -170,6 +210,20 @@ export default function Changelog() {
       </div>
 
       <div className="kchg-card">
+        <div className="kn-chips" role="group" aria-label="Show changes for">
+          {APP_CHOICES.map(a => (
+            <button
+              key={a.id}
+              type="button"
+              className={`kn-chip${appFilter === a.id ? " kn-chip--on" : ""}`}
+              aria-pressed={appFilter === a.id}
+              onClick={() => setAppFilter(a.id)}
+            >
+              {a.label} · {appCounts[a.id]}
+            </button>
+          ))}
+        </div>
+
         {loading && commits.length === 0 && (
           <div className="kchg-skel-list">
             {Array.from({ length: 6 }).map((_, i) => <div key={i} className="kskel kskel-row" />)}
