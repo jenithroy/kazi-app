@@ -54,7 +54,7 @@ export function HeaderAccount({ size = 'lg', leading, badgeRingColor }: HeaderAc
         <Icon name="bell" size={bell.icon} color={theme.textPrimary} />
         {unreadCount > 0 ? (
           <View style={[styles.badge, { backgroundColor: theme.danger, borderColor: badgeRingColor ?? theme.background }]}>
-            <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+            <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : String(unreadCount)}</Text>
           </View>
         ) : null}
       </Pressable>
