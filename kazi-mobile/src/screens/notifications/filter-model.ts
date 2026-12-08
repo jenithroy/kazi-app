@@ -52,7 +52,6 @@ export const STATUS_OPTIONS: { id: StatusFilter; label: string }[] = [
 export const TYPE_OPTIONS: { id: TypeFilter; label: string }[] = [
   { id: 'all', label: 'Any' },
   { id: 'action', label: 'Needs you' },
-  { id: 'mention', label: 'Mentions' },
   { id: 'info', label: 'Updates' },
 ];
 

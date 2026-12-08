@@ -5,7 +5,10 @@
 
 import type { SectionId } from '@/auth/permissions';
 
-import type { NotificationEvent } from './types';
+import { toGBP } from '@/lib/currency';
+import { currentRate } from '@/lib/currency-store';
+
+import type { CurrencyVariants, NotificationEvent } from './types';
 
 const SECTION_ROUTE: Record<SectionId, string> = {
   dashboard: '/',
@@ -120,6 +123,26 @@ export function describeEvent(ev: NotificationEvent, actorName: string): Copy {
   const fn = CATALOG[ev.eventType];
   if (fn) return fn(ev, actorName);
   return { title: 'Update', body: `${actorName} made a change${ref(ev)}.` };
+}
+
+/**
+ * The finance notifications that carry an amount, in both currencies. The NPR text is also the
+ * stored title/body (used by push, which is one text for every device). Returns undefined for
+ * events without an amount.
+ */
+export function describeVariants(ev: NotificationEvent, actorName: string): CurrencyVariants | undefined {
+  if (ev.eventType !== 'finance.large_amount') return undefined;
+  const npr = Number(p(ev).amountNPR ?? 0);
+  const gbp = toGBP(npr, currentRate());
+  const title = describeEvent(ev, actorName).title;
+  return {
+    NPR: { title, body: `${actorName} logged an entry of रु ${npr.toLocaleString('en-IN')}.` },
+    GBP: {
+      title,
+      body: `${actorName} logged an entry of £${gbp.toLocaleString('en-GB', { maximumFractionDigits: 0 })}.`,
+      rate: currentRate(),
+    },
+  };
 }
 
 export function deepLinkFor(ev: NotificationEvent): string | null {

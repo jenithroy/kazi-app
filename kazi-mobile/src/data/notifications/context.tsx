@@ -4,7 +4,16 @@ import { useAuth } from '@/auth/auth-context';
 
 import { isKindShown, useKindsOff } from './preferences';
 import { markOneRead, markRead, subscribeNotifications } from './supabase';
+import { currentCurrency } from '@/lib/currency-store';
+import { useMoneySignature } from '@/lib/money';
+
 import type { NotificationRecord } from './types';
+
+/** The stored text for the currency this phone shows; the NPR text when a row has no other version. */
+function inCurrency(r: NotificationRecord, currency: 'NPR' | 'GBP'): NotificationRecord {
+  const v = r.variants?.[currency];
+  return v ? { ...r, title: v.title, body: v.body } : r;
+}
 
 interface NotificationsValue {
   records: NotificationRecord[];
@@ -75,9 +84,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     void markOneRead(id);
   }, []);
 
+  // Each row shows the text for the currency picked in Settings. Re-read when the currency changes.
+  // The signature hook re-renders this provider when the currency changes; `currency` then follows it.
+  useMoneySignature();
+  const currency = currentCurrency();
+  const shown = useMemo(() => records.map((r) => inCurrency(r, currency)), [records, currency]);
+
   const value = useMemo<NotificationsValue>(
-    () => ({ records, loading, error, unreadCount, markAllRead, markReadById }),
-    [records, loading, error, unreadCount, markAllRead, markReadById],
+    () => ({ records: shown, loading, error, unreadCount, markAllRead, markReadById }),
+    [shown, loading, error, unreadCount, markAllRead, markReadById],
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

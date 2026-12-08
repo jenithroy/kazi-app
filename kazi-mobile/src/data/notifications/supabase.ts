@@ -62,6 +62,7 @@ function toRecord(id: string, data: Record<string, unknown>): NotificationRecord
     matchedRule: String(data.matchedRule ?? ''),
     read: Boolean(data.read),
     createdAtISO: tsToISO(data.createdAt) || new Date().toISOString(),
+    variants: (data.variants as NotificationRecord['variants']) ?? undefined,
   };
 }
 

@@ -10,7 +10,7 @@ import { queryClient } from '@/data/client';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
 import { getActor } from './actor';
-import { describeEvent, deepLinkFor } from './events';
+import { describeEvent, describeVariants, deepLinkFor } from './events';
 import { writeNotifications } from './supabase';
 import { notificationKeys } from './keys';
 import { recipientsFor } from './routing';
@@ -95,6 +95,7 @@ async function dispatch(ev: NotificationEvent): Promise<void> {
 
   const link = deepLinkFor(ev);
   const copy = describeEvent(ev, actor?.name ?? 'Someone');
+  const variants = describeVariants(ev, actor?.name ?? 'Someone');
 
   const docs: NotificationDoc[] = recipients.map((r) => ({
     recipientEmail: r.member.email.toLowerCase(),
@@ -105,6 +106,7 @@ async function dispatch(ev: NotificationEvent): Promise<void> {
     title: copy.title,
     body: copy.body,
     deepLink: link,
+    ...(variants ? { variants } : {}),
     actorName: actor?.name ?? 'Someone',
     actorEmail: (actor?.email ?? '').toLowerCase(),
     targetRef: ev.targetRef ?? null,

@@ -84,6 +84,12 @@ export interface ResolvedRecipient {
   category: string | null;
 }
 
+/**
+ * One stored text per currency, so a notification shows the amount in the viewer's own currency. `rate` is NPR per £1
+ * on the day the event happened (kept with the GBP text so the figure can be checked later).
+ */
+export type CurrencyVariants = Partial<Record<'NPR' | 'GBP', { title: string; body: string; rate?: number }>>;
+
 /** The row written to `mobile_notifications`. */
 export interface NotificationDoc {
   recipientEmail: string;
@@ -102,6 +108,8 @@ export interface NotificationDoc {
   /** serverTimestamp() on write. */
   createdAt: unknown;
   source: 'kazi-mobile';
+  /** The same text in each currency; omitted for events with no amount. */
+  variants?: CurrencyVariants;
 }
 
 /** Client-side view of a notification (row + id + normalised time). */
@@ -119,4 +127,6 @@ export interface NotificationRecord {
   matchedRule: string;
   read: boolean;
   createdAtISO: string;
+  /** The same text in each currency, when the event has an amount. */
+  variants?: CurrencyVariants;
 }
