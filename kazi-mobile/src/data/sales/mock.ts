@@ -107,6 +107,7 @@ export const seedOrders: Order[] = SEED_INPUT.map(({ reachedAt, status, ...o }) 
     o.id === 'o2'
       ? [{ id: 'n1', body: 'Buyer confirmed carton ratio — 12 per master.', at: '2026-08-23T09:20:00.000Z', who: 'Sita Rai' }]
       : [],
+  archivedAt: null,
 }));
 
 /**

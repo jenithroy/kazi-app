@@ -157,6 +157,7 @@ export function OrderDetail({
           ) : (
             <Text style={[styles.mutedNote, { color: theme.textSecondary }]}>
               {cancelled ? 'This order is cancelled — nothing left to move.' : 'This order is complete.'}
+              {order.archivedAt ? ' It is archived: off the lists, still on the books.' : ''}
             </Text>
           )}
         </Card>

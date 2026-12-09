@@ -11,6 +11,7 @@
 
 import { arrayUnion } from '@/lib/supabase/collections';
 
+import { getSupabase } from '@/lib/supabase';
 import { createDocument, patchDocument, removeDocument } from '@/lib/supabase/write';
 import { getActor } from '@/data/notifications/actor';
 import { isoDay } from '@/lib/date-display';
@@ -117,6 +118,16 @@ export async function setOrderStatus(id: string, status: OrderStatus): Promise<v
 
 export async function deleteOrder(id: string): Promise<void> {
   await removeDocument(COLLECTION, id);
+}
+
+/**
+ * Put finished orders away, or bring them back (`archive_orders()`, migration 0067). The function only touches closed
+ * orders and only for someone who may edit them, so an open order can never end up archived whatever the phone sends.
+ */
+export async function archiveOrders(ids: string[], archive: boolean): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await getSupabase().rpc('archive_orders', { p_ids: ids, p_archive: archive });
+  if (error) throw new Error(`archive_orders: ${error.message}${error.code ? ` [${error.code}]` : ''}`);
 }
 
 /** Snapshot restore (undo) — not reversed in Postgres this pass. */

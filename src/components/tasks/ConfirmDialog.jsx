@@ -6,9 +6,10 @@ import "./tasks.css";
  * "Are you sure?" for something that cannot be undone. Says what will happen in plain
  * words, and keeps the dialog open (with the buttons disabled) while it happens so it
  * cannot be pressed twice. `onConfirm` resolves to whether it worked; an error stays on
- * screen instead of vanishing with the dialog.
+ * screen instead of vanishing with the dialog. `tone` "plain" keeps the button green for
+ * a step that can be undone (putting orders away) and is only asked about because it is big.
  */
-export default function ConfirmDialog({ title, children, confirmLabel = "Delete", busyLabel = "Deleting…", onConfirm, onClose }) {
+export default function ConfirmDialog({ title, children, confirmLabel = "Delete", busyLabel = "Deleting…", tone = "danger", onConfirm, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -37,7 +38,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = "Delete"
         <>
           {error && <p className="kmodal-msg kmodal-msg--err" role="alert">{error}</p>}
           <button type="button" className="ghost-button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="primary-button tk-btn-danger" disabled={busy}>{busy ? busyLabel : confirmLabel}</button>
+          <button type="submit" className={tone === "danger" ? "primary-button tk-btn-danger" : "primary-button"} disabled={busy}>{busy ? busyLabel : confirmLabel}</button>
         </>
       )}
     >

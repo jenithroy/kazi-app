@@ -22,6 +22,8 @@ import {
 
 /** The "Stage" choice's value for the finished and cancelled orders (the others are a stage's own name, "" for all the open ones). */
 export const DONE = "__done";
+/** And for the ones that have been put away (migration 0067). */
+export const ARCHIVED = "__archived";
 
 /**
  * The filters, as the engine's definitions (components/filters/useFilters.js). `orders` are the ones on this side of the business, in the
@@ -82,11 +84,12 @@ export function orderFilters({
     {
       // the strip's choice, drawn here with the same numbers the strip shows
       id: "stage", label: "Stage", kind: "chips",
-      controlled: { value: view === "closed" ? DONE : stage, set: onStage },
+      controlled: { value: view === "closed" ? DONE : view === "archived" ? ARCHIVED : stage, set: onStage },
       options: [
         { value: "", label: "All open", count: counts.open },
         ...STAGES.filter((s) => s !== "Delivered" || counts.byStage[s] > 0).map((s) => ({ value: s, label: stageShort(s), count: counts.byStage[s] })),
         { value: DONE, label: "Done", count: counts.closed },
+        { value: ARCHIVED, label: "Archived", count: counts.archived },
       ],
     },
   ];

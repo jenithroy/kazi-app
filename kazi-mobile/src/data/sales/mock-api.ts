@@ -1,6 +1,7 @@
 import { simulateLatency } from '../mock/delay';
 import { seedOrders } from './mock';
 import type { Embellishment, Order, OrderNote, OrderStatus, StageId } from './types';
+import { isOpen } from './utils';
 
 let db: Order[] = [...seedOrders];
 
@@ -56,6 +57,12 @@ export async function setOrderStatus(id: string, status: OrderStatus): Promise<v
 export async function deleteOrder(id: string): Promise<void> {
   await simulateLatency(200);
   db = db.filter((o) => o.id !== id);
+}
+
+export async function archiveOrders(ids: string[], archive: boolean): Promise<void> {
+  await simulateLatency(200);
+  const stamp = archive ? new Date().toISOString() : null;
+  db = db.map((o) => (ids.includes(o.id) && !isOpen(o) ? { ...o, archivedAt: stamp } : o));
 }
 
 export async function restoreOrders(previous: Order[]): Promise<void> {

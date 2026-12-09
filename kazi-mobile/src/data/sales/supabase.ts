@@ -162,6 +162,7 @@ function mapOrderDoc(id: string, d: DocData): Order | null {
     stageHistory: mapHistory(d.stageHistory, stage, createdISO),
     // live docs carry notes on the free-text `notes` column AND on `notesList`
     notes: mergeNotes(d.notes, d.notesList, createdISO, who),
+    archivedAt: tsToISO(d.archivedAt) || null,
   };
 }
 

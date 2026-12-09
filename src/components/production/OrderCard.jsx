@@ -16,7 +16,7 @@ import WebOrderPanel from "./WebOrderPanel";
 import { WebGlobe } from "./WebMark";
 import { isWebsiteOrder } from "../../lib/webOrders";
 import {
-  EMBELLISHMENT_TYPES, LAST_STAGE, PRIORITY_LABEL, STAGES, dueInfo, isOpen, nextStageOf, orderPnl, priorityOf, stageIndex,
+  EMBELLISHMENT_TYPES, LAST_STAGE, PRIORITY_LABEL, STAGES, dueInfo, isArchived, isOpen, nextStageOf, orderPnl, priorityOf, stageIndex,
 } from "../../lib/production";
 
 function Fact({ label, children, wide }) {
@@ -41,8 +41,8 @@ function Fact({ label, children, wide }) {
  * its Details pane (WebOrderPanel: who they are, what they sent, the files). On a phone it opens on the Details tab, where that is.
  */
 export default function OrderCard({
-  order, today, canEdit, canDeductStock, stockState, costs, labourRatePerUnit, invoice, busy, error, profile,
-  onClose, onAdvance, onReverse, onStatus, onEdit, onDelete, onMaterials, onInvoice, onReschedule, onEmbellishments, onNotesChanged,
+  order, today, canEdit, canArchive, canDeductStock, stockState, costs, labourRatePerUnit, invoice, busy, error, profile,
+  onClose, onAdvance, onReverse, onStatus, onEdit, onDelete, onArchive, onMaterials, onInvoice, onReschedule, onEmbellishments, onNotesChanged,
 }) {
   const uid = useId();
   const { fmt } = useCurrency();
@@ -55,6 +55,7 @@ export default function OrderCard({
   const [savingEmb, setSavingEmb] = useState(false);
 
   const open = isOpen(order);
+  const archived = isArchived(order);
   const hold = order.status === "On Hold";
   const active = open && !hold;        // Active, or a status nobody planned for: the move buttons must not strand it
   const at = stageIndex(order.stage);
@@ -109,6 +110,12 @@ export default function OrderCard({
         <div className="pr-ft-l">
           <button type="button" className="ghost-button pr-danger" onClick={() => onDelete(order)} disabled={busy}>Delete</button>
           {open && <button type="button" className="ghost-button pr-danger" onClick={() => onStatus(order, "Cancelled")} disabled={busy}>Cancel order</button>}
+          {/* a finished order can be put away (off the Finished list, still on the books) and brought back */}
+          {!open && canArchive && (
+            <button type="button" className="ghost-button" onClick={() => onArchive(order, !archived)} disabled={busy}>
+              {archived ? "Bring back" : "Archive"}
+            </button>
+          )}
         </div>
       )}
       {error && <p className="kmodal-msg kmodal-msg--err" role="alert">{error}</p>}
@@ -164,6 +171,7 @@ export default function OrderCard({
             </div>
             <div className="pr-now-tags">
               <span className={cn("pr-tag", hold ? "pr-tag--warn" : active ? "pr-tag--good" : order.status === "Cancelled" ? "pr-tag--bad" : "pr-tag--mute")}>{order.status || "Active"}</span>
+              {archived && <span className="pr-tag pr-tag--mute">Archived</span>}
               {priority && priority !== "normal" && <span className={cn("pr-tag", priority === "urgent" ? "pr-tag--bad" : "pr-tag--warn")}>{PRIORITY_LABEL[priority]}</span>}
               {stockState && <span className={cn("pr-tag", stockState === "deducted" ? "pr-tag--good" : "pr-tag--warn")}>{stockState === "deducted" ? "Stock deducted" : "Stock not deducted"}</span>}
               <span className={cn("pr-now-due", due.tone && `is-${due.tone}`)}>

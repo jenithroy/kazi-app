@@ -26,4 +26,5 @@ export const setOrderEmbellishments = liveWrite('sales/setOrderEmbellishments', 
 export const addOrderNote = liveWrite('sales/addOrderNote', writeLive.addOrderNote, mock.addOrderNote);
 export const setOrderStatus = liveWrite('sales/setOrderStatus', writeLive.setOrderStatus, mock.setOrderStatus);
 export const deleteOrder = liveWrite('sales/deleteOrder', writeLive.deleteOrder, mock.deleteOrder);
+export const archiveOrders = liveWrite('sales/archiveOrders', writeLive.archiveOrders, mock.archiveOrders);
 export const restoreOrders = liveWrite('sales/restoreOrders', writeLive.restoreOrders, mock.restoreOrders);

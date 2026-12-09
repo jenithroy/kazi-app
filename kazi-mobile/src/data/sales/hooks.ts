@@ -5,6 +5,7 @@ import { notify } from '@/data/notifications/notify';
 import { salesKeys } from './keys';
 import * as api from './api';
 import type { Embellishment, Order, OrderNote, OrderStatus, StageId } from './types';
+import { isOpen } from './utils';
 
 const ORDERS_SECTION = 'order-management' as const;
 
@@ -190,6 +191,25 @@ export function useDeleteOrder() {
     onError: (_err, _id, context) => {
       if (context?.previous) queryClient.setQueryData(salesKeys.list(), context.previous);
     },
+  });
+}
+
+/** Put finished orders away (`archive` true) or bring them back. The list is patched at once; the refetch confirms the stamp. */
+export function useArchiveOrders() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, { ids: string[]; archive: boolean }, UpdateContext>({
+    mutationFn: ({ ids, archive }) => api.archiveOrders(ids, archive),
+    onMutate: async ({ ids, archive }) => {
+      await queryClient.cancelQueries({ queryKey: salesKeys.list() });
+      const previous = queryClient.getQueryData<Order[]>(salesKeys.list());
+      const stamp = archive ? new Date().toISOString() : null;
+      patchList(queryClient, (orders) => orders.map((o) => (ids.includes(o.id) && !isOpen(o) ? { ...o, archivedAt: stamp } : o)));
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(salesKeys.list(), context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: salesKeys.list() }),
   });
 }
 

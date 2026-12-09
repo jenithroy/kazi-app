@@ -105,6 +105,11 @@ export interface Order {
   assignedTo: string;
   stageHistory: StageHistoryEntry[];
   notes: OrderNote[];
+  /**
+   * When a finished order was put away (`orders.archived_at`, migration 0067), or null while it is still listed. Only a
+   * completed or cancelled order carries one; the database clears it if the order is reopened.
+   */
+  archivedAt: string | null;
 }
 
 /** The create/edit form's editable slice — numeric fields kept as free text. */

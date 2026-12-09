@@ -973,7 +973,8 @@ export const SCHEMA_MAP = {
       "source": "source",
       "webSeenAt": "web_seen_at",
       "webSeenBy": "web_seen_by",
-      "web": "web_data"
+      "web": "web_data",
+      "archivedAt": "archived_at"
     },
     "derived": [
       "assignedTo",
@@ -981,6 +982,7 @@ export const SCHEMA_MAP = {
       "notesList"
     ],
     "columns": [
+      "archived_at",
       "assigned_to",
       "colorway",
       "created_at",

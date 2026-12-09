@@ -50,6 +50,11 @@ export function isOpen(order: Order): boolean {
   return groupOf(order) === 'open';
 }
 
+/** A finished or cancelled order that has been put away: still on the books, off the lists. */
+export function isArchived(order: Order): boolean {
+  return !isOpen(order) && order.archivedAt !== null;
+}
+
 /** 0–100 across the ten stages, matching the reference `stageProgress`. */
 export function stageProgress(stage: StageId): number {
   const i = stageIndex(stage);

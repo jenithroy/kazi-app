@@ -23,6 +23,7 @@ import { fontFamily, radii } from '@/theme';
 import {
   useAddOrder,
   useAddOrderNote,
+  useArchiveOrders,
   useDeleteOrder,
   useOrders,
   useSetOrderEmbellishments,
@@ -32,7 +33,7 @@ import {
 } from '@/data/sales/hooks';
 import { STAGES, STAGE_IDS, nextOrderRef, shipDays, shipLabel, stageById } from '@/data/sales/mock';
 import type { Embellishment, Order, OrderDraft, OrderStatus, OrdersFilter, StageId } from '@/data/sales/types';
-import { groupOf, priorityOf } from '@/data/sales/utils';
+import { groupOf, isArchived, isOpen, priorityOf } from '@/data/sales/utils';
 import { useMoneySignature } from '@/lib/money';
 
 import { OrderDetail } from './order-detail';
@@ -113,6 +114,7 @@ export function Production() {
   const addNote = useAddOrderNote();
   const setStatus = useSetOrderStatus();
   const deleteOrder = useDeleteOrder();
+  const archiveOrders = useArchiveOrders();
 
   const [filter, setFilter] = useState<OrdersFilter>('all');
   const [sheetMode, setSheetMode] = useState<'new' | 'edit' | null>(null);
@@ -227,6 +229,7 @@ export function Production() {
         embellishments: [],
         stageHistory: [{ stage: draft.stage, at: new Date().toISOString(), by: profile?.name || 'Unknown' }],
         notes: [],
+        archivedAt: null,
       };
       // Stays on the list: the optimistic row carries a placeholder id, and the
       // refetch that follows replaces it with the real one.
@@ -268,6 +271,17 @@ export function Production() {
       message,
       tone: status === 'cancelled' ? 'bad' : 'ok',
       action: { label: 'Undo', onPress: () => setStatus.mutate({ id: order.id, status: from }) },
+    });
+  };
+
+  // Putting a finished order away is a real write with a real inverse, so Undo
+  // is honest here. The detail stays open: the order is still on the books.
+  const setArchived = (order: Order, archive: boolean) => {
+    archiveOrders.mutate({ ids: [order.id], archive });
+    toast.show({
+      message: archive ? `${order.ref} archived` : `${order.ref} is back in the list`,
+      tone: 'ok',
+      action: { label: 'Undo', onPress: () => archiveOrders.mutate({ ids: [order.id], archive: !archive }) },
     });
   };
 
@@ -375,6 +389,7 @@ export function Production() {
         shown && canEdit && panel === 'detail' ? (
           <View style={[styles.sheetActions, { width: Dimensions.get('window').width - 44 }]}>
             {floating('Edit order', 'secondary', () => openEdit(shown))}
+            {!isOpen(shown) ? floating(isArchived(shown) ? 'Bring back' : 'Archive', 'secondary', () => setArchived(shown, !isArchived(shown))) : null}
             {floating('Delete', 'dangerOutline', () =>
               askConfirm(
                 { title: `Delete ${shown.ref}?`, body: `The order for ${shown.customer} is removed from the web app too. This can't be undone.` },
@@ -419,10 +434,12 @@ export function Production() {
 
   // Finished and cancelled orders stay on the books but out of the working
   // list — they collapse into their own sections at the bottom, the same way
-  // Billing treats cancelled invoices.
+  // Billing treats cancelled invoices. Ones that have been put away collapse
+  // further still, into an Archived section of their own.
   const visible = matching.filter((o) => groupOf(o) === 'open');
-  const completed = matching.filter((o) => groupOf(o) === 'completed');
-  const cancelled = matching.filter((o) => groupOf(o) === 'cancelled');
+  const completed = matching.filter((o) => groupOf(o) === 'completed' && !isArchived(o));
+  const cancelled = matching.filter((o) => groupOf(o) === 'cancelled' && !isArchived(o));
+  const archived = matching.filter(isArchived);
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.screen }]}>
@@ -435,7 +452,7 @@ export function Production() {
         <PermissionNotice section="order-management" />
         <PipelineSummary orders={orders} />
         <StageChips filters={filters} active={filter} onChange={setFilter} />
-        {visible.length === 0 && completed.length === 0 && cancelled.length === 0 ? (
+        {visible.length === 0 && completed.length === 0 && cancelled.length === 0 && archived.length === 0 ? (
           <EmptyState icon="inbox" title="Nothing here" message="No orders sitting at this stage right now." />
         ) : (
           visible.map((o, i) => <OrderListRow key={o.id} order={o} index={i} onPress={() => openOrder(o.id)} />)
@@ -449,6 +466,12 @@ export function Production() {
 
         <CollapsedSection label="Cancelled orders" count={cancelled.length}>
           {cancelled.map((o, i) => (
+            <OrderListRow key={o.id} order={o} index={i} onPress={() => openOrder(o.id)} />
+          ))}
+        </CollapsedSection>
+
+        <CollapsedSection label="Archived orders" count={archived.length} tone="muted" icon="archive">
+          {archived.map((o, i) => (
             <OrderListRow key={o.id} order={o} index={i} onPress={() => openOrder(o.id)} />
           ))}
         </CollapsedSection>

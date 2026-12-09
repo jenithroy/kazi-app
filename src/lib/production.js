@@ -117,6 +117,8 @@ export function daysInVisit(visit, today) {
 export const isClosed = (o) => o?.status === "Completed" || o?.status === "Cancelled" || o?.status === "Delivered";
 /** Everything else is still on the floor, including a status nobody planned for: an order must never vanish from every list. */
 export const isOpen = (o) => Boolean(o) && !isClosed(o);
+/** Put away: a closed order taken off the Finished list (orders.archived_at, migration 0067). The database clears the mark if the order is reopened. */
+export const isArchived = (o) => isClosed(o) && Boolean(o?.archivedAt);
 
 /* ── Dates ─────────────────────────────────────────────────────── */
 
@@ -230,12 +232,13 @@ export const inMonth = (order, monthKey) => (order.date || "").slice(0, 7) === m
 
 /**
  * What the list shows.
- *   view   "open" (the working list) or "closed" (finished and called off)
+ *   view   "open" (the working list), "closed" (finished and called off, still listed) or "archived" (put away)
  *   stage  one stage of the working list, or "" for all of it
  *   quick  one of QUICK, or ""
  */
 export function selectOrders(orders, { view = "open", stage = "", query = "", quick = "", today, stockPending } = {}) {
-  if (view === "closed") return sortClosed(orders.filter((o) => isClosed(o) && matchesQuery(o, query)));
+  if (view === "closed") return sortClosed(orders.filter((o) => isClosed(o) && !isArchived(o) && matchesQuery(o, query)));
+  if (view === "archived") return sortClosed(orders.filter((o) => isArchived(o) && matchesQuery(o, query)));
   const rows = orders.filter((o) =>
     isOpen(o)
     && (!stage || o.stage === stage)
@@ -248,20 +251,23 @@ export function selectOrders(orders, { view = "open", stage = "", query = "", qu
 
 const sum = (list, key) => list.reduce((s, o) => s + (Number(o[key]) || 0), 0);
 
-/** How many open orders sit at each stage, how many are open in all, and how many are closed. */
+/** How many open orders sit at each stage, how many are open in all, how many are closed and still listed, and how many are put away. */
 export function pipelineCounts(orders) {
   const byStage = Object.fromEntries(STAGES.map((s) => [s, 0]));
   let open = 0;
   let closed = 0;
+  let archived = 0;
   for (const o of orders) {
     if (isOpen(o)) {
       open += 1;
       if (o.stage in byStage) byStage[o.stage] += 1;
+    } else if (isArchived(o)) {
+      archived += 1;
     } else if (isClosed(o)) {
       closed += 1;
     }
   }
-  return { open, closed, byStage };
+  return { open, closed, archived, byStage };
 }
 
 /** The four numbers of the "at a glance" tile. */

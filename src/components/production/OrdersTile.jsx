@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Icons, cn } from "../ui";
 import { EmptyNote, Tile } from "../bento/Bento";
-import { Undo } from "../bento/icons";
+import { Archive, Undo } from "../bento/icons";
 import { FindBar } from "../filters/FilterMenu";
 import OrderRow from "./OrderRow";
 import CalendarView from "./CalendarView";
@@ -30,18 +30,20 @@ function onListKey(e) {
 
 /**
  * `filters` is the page's Filters (useFilters, with "This month" and "Where from" added to what is narrowing); `filtered` says the list is narrower
- * than the strip's choice.
+ * than the strip's choice. Off the working list (`view` "closed" or "archived") a second switch picks between the finished orders still
+ * listed and the ones put away, and "Archive all" puts away every finished order the list is showing (so the filters choose what goes).
  *
  * Website orders (lib/webOrders.js): `source` is the "Where from" choice. `webNew` is how many website orders nobody has opened yet; while the
  * list shows only the team's own, a button for them sits right beside the Filters button and `onWebNew` shows them. `isNewWeb(order)` says
  * which rows carry the "New" tag. `listFocus` changes when the button is pressed: the cursor then goes to the first new order (or the list).
  */
 export default function OrdersTile({
-  rows, base, title, view, mode, query, filters, filtered, untagged, today, canEdit, busyIds, hasOrders, loading, notice,
+  rows, base, title, view, mode, query, filters, filtered, untagged, today, canEdit, canArchive, busyIds, hasOrders, loading, notice,
   source = "team", webNew = 0, isNewWeb, listFocus = 0,
-  onQuery, onMode, onOpen, onAdvance, onClearAll, onNoDate, onWebNew,
+  onQuery, onMode, onView, onOpen, onAdvance, onClearAll, onNoDate, onWebNew, onArchiveAll,
 }) {
   const empty = rows.length === 0;
+  const closedSide = view === "closed" || view === "archived";
   const listRef = useRef(null);
 
   // The button for the new website orders was pressed: the list now shows them, so the cursor goes to the first one (the button is gone).
@@ -91,6 +93,23 @@ export default function OrdersTile({
 
         <span className="pr-grow" />
 
+        {closedSide && (
+          <div className="pr-sw" role="group" aria-label="Finished orders, listed or put away">
+            <button type="button" className={cn("pr-sw-btn", view === "closed" && "is-on")} aria-pressed={view === "closed"} onClick={() => onView("closed")}>
+              Finished
+            </button>
+            <button type="button" className={cn("pr-sw-btn", view === "archived" && "is-on")} aria-pressed={view === "archived"} onClick={() => onView("archived")}>
+              <Archive size={13} sw={1.9} aria-hidden="true" /> Archived
+            </button>
+          </div>
+        )}
+
+        {view === "closed" && canArchive && mode === "list" && !empty && (
+          <button type="button" className="kb-btn kb-btn--ghost pr-archive-all" onClick={onArchiveAll} title="Put away every finished order in this list">
+            <Archive size={13} sw={1.9} aria-hidden="true" /> Archive all
+          </button>
+        )}
+
         <div className="pr-sw" role="group" aria-label="Show orders as">
           <button type="button" className={cn("pr-sw-btn", mode === "list" && "is-on")} aria-pressed={mode === "list"} onClick={() => onMode("list")}>
             <Icons.Menu size={13} sw={1.9} aria-hidden="true" /> List
@@ -109,7 +128,7 @@ export default function OrdersTile({
             <div className="pr-th" aria-hidden="true">
               <span className="pr-c-id">Order</span>
               <span className="pr-c-main">Customer</span>
-              <span className="pr-c-stage">{view === "closed" ? "Outcome" : "Stage"}</span>
+              <span className="pr-c-stage">{closedSide ? "Outcome" : "Stage"}</span>
               <span className="pr-c-qty">Qty</span>
               <span className="pr-c-val">Value</span>
               <span className="pr-c-due">Due</span>
@@ -126,7 +145,8 @@ export default function OrdersTile({
                   : <>No orders yet.{canEdit ? " Press New order to add the first one." : ""}</>
                 : filtered || filters.count > 0
                   ? <>Nothing matches. <button type="button" className="pr-link" onClick={onClearAll}>Clear the filters</button></>
-                  : view === "closed" ? "No finished orders yet." : "No orders at this stage right now."}
+                  : view === "archived" ? "Nothing has been put away yet. Open a finished order and press Archive, or Archive all from the Finished list."
+                    : view === "closed" ? "No finished orders yet." : "No orders at this stage right now."}
             </EmptyNote>
           ) : (
             <ul ref={listRef} className="pr-list kb-fill" tabIndex={0} aria-label="Orders" onKeyDown={onListKey}>

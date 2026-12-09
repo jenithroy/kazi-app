@@ -25,6 +25,7 @@ import { useRegion } from "../context/RegionContext";
 import { useReward } from "../context/RewardContext";
 import { sectionCanEdit } from "../utils/permissions";
 import { deleteRow, insertRow, updateRow } from "../lib/db";
+import { archiveOrders } from "../lib/orderArchive";
 import { kathmanduDate, todayDate } from "../utils/date";
 import { tsMillis } from "../utils/date";
 import { clientsFromDocuments } from "../utils/billingClients";
@@ -45,7 +46,7 @@ import OrderCard from "../components/production/OrderCard";
 import OrderFormDialog, { emptyInvFields } from "../components/production/OrderFormDialog";
 import InvoiceDialog from "../components/production/InvoiceDialog";
 import { useTechPack } from "../components/techpack/TechPackProvider";
-import { DONE, orderFilters } from "../components/production/filters";
+import { ARCHIVED, DONE, orderFilters } from "../components/production/filters";
 import useProductionData from "../hooks/useProductionData";
 import useWebOrderSeen from "../hooks/useWebOrderSeen";
 import {
@@ -92,6 +93,8 @@ export default function Production() {
   // An order is made from a tech pack. The picker only appears once the database has the column (`fs_orders` carries `patternId`):
   // a form that asked for a tech pack and then could not save it would lose what was typed.
   const packLink = allOrders.length === 0 || "patternId" in allOrders[0];
+  // Finished orders can be put away once the database knows how (migration 0067: `fs_orders` carries `archivedAt`).
+  const canArchive = canEdit && (allOrders.length === 0 || "archivedAt" in allOrders[0]);
   const { openEditor } = useTechPack();
   // "Create a new tech pack" in the order form: the editor opens over the form, and the pack that is saved is chosen in it
   const createPack = useCallback((presetCustomerId, onCreated) => {
@@ -104,7 +107,7 @@ export default function Production() {
 
   /* ── what is on screen ─────────────────────────────────── */
 
-  const [view, setView] = useState("open");            // "open" | "closed"
+  const [view, setView] = useState("open");            // "open" | "closed" (finished, still listed) | "archived" (put away)
   const [stage, setStage] = useState("");              // one stage of the working list, or ""
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("list");            // "list" | "calendar"
@@ -214,7 +217,7 @@ export default function Production() {
 
   // The Filters panel (components/filters). The stage and "This month" are the page's own, mirrored there; the rest is the engine's.
   const chooseStage = useCallback((value) => {
-    if (value === DONE) { setView("closed"); setStage(""); } else { setView("open"); setStage(value); }
+    if (value === DONE) { setView("closed"); setStage(""); } else if (value === ARCHIVED) { setView("archived"); setStage(""); } else { setView("open"); setStage(value); }
   }, []);
   const filterDefs = useMemo(
     () => orderFilters({
@@ -407,6 +410,55 @@ export default function Production() {
       }
     },
   });
+
+  /* ── putting finished orders away ──────────────────────── */
+
+  /** Archive one order (`on` true) or bring it back; the notice offers the other way as Undo. */
+  async function setArchived(order, on) {
+    const ok = await runOn(order, async () => {
+      await archiveOrders([order.id], on);
+      await reloadOrders();
+    }, on ? `Could not archive ${order.orderId}.` : `Could not bring ${order.orderId} back.`);
+    if (ok) say({ text: on ? `${order.orderId} archived.` : `${order.orderId} is back in Finished.`, undo: () => setArchived(order, !on) });
+  }
+
+  /** "Archive all": every finished order the list is showing (what the search and the filters have left), after a word of warning. */
+  const askArchiveAll = () => {
+    const ids = rows.map((o) => o.id);
+    const n = ids.length;
+    if (!n) return;
+    setConfirm({
+      title: `Archive ${n} finished ${n === 1 ? "order" : "orders"}?`,
+      label: "Archive",
+      busyLabel: "Archiving…",
+      tone: "plain",
+      text: `${n === 1 ? "It leaves" : "They leave"} the Finished list but ${n === 1 ? "stays" : "stay"} on the books: the Dashboard, Sales and the customers' cards keep counting ${n === 1 ? "it" : "them"}, and anything archived can be brought back from the Archived list.`,
+      run: async () => {
+        try {
+          const changed = await archiveOrders(ids, true);
+          await reloadOrders();
+          say({ text: `${changed} ${changed === 1 ? "order" : "orders"} archived.`, undo: changed ? () => undoArchiveAll(ids) : undefined });
+          return true;
+        } catch (err) {
+          console.error("Failed to archive orders:", err);
+          return { ok: false, message: err?.message || "Could not archive the orders." };
+        }
+      },
+    });
+  };
+
+  async function undoArchiveAll(ids) {
+    say(null);
+    setActionError("");
+    try {
+      const changed = await archiveOrders(ids, false);
+      await reloadOrders();
+      say({ text: `${changed} ${changed === 1 ? "order is" : "orders are"} back in Finished.` });
+    } catch (err) {
+      console.error("Failed to bring the orders back:", err);
+      setActionError(`Could not bring the orders back. ${err?.message || "Check your connection and try again."}`);
+    }
+  }
 
   const saveEmbellishments = (order, next) => runOn(order, async () => {
     await updateRow("orders", order.id, { embellishments: next });
@@ -601,7 +653,7 @@ export default function Production() {
       {!canEdit && <span>View only</span>}
     </>
   ) : status === "error" ? null : <span>Loading…</span>;
-  const title = view === "closed" ? "Finished and cancelled" : stage || "Open orders";
+  const title = view === "archived" ? "Archived" : view === "closed" ? "Finished and cancelled" : stage || "Open orders";
 
   return (
     <BentoPage className="pr-page">
@@ -645,11 +697,12 @@ export default function Production() {
           <GlanceTile stats={stats} onQuick={showQuick} loading={!ready} />
           <OrdersTile
             rows={rows} base={base} title={title} view={view} mode={mode} query={query} filters={barFilters} filtered={filtered}
-            untagged={untaggedCount} today={today} canEdit={canEdit} busyIds={busy} hasOrders={scoped.length > 0}
+            untagged={untaggedCount} today={today} canEdit={canEdit} canArchive={canArchive} busyIds={busy} hasOrders={scoped.length > 0}
             loading={!ready} notice={notice}
             source={source} webNew={webNew} isNewWeb={isNewWeb} listFocus={listFocus}
-            onQuery={setQuery} onMode={setMode}
+            onQuery={setQuery} onMode={setMode} onView={(next) => pickStage(next, "")}
             onOpen={openCard} onAdvance={advance} onClearAll={clearAll} onNoDate={() => showQuick("nodate")} onWebNew={showWebsite}
+            onArchiveAll={askArchiveAll}
           />
           <AttentionTile items={attn} today={today} showStock={canDeductStock} onOpen={openCard} onQuick={showQuick} loading={!ready} />
         </BentoGrid>
@@ -660,6 +713,7 @@ export default function Production() {
           order={cardOrder}
           today={today}
           canEdit={canEdit}
+          canArchive={canArchive}
           canDeductStock={canDeductStock}
           stockState={stockStateFor(cardOrder)}
           costs={data.orderCosts[cardOrder.orderId || cardOrder.id]}
@@ -674,6 +728,7 @@ export default function Production() {
           onStatus={setStatus}
           onEdit={openEdit}
           onDelete={askDelete}
+          onArchive={setArchived}
           onMaterials={(order) => setMaterials({ order, advancing: false })}
           onInvoice={(order) => setInvoiceFor(order)}
           onReschedule={(dates) => reschedule(cardOrder, dates)}
@@ -738,6 +793,7 @@ export default function Production() {
           title={confirm.title}
           confirmLabel={confirm.label}
           busyLabel={confirm.busyLabel}
+          tone={confirm.tone}
           onConfirm={confirm.run}
           onClose={() => setConfirm(null)}
         >
