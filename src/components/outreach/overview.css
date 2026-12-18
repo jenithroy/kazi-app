@@ -1,0 +1,64 @@
+/* ═════════════════════════════════════════════════════════════════
+   OUTREACH — what Overview, Mailboxes and Replies draw beyond outreach.css (everything is `.otr-*`)
+
+   outreach.css has the shared pieces: cards, number tiles, buttons, fields, notices, tabs. This sheet adds only what these screens have of
+   their own: the setup checklist, the rows under "Needs attention" and "Recent activity", the header of a mailbox's card and a reply.
+   Colours are the `--kb-*` tokens, so light, dark and the solid fallback follow without a rule of their own. None of this sits in a dialog
+   (those are portalled outside `.kb`), so the `--ink-*` tokens are not needed here.
+
+   Loaded after outreach.css. No rule here sets a property that one of outreach.css's helpers (`.otr-mb`, `.otr-p0`, ...) also sets on the
+   same element, so the order the two sheets arrive in does not matter.
+══════════════════════════════════════════════════════════════════ */
+
+/* ── Small text and colour helpers ─────────────────────────────── */
+
+.otr-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--kb-ink-3); }
+.otr-note--warn { color: var(--kb-warn); }
+.otr-note--bad { color: var(--kb-bad); }
+.otr-tone-good { color: var(--kb-good); }
+.otr-tone-bad { color: var(--kb-bad); }
+.otr-row--end { justify-content: flex-end; }
+
+/* ── Overview: "Getting set up" ────────────────────────────────── */
+
+.otr-setup { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.otr-setup-item { display: flex; align-items: center; gap: 10px; }
+.otr-setup-item > svg { flex: none; color: var(--kb-faint); }
+.otr-setup-item.is-done > svg { color: var(--kb-good); }
+.otr-setup-item.is-done .otr-setup-label { color: var(--kb-ink-3); }
+
+/* ── Overview: "Needs attention" ───────────────────────────────── */
+
+.otr-attn-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.otr-attn-row + .otr-attn-row--problem { padding-top: 12px; border-top: 1px solid var(--kb-line); }
+.otr-attn-row--problem { align-items: flex-start; }
+.otr-attn-text { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 220px; min-width: 0; }
+.otr-attn-text > svg { flex: none; margin-top: 3px; }
+.otr-attn-main { flex: 1 1 220px; min-width: 0; }
+.otr-attn-detail { display: block; font-size: 12px; line-height: 1.5; color: var(--kb-bad); overflow-wrap: anywhere; }
+
+/* ── Overview: "Recent activity" and each mailbox's use of its limit ── */
+
+.otr-act { display: flex; gap: 12px; }
+.otr-act-ico { flex: none; margin-top: 3px; color: var(--kb-ink-3); }
+.otr-act-ico.is-good { color: var(--kb-good); }
+.otr-act-ico.is-bad { color: var(--kb-bad); }
+.otr-act-main { flex: 1 1 0; min-width: 0; }
+.otr-act-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--kb-ink-3); }
+.otr-act-time { flex: none; margin-top: 1px; font-size: 12px; white-space: nowrap; color: var(--kb-ink-3); }
+.otr-mbx-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* ── Mailboxes: a mailbox's card ───────────────────────────────── */
+
+/* On a narrow window the Pause / Disconnect buttons drop under the address instead of squeezing it. */
+.otr-mbx .otr-card-h { flex-wrap: wrap; }
+.otr-mbx .otr-card-h > .otr-grow { flex: 1 1 260px; }
+.otr-mbx-email { overflow-wrap: anywhere; }
+
+/* ── Replies ───────────────────────────────────────────────────── */
+
+.otr-reply { padding: 14px 18px; border-radius: var(--kb-r); border: 1px solid var(--kb-glass-edge); background: var(--kb-glass); box-shadow: var(--kb-glass-shadow); }
+.otr-reply-status { margin-left: 8px; vertical-align: middle; }
+.otr-quote { margin: 4px 0 0; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--kb-accent) 45%, transparent); color: var(--kb-ink); overflow-wrap: anywhere; }
+.otr-link--ext { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 640px) { .otr-reply { padding: 12px 14px; } }

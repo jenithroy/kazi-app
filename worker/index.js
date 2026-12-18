@@ -12,6 +12,7 @@ import { handleFindEmails, handleFindWebsite, handleTenderSearch, handleWebSearc
 import { handleKaziChat } from "./lib/kazi.js";
 import { handleWebsiteOrders } from "./lib/websiteOrders.js";
 import { handleBankWebhook } from "./lib/bankWebhook.js";
+import { OUTREACH_CRON, handleOutreachApi, handleUnsubscribe, runOutreachCron } from "./lib/outreach/index.js";
 
 const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024; // Discord webhook file limit (non-boosted server)
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -274,6 +275,20 @@ export default {
       }
     }
 
+    // Outreach: connecting mailboxes, test emails, "Run now" (worker/lib/outreach/index.js). Edit on the Outreach tab is checked inside.
+    if (request.method === "POST" && url.pathname === "/api/outreach") {
+      try {
+        return await handleOutreachApi(request, env);
+      } catch (err) {
+        return errorResponse(err);
+      }
+    }
+
+    // Outreach unsubscribe link: public on purpose (a prospect has no login, and mail apps call it themselves); the signed token is the credential.
+    if ((request.method === "GET" || request.method === "POST") && url.pathname === "/api/outreach/unsubscribe") {
+      return handleUnsubscribe(request, env);
+    }
+
     // Reddit Leads: "Check now" (worker/lib/redditLeads.js)
     if (request.method === "POST" && url.pathname === "/api/reddit-leads/sync") {
       try {
@@ -341,6 +356,11 @@ export default {
   // ctx.waitUntil keeps the Worker alive until the sync finishes instead of
   // the isolate being torn down right after this handler returns.
   async scheduled(event, env, ctx) {
+    // Outreach reads every connected mailbox and sends what is due, once a minute, in a slot of its own for the same reason.
+    if (event.cron === OUTREACH_CRON) {
+      ctx.waitUntil(runOutreachCron(env));
+      return;
+    }
     // The Reddit check has a cron slot of its own (wrangler.jsonc), so it is a separate run with a separate request budget: it can
     // never use up the Meta Ads sync's.
     if (event.cron === REDDIT_CRON) {

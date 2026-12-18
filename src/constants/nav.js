@@ -88,6 +88,11 @@ export const NAV_GROUPS = [
       },
       // No permission of their own: whoever has the Marketing section has them (the posts, the email list and the settings all follow Marketing's view and edit).
       { id: "reddit-leads", to: "/marketing/reddit-leads", label: "Reddit Leads", Icon: Icons.Search, desc: "Posts from people needing a maker", can: section("marketing") },
+      {
+        id: "outreach", to: "/marketing/outreach", label: "Outreach", Icon: Icons.Message, desc: "Personal emails to brands, from your own mailbox",
+        // Outreach is its own permission on top of the Marketing section (migration 0084).
+        can: (profile) => sectionVisible(profile, "marketing") && marketingTabAllowed(profile, "outreach"),
+      },
       { id: "contact-finder", to: "/marketing/contact-finder", label: "Contact Finder", Icon: Icons.Send, desc: "Business emails and social links, found by themselves", can: section("marketing") },
     ],
   },

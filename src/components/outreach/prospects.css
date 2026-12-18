@@ -1,0 +1,136 @@
+/* ═════════════════════════════════════════════════════════════════
+   OUTREACH › PEOPLE: the prospects list, the CSV import, one prospect, do not contact
+
+   What the four screens that deal in people (ProspectsList, ProspectImport, ProspectDetail, SuppressionList) need beyond outreach.css.
+   Every class is `.otr-pr-…`, so none can clash with another Outreach screen's own file. Colours are the page's `--kb-*` tokens, so
+   light, dark and the solid fallback follow. The dialogs of these screens (add a prospect, tag, add to a sequence) are portalled outside
+   `.kb`, where those tokens do not exist: they use only outreach.css's dialog-aware classes and nothing from this file.
+
+   Loaded after outreach.css (OutreachShell imports that one before any screen imports this). Where a rule here has to beat an outreach.css
+   rule of the same weight (a table cell, an input, the `.otr-pre` block) it names both classes, so it wins whatever the order of the files.
+══════════════════════════════════════════════════════════════════ */
+
+/* ── Used by more than one screen ─────────────────────────────── */
+
+/* A message, spinner or empty state inside a card whose table runs edge to edge. */
+.otr-pr-pad { padding: 14px 18px; }
+.otr-pr-text { margin: 0; font-size: 13px; line-height: 1.5; }
+.otr-pr-bad { color: var(--kb-bad); }
+.otr-pr-warn { color: var(--kb-warn); }
+.otr-pr-nowrap { white-space: nowrap; }
+
+/* Text kept on one line that ends in "…" when its column is too narrow. */
+.otr-pr-clip { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otr-pr-clip--wide { max-width: 18rem; }
+
+/* The table at the bottom of a card with nothing under it (no pager): its row highlights are cut to the card's rounded corners. The
+   card itself cannot clip, because the bar of bulk actions sticks inside it and sticking stops under an overflow-hidden parent. */
+.otr-pr-wrap:last-child { border-radius: 0 0 calc(var(--kb-r) - 1px) calc(var(--kb-r) - 1px); }
+
+/* A button that reads as a link (Show email / Hide email). */
+.otr-pr-linkbtn { background: none; border: 0; padding: 0; font-family: inherit; font-size: inherit; cursor: pointer; }
+
+/* On a touch screen the small controls get a finger-sized target (DESIGN.md: 40–44px on coarse pointers, desktop density untouched). */
+@media (pointer: coarse) {
+  .otr-pr-linkbtn, .otr-pr-ext { display: inline-flex; align-items: center; min-height: 40px; }
+  .otr-pr-table .otr-cell-check input { width: 20px; height: 20px; }
+}
+
+/* ── Prospects list ───────────────────────────────────────────── */
+
+/* Search and the two filters share the toolbar's row: the search takes the room, the filters stay compact, and on a phone the filters
+   drop under the search. */
+.otr-pr-find, .otr-pr-pick { display: block; min-width: 0; }
+.otr-pr-find { flex: 2 1 16rem; }
+.otr-pr-pick { flex: 1 1 9rem; max-width: 12rem; }
+
+/* The bar of bulk actions stays in view while a long page of rows scrolls under it, so the actions are never a scroll away. It is opaque,
+   because rows pass behind it. On a phone `position: sticky` does nothing (the page scrolls in the window and `.kmain` clips it, see
+   DESIGN.md), so there the bar simply scrolls with the rows. */
+.otr-bulk.otr-pr-sticky { position: sticky; top: 0; z-index: 4; background: color-mix(in srgb, var(--kb-accent) 9%, var(--kb-surface)); }
+.otr-input.otr-pr-status { width: auto; height: 30px; padding: 0 28px 0 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--kb-ink-2); }
+.otr-pr-push { margin-left: auto; }
+
+.otr-pr-table { min-width: 760px; }
+.otr-pr-tags { max-width: 14rem; }
+.otr-pr-tag { display: inline-block; max-width: 100%; padding: 1px 7px; border-radius: 6px; background: var(--kb-well); color: var(--kb-ink-3); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.otr-table td.otr-pr-none { padding: 40px 14px; text-align: center; color: var(--kb-ink-3); }
+
+/* ── Import ───────────────────────────────────────────────────── */
+
+.otr-pr-filerow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+/* The file input inside the button-looking label is visually hidden, so the label shows the focus ring for it. */
+.otr-pr-file { position: relative; }
+.otr-pr-file:focus-within { outline: 2px solid var(--kb-accent); outline-offset: 2px; }
+.otr-pr-template { margin-left: auto; }
+@media (max-width: 640px) {
+  .otr-pr-template { margin-left: 0; }
+}
+
+.otr-pr-paste { margin-top: 14px; font-size: 13px; color: var(--kb-ink-3); }
+.otr-pr-paste summary { cursor: pointer; color: var(--kb-ink-2); font-weight: 600; }
+.otr-pr-paste textarea { margin-top: 8px; }
+
+/* A table inside a padded card keeps the card's own edge: no extra cell padding at its two ends, and no row highlight. */
+.otr-table.otr-pr-inset th:first-child, .otr-table.otr-pr-inset td:first-child { padding-left: 0; }
+.otr-table.otr-pr-inset th:last-child, .otr-table.otr-pr-inset td:last-child { padding-right: 0; }
+.otr-table.otr-pr-inset tbody tr:hover td { background: transparent; }
+.otr-pr-map { min-width: 560px; }
+.otr-pr-map select { min-width: 13rem; }
+
+.otr-pr-summary { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--kb-ink); font-variant-numeric: tabular-nums; }
+.otr-pr-more { margin-top: 10px; font-size: 12px; color: var(--kb-ink-3); }
+.otr-pr-more summary { cursor: pointer; color: var(--kb-ink-2); font-weight: 600; }
+.otr-pr-skipped { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 12rem; overflow-y: auto; }
+.otr-pr-preview { margin-top: 14px; border: 1px solid var(--kb-line); border-radius: 12px; }
+.otr-pr-preview table { min-width: 560px; }
+
+/* ── One prospect ─────────────────────────────────────────────── */
+
+.otr-pr-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--kb-ink-3); text-decoration: none; }
+.otr-pr-back:hover { color: var(--kb-ink); }
+
+/* Details on the left, sequences and emails on the right; one column once there is no room. */
+.otr-pr-cols { display: grid; gap: 14px; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+.otr-pr-cols > * { min-width: 0; }
+@media (max-width: 960px) {
+  .otr-pr-cols { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A fieldset used only to switch a whole group of fields off at once (nobody without Edit can change them). */
+.otr-pr-lock { margin: 0; padding: 0; border: 0; min-width: 0; }
+.otr-hint.otr-pr-fhint { margin: 0 0 10px; }
+.otr-pr-fieldrow { display: flex; align-items: center; gap: 8px; }
+.otr-pr-fieldkey { flex: 0 0 7rem; min-width: 0; }
+.otr-pr-fieldval { flex: 1 1 0; min-width: 0; }
+@media (max-width: 480px) {
+  .otr-pr-fieldkey { flex-basis: 5.5rem; }
+}
+.otr-pr-sub { margin: 4px 0 0; }
+
+/* The emails, newest first: a round icon (green for something that came in, red for a bounce), what it was and when, who it was between,
+   then the reply's first lines, or the email's text on request, and a link to the thread in Gmail. */
+.otr-pr-timeline { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.otr-pr-event { display: flex; gap: 12px; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.otr-pr-dot { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: 2px; border-radius: 50%; background: var(--kb-well); color: var(--kb-ink-3); }
+.otr-pr-dot.is-in { background: var(--kb-good-bg); color: var(--kb-good); }
+.otr-pr-dot.is-bounce { background: var(--kb-bad-bg); color: var(--kb-bad); }
+.otr-pr-evhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.otr-pr-quote { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--kb-good-fill); color: var(--kb-ink); }
+.otr-pr-evlinks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; }
+.otr-pr-ext { display: inline-flex; align-items: center; gap: 4px; }
+.otr-pre.otr-pr-body { margin: 8px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--kb-well); color: var(--kb-ink); }
+
+/* ── Do not contact ───────────────────────────────────────────── */
+
+.otr-pr-addform { display: grid; gap: 14px 16px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 760px) {
+  .otr-pr-addform { grid-template-columns: minmax(0, 1fr); }
+}
+.otr-pr-searchbox { display: block; max-width: 20rem; }
+@media (max-width: 640px) {
+  .otr-pr-searchbox { max-width: none; }
+}
+.otr-pr-supp { min-width: 640px; }
+.otr-pr-ml { margin-left: 8px; }
+.otr-table td.otr-pr-end { text-align: right; }

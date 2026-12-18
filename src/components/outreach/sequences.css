@@ -1,0 +1,58 @@
+/* ═════════════════════════════════════════════════════════════════
+   OUTREACH › SEQUENCES — only what the sequence list and the sequence editor need beyond outreach.css (everything is `.otr-seq-*`)
+
+   Cards, fields, buttons, tabs, chips and tables are outreach.css's. This file adds the few things those do not cover: the back link, table
+   cells that cut a long name short, the sending-day buttons, the email preview box. Colours are the `--kb-*` tokens only, so light, dark and
+   the solid fallback follow without a rule of their own. Nothing here is drawn inside a dialog.
+
+   A rule on a table cell is written `.otr-table td.…`: outreach.css sets the colour and padding of every `.otr-table td`, and a bare class
+   would lose to it.
+══════════════════════════════════════════════════════════════════ */
+
+/* ── Back link ─────────────────────────────────────────────────── */
+
+.otr-seq-back { display: inline-flex; align-items: center; gap: 4px; width: max-content; max-width: 100%; font-size: 13px; font-weight: 600; color: var(--kb-ink-3); text-decoration: none; }
+.otr-seq-back:hover { color: var(--kb-ink); }
+
+/* ── The two lists (sequences, prospects in a sequence) ────────── */
+
+.otr-seq-clip { overflow: hidden; }                     /* the rounded corners clip a hovered last row */
+.otr-table.otr-seq-list { min-width: 760px; }
+.otr-table.otr-seq-people { min-width: 620px; }
+.otr-table.otr-seq-people td { vertical-align: top; }
+.otr-seq-line { display: block; max-width: 22rem; }     /* with `.otr-trunc`: a long name ends in "…" instead of widening the table */
+.otr-seq-line--narrow { max-width: 16rem; }
+.otr-seq-detail { display: block; max-width: 16rem; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--kb-ink-3); }
+.otr-seq-detail.is-error { color: var(--kb-bad); }
+.otr-table td.otr-seq-quiet { font-size: 11.5px; line-height: 1.45; color: var(--kb-ink-3); }
+.otr-table td.otr-seq-empty { padding: 36px 14px; text-align: center; color: var(--kb-ink-3); }
+.otr-table td.otr-seq-actions { text-align: right; }
+.otr-seq-nowrap { white-space: nowrap; }
+.otr-row.otr-seq-rowbtns { flex-wrap: nowrap; justify-content: flex-end; gap: 2px; }
+.otr-seq-pad { padding: 14px; }
+.otr-check.otr-seq-archived { align-items: center; width: max-content; max-width: 100%; color: var(--kb-ink-3); }
+.otr-check.otr-seq-archived input { margin: 0; }
+
+/* ── The editor ────────────────────────────────────────────────── */
+
+.otr-seq-col { min-width: 0; }                          /* a grid item may not be narrower than its content unless told so */
+.otr-input.otr-seq-wait { width: 7rem; }
+.otr-seq-checks { padding: 10px 14px; border-radius: 12px; background: var(--kb-well); }
+.otr-chips.otr-seq-vars { align-items: center; margin-top: 8px; }
+.otr-row.otr-seq-tools { flex-wrap: nowrap; gap: 2px; }
+.otr-btn.otr-seq-icon { width: 30px; padding: 0; }
+
+/* Sending card. A disabled fieldset switches off every control inside it at once: that is how it is read-only for someone who may not edit. */
+.otr-seq-plain, .otr-seq-days { margin: 0; padding: 0; border: 0; min-width: 0; }
+.otr-seq-plain:disabled .otr-check { cursor: not-allowed; opacity: .7; }
+.otr-seq-days legend { padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--kb-ink); }
+.otr-chip.otr-seq-day { width: 44px; height: 32px; padding: 0; justify-content: center; }
+.otr-chip.otr-seq-day:disabled { opacity: .55; cursor: not-allowed; }
+.otr-seq-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+/* ── Preview: the email as it will arrive ──────────────────────── */
+
+.otr-seq-mail { overflow: hidden; border-radius: 12px; border: 1px solid var(--kb-line-hi); background: var(--kb-surface); }
+.otr-dl.otr-seq-mail-head { grid-template-columns: 4rem minmax(0, 1fr); gap: 4px 8px; padding: 10px 14px; font-size: 12px; border-bottom: 1px solid var(--kb-line); }
+.otr-seq-mail-body { padding: 12px 14px; font-size: 13px; line-height: 1.6; color: var(--kb-ink); }
+.otr-seq-nosubject { font-weight: 400; font-style: italic; color: var(--kb-bad); }
