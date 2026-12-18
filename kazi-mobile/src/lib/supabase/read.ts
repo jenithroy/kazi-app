@@ -168,7 +168,9 @@ export function messageFor(cause: unknown): string {
   if (/Network request failed|fetch|ENOTFOUND|timeout/i.test(raw)) {
     return "Couldn't reach the server. Check your connection and try again.";
   }
-  return 'The server refused this request.';
+  // The database's own reason (a missing column, a row-level-security denial) is what makes a report fixable.
+  const reason = raw.replace(/\s+/g, ' ').trim().slice(0, 140);
+  return reason ? `The server refused this request (${reason}).` : 'The server refused this request.';
 }
 
 /**

@@ -354,7 +354,22 @@ export async function setDocument(
     const [, date, staffId] = composite;
     const personId = await resolvePerson(staffId);
     if (!personId) throw new Error(`set ${name}/${id}: no person for uid ${staffId}`);
-    const row = { ...(await toRow(name, data)), person_id: personId, date };
+    const row: DocumentData = { ...(await toRow(name, data)), person_id: personId, date };
+
+    // A partial merge (clock-out sends only `note` + `hours`) cannot be an upsert on `attendance`:
+    // INSERT .. ON CONFLICT checks NOT NULL on the row being proposed BEFORE it looks for the
+    // conflict, and `status` is NOT NULL with no default, so the whole write is rejected even
+    // though the day's row exists. Update the existing row instead; only insert when there is none.
+    if (name === 'attendance' && options?.merge && row.status == null) {
+      const upd = await sb.from(spec.table).update(row).eq('person_id', personId).eq('date', date).select('id');
+      if (upd.error) throw new Error(`set ${name}/${id}: ${upd.error.message}`);
+      if (upd.data?.length) {
+        logWrite(name, 'save', id);
+        return;
+      }
+      row.status = 'Present';
+    }
+
     const { error } = await sb.from(spec.table).upsert(row, { onConflict: 'person_id,date' });
     if (error) throw new Error(`set ${name}/${id}: ${error.message}`);
     logWrite(name, 'save', id);
