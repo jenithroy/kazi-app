@@ -14,6 +14,9 @@ import { money } from '@/lib/money';
 import { useCalendarPreference } from '@/lib/calendar-preference';
 import { dateText, isoDay } from '@/lib/date-display';
 
+import type { PieceStageId, PieceWork } from '@/data/piece-work/types';
+
+import { PieceWorkCard } from './piece-work-card';
 import { StageTimeline } from './stage-timeline';
 
 export interface OrderDetailProps {
@@ -25,6 +28,9 @@ export interface OrderDetailProps {
   onResume: () => void;
   onEmbellishments: (next: Embellishment[]) => void;
   onAddNote: (body: string) => void;
+  /** Cutting, Stitching and Finishing are paid by the piece: hand a step to a worker, or change the pieces and price of work already handed over. */
+  onHandOverWork: (stage: PieceStageId) => void;
+  onEditWork: (work: PieceWork) => void;
 }
 
 function when(iso: string): string {
@@ -45,6 +51,8 @@ export function OrderDetail({
   onResume,
   onEmbellishments,
   onAddNote,
+  onHandOverWork,
+  onEditWork,
 }: OrderDetailProps) {
   const theme = useTheme();
   // Dates here go through `fmtDate`, which reads the calendar preference.
@@ -170,6 +178,8 @@ export function OrderDetail({
         </Text>
         <StageTimeline stage={order.stage} history={order.stageHistory} />
       </Card>
+
+      <PieceWorkCard order={order} canEdit={canEdit} onHandOver={onHandOverWork} onEdit={onEditWork} />
 
       {order.stage === 'embellishment' || order.embellishments.length > 0 ? (
         <Card elevation="raised" style={styles.section}>

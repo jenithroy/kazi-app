@@ -1,6 +1,7 @@
 import type { AvatarTint } from '@/components/ui/avatar';
 
-export type EmployeeView = 'directory' | 'payroll';
+/** The Employees screen's tabs. "workers" is the people paid per piece (migration 0085): not employees, so it has no records of its own here. */
+export type EmployeeView = 'directory' | 'payroll' | 'workers';
 export type SheetMode = 'add' | 'edit' | null;
 /**
  * A payroll period. `YYYY-MM` for a stored run — `payroll` rows carry an AD

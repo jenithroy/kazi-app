@@ -121,6 +121,9 @@ const SPECS: Record<string, Spec> = {
     table: 'order_assignments',
     cols: { orderId: 'order_id', assignedTo: 'assigned_to', personId: 'person_id' },
   },
+  // Piece-rate workers (migration 0085): who they are, and the work handed to them. Who changed what is stamped by the database.
+  workers: { table: 'workers', cols: { name: 'full_name' } },
+  order_piece_work: { table: 'order_piece_work' },
   samples: { table: 'samples' },
   challans: {
     table: 'challans',

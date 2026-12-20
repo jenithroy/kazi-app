@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '@/auth/auth-context';
 import { useToast } from '@/components/toast/toast-provider';
@@ -31,6 +32,11 @@ import {
   useSetOrderStatus,
   useUpdateOrder,
 } from '@/data/sales/hooks';
+import * as pieceApi from '@/data/piece-work/api';
+import { useHandOver, useRemoveWork, useSaveWorker, useUpdateWork, useWorkers } from '@/data/piece-work/hooks';
+import { pieceKeys } from '@/data/piece-work/keys';
+import { isMissingTable, isPieceStage, needsHandover, stepWord, writeProblem } from '@/data/piece-work/rules';
+import type { PieceStageId, PieceWork, UpdateWorkInput } from '@/data/piece-work/types';
 import { STAGES, STAGE_IDS, nextOrderRef, shipDays, shipLabel, stageById } from '@/data/sales/mock';
 import type { Embellishment, Order, OrderDraft, OrderStatus, OrdersFilter, StageId } from '@/data/sales/types';
 import { groupOf, isArchived, isOpen, priorityOf } from '@/data/sales/utils';
@@ -39,6 +45,7 @@ import { useMoneySignature } from '@/lib/money';
 import { OrderDetail } from './order-detail';
 import { OrderListRow } from './order-list-row';
 import { OrderSheet } from './order-sheet';
+import { PieceWorkSheet, type Handover, type PieceWorkValues } from './piece-work-sheet';
 import { PipelineSummary } from './pipeline-summary';
 import { StageChips } from './stage-chips';
 
@@ -115,6 +122,16 @@ export function Production() {
   const setStatus = useSetOrderStatus();
   const deleteOrder = useDeleteOrder();
   const archiveOrders = useArchiveOrders();
+  // Cutting, Stitching and Finishing & Pressing are paid by the piece: moving an order into one stops to say who is doing it, and the
+  // order menu lists who has each step (the website's piece work, migration 0085).
+  const queryClient = useQueryClient();
+  const workersQuery = useWorkers();
+  const saveWorker = useSaveWorker();
+  const handOver = useHandOver();
+  const updateWork = useUpdateWork();
+  const removeWork = useRemoveWork();
+  const [handover, setHandover] = useState<Handover | null>(null);
+  const handoverKey = useRef(0);
 
   const [filter, setFilter] = useState<OrdersFilter>('all');
   const [sheetMode, setSheetMode] = useState<'new' | 'edit' | null>(null);
@@ -264,6 +281,102 @@ export function Production() {
     });
   };
 
+  const openHandover = (h: Omit<Handover, 'key'>) => {
+    handoverKey.current += 1;
+    setHandover({ ...h, key: handoverKey.current });
+  };
+
+  /**
+   * Moving on from the order menu. Into Cutting, Stitching or Finishing & Pressing it stops first, to say who is doing the step, what each
+   * piece pays and how many are done: the order does not move until that is saved. A step that already has somebody on it (an order
+   * stepped back and moved on again) is not asked twice. The work is looked up fresh, not from what the menu drew a minute ago.
+   */
+  const advanceOrder = async (order: Order) => {
+    const next = STAGE_IDS[STAGE_IDS.indexOf(order.stage) + 1] as StageId | undefined;
+    if (canEdit && next && isPieceStage(next)) {
+      let rows: PieceWork[] | null = null;
+      try {
+        rows = await queryClient.fetchQuery({ queryKey: pieceKeys.work(order.id), queryFn: () => pieceApi.fetchPieceWork(order.id), staleTime: 0 });
+      } catch (err) {
+        // A database without piece work yet (migration 0085 not applied) moves the order as it always did.
+        if (!isMissingTable(err)) {
+          toast.show({ message: `Could not check who has the ${stepWord(next)} on ${order.ref}. Try again.`, tone: 'bad' });
+          return;
+        }
+      }
+      if (rows && needsHandover(rows, next)) {
+        openHandover({ order, stage: next, mode: 'new', work: null, advancing: true, rows });
+        return;
+      }
+    }
+    moveOrder(order, 1);
+  };
+
+  const workOf = (orderId: string) => queryClient.getQueryData<PieceWork[]>(pieceKeys.work(orderId)) ?? [];
+  const handOverWork = (order: Order, stage: PieceStageId) =>
+    openHandover({ order, stage, mode: 'new', work: null, advancing: false, rows: workOf(order.id) });
+  const editWork = (order: Order, work: PieceWork) =>
+    openHandover({ order, stage: work.stage, mode: 'edit', work, advancing: false, rows: workOf(order.id) });
+
+  /**
+   * The sheet's Save. Writes in this order, each only if the one before worked: the new worker (when one was typed), the work, and for the
+   * stop on the way into a step the move itself. If the move fails the work is taken off again, so an order is never left holding a step
+   * it has not reached. Who did it is not written from here: the database stamps it and keeps the log. Resolves to null, or to the words
+   * to show when something was refused.
+   */
+  const submitHandover = async (h: Handover, v: PieceWorkValues): Promise<string | null> => {
+    try {
+      if (h.mode === 'edit' && h.work) {
+        const patch: UpdateWorkInput = {};
+        if (v.rate !== h.work.rate) patch.rate = v.rate;
+        if (v.done !== h.work.done) patch.done = v.done;
+        if (Object.keys(patch).length > 0) await updateWork.mutateAsync({ id: h.work.id, patch });
+        return null;
+      }
+      // The sheet may have been open a while: if somebody else moved the order meanwhile, do not move it again from what it was.
+      const latest = orders?.find((o) => o.id === h.order.id);
+      if (h.advancing && (!latest || latest.stage !== h.order.stage || latest.status !== 'active')) {
+        return `${h.order.ref} has changed since you started. Close this and look at it again.`;
+      }
+
+      let workerId = v.workerId;
+      if (v.newWorker) {
+        // On the list from now on, even if what follows fails; they do the step they were just given.
+        workerId = await saveWorker.mutateAsync({ id: null, name: v.newWorker.name, phone: v.newWorker.phone, stages: [h.stage], notes: '', status: 'active' });
+      }
+      const workId = await handOver.mutateAsync({
+        orderId: h.order.id, stage: h.stage, workerId, rate: v.rate, done: v.done, orderRef: h.order.ref, customer: h.order.customer, orderQty: h.order.qty,
+      });
+
+      if (h.advancing) {
+        const from = h.order.stage;
+        try {
+          await setStage.mutateAsync({ id: h.order.id, stage: h.stage, reverted: false });
+        } catch (err) {
+          await removeWork.mutateAsync(workId).catch(() => undefined);
+          return `${h.order.ref} could not be moved on, so the work was not handed over: ${writeProblem(err)}`;
+        }
+        toast.show({
+          message: `${h.order.ref} → ${stageById(h.stage).label}`,
+          tone: 'ok',
+          action: { label: 'Undo', onPress: () => setStage.mutate({ id: h.order.id, stage: from, reverted: true }) },
+        });
+      }
+      return null;
+    } catch (err) {
+      return writeProblem(err);
+    }
+  };
+
+  const removeHandoverWork = async (_h: Handover, work: PieceWork): Promise<string | null> => {
+    try {
+      await removeWork.mutateAsync(work.id);
+      return null;
+    } catch (err) {
+      return writeProblem(err);
+    }
+  };
+
   const changeStatus = (order: Order, status: OrderStatus, message: string) => {
     const from = order.status;
     setStatus.mutate({ id: order.id, status });
@@ -359,12 +472,14 @@ export function Production() {
         key={shown.id}
         order={shown}
         canEdit={canEdit}
-        onAdvance={() => moveOrder(shown, 1)}
+        onAdvance={() => advanceOrder(shown)}
         onReverse={() => moveOrder(shown, -1)}
         onHold={() => changeStatus(shown, 'on-hold', `${shown.ref} on hold`)}
         onResume={() => changeStatus(shown, 'active', `${shown.ref} resumed`)}
         onEmbellishments={(next: Embellishment[]) => setEmbellishments.mutate({ id: shown.id, embellishments: next })}
         onAddNote={(text) => addOrderNote(shown, text)}
+        onHandOverWork={(stage) => handOverWork(shown, stage)}
+        onEditWork={(work) => editWork(shown, work)}
       />
     </View>
   );
@@ -405,6 +520,14 @@ export function Production() {
           {body}
         </Animated.View>
       ) : null}
+      {/* Opened from the order menu's own content, so it presents above the menu. */}
+      <PieceWorkSheet
+        handover={handover}
+        workers={workersQuery.data ?? []}
+        onSubmit={submitHandover}
+        onRemove={removeHandoverWork}
+        onClose={() => setHandover(null)}
+      />
     </BottomSheet>
   );
 

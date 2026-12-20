@@ -13,20 +13,20 @@ export interface TabsHeaderProps {
 
 const TABS: { id: EmployeeView; label: string; admin?: boolean }[] = [
   { id: 'directory', label: 'Directory' },
+  { id: 'workers', label: 'Workers' },
   { id: 'payroll', label: 'Payroll', admin: true },
 ];
 
 export function TabsHeader({ view, onChange, showPayroll }: TabsHeaderProps) {
   const theme = useTheme();
 
-  // Without Payroll there is only Directory left, and a one-tab switcher is
-  // just a label taking up a row — drop it entirely.
-  if (!showPayroll) return null;
+  // Payroll is for the few who may see salaries; Directory and Workers are for everyone who can open the screen.
+  const tabs = TABS.filter((t) => t.id !== 'payroll' || showPayroll);
 
   return (
     <View style={styles.outer}>
       <View style={[styles.segmented, { backgroundColor: theme.draftWash }]}>
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const on = view === t.id;
           return (
             <Pressable

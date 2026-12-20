@@ -46,6 +46,7 @@ import { PayrollView, type RunPillState } from './payroll-view';
 import type { RecordRowModel } from './record-row';
 import { SalarySlip } from './salary-slip';
 import { TabsHeader } from './tabs-header';
+import { WorkersTab } from './workers-tab';
 
 function blankDraft(): EmployeeDraft {
   return {
@@ -123,6 +124,9 @@ export function EmployeesHR() {
   const toast = useToast();
   const { can, canViewPayroll } = useAuth();
   const canEdit = can('employees-hr');
+  // Workers (paid per piece) are handed work in Production and listed here: whoever may edit either page may add and change them,
+  // which is what the database allows (migration 0085).
+  const canEditWorkers = canEdit || can('order-management');
 
   const employeesQuery = useEmployees();
   const { data: employeeRows } = employeesQuery;
@@ -451,50 +455,54 @@ export function EmployeesHR() {
       <ScreenHeader title="Employees" rightSlot={<HeaderAccount />} />
       <TabsHeader view={view} onChange={setView} showPayroll={canViewPayroll} />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
-        <PermissionNotice section="employees-hr" />
-        {/* Directory and Payroll are alternatives in the same frame — they
-            rise in place rather than travelling. */}
-        <RiseIn viewKey={showDirectory ? 'directory' : 'payroll'}>
-          {showDirectory ? (
-            <DirectoryView
-              activeCount={active.length}
-              netPayrollTotal={npr(netTotal)}
-              rollNote={`${employees.length - active.length} inactive · avg net ${npr(Math.round(netTotal / Math.max(active.length, 1)))}`}
-              runStatusNote={`${latest.label.split(' ')[0]} run ${approvals[latest.key] ? 'approved' : 'open'}`}
-              query={query}
-              onQueryChange={setQuery}
-              filters={filters}
-              activeFilter={filter}
-              onFilterChange={setFilter}
-              people={list.map((p) => ({ id: p.id, name: p.name, role: p.role, code: p.code, initials: p.avatarInitials, tint: p.avatarTint, active: p.active }))}
-              onOpenPerson={openEdit}
-            />
-          ) : (
-            <PayrollView
-              months={months.map((m) => ({ key: m.key, label: m.label, state: m.open ? (approvals[m.key] ? 'approved' : 'draft') : 'paid' }))}
-              activeMonth={month.key}
-              onMonthChange={setMonthKey}
-              runTitle={`Payroll run · ${month.label}`}
-              runPillState={runPillState}
-              runGross={npr(runGross)}
-              runDeductions={`− ${npr(runDed)}`}
-              runNet={npr(runNetTotal)}
-              runMeta={`${runRows.length} staff · ${month.days} working days · pay date ${month.payDate}${estimated > 0 ? ` · ${estimated} worked out, not filed yet` : ''}`}
-              runOpen={runOpen}
-              approveLabel={`Approve run · generate ${runRows.length} slips`}
-              onApprove={approveRun}
-              onExportBankFile={exportBankFile}
-              recordCount={`${runRows.length} · ${month.label}`}
-              records={records}
-              onOpenSlip={openSlip}
-              payNote={`A day's pay is the basic ÷ ${PAY_DIVISOR}. TDS is ${DEFAULT_TDS_PCT}% of the basic and any bonus. From ${NEW_RULES_LABEL} every ${ABSENCES_PER_DAY_CUT} unapproved absences cost a day's pay and lateness costs nothing; before it a late day flagged with the old cut cost a quarter of a day. Overtime counts only when it was approved before the person clocked in. The slips are filed from the website; a figure marked Estimate is worked out here from this month's attendance so far.`}
-            />
-          )}
-        </RiseIn>
-      </ScrollView>
+      {view === 'workers' ? (
+        <WorkersTab canEdit={canEditWorkers} />
+      ) : (
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+          <PermissionNotice section="employees-hr" />
+          {/* Directory and Payroll are alternatives in the same frame — they
+              rise in place rather than travelling. */}
+          <RiseIn viewKey={showDirectory ? 'directory' : 'payroll'}>
+            {showDirectory ? (
+              <DirectoryView
+                activeCount={active.length}
+                netPayrollTotal={npr(netTotal)}
+                rollNote={`${employees.length - active.length} inactive · avg net ${npr(Math.round(netTotal / Math.max(active.length, 1)))}`}
+                runStatusNote={`${latest.label.split(' ')[0]} run ${approvals[latest.key] ? 'approved' : 'open'}`}
+                query={query}
+                onQueryChange={setQuery}
+                filters={filters}
+                activeFilter={filter}
+                onFilterChange={setFilter}
+                people={list.map((p) => ({ id: p.id, name: p.name, role: p.role, code: p.code, initials: p.avatarInitials, tint: p.avatarTint, active: p.active }))}
+                onOpenPerson={openEdit}
+              />
+            ) : (
+              <PayrollView
+                months={months.map((m) => ({ key: m.key, label: m.label, state: m.open ? (approvals[m.key] ? 'approved' : 'draft') : 'paid' }))}
+                activeMonth={month.key}
+                onMonthChange={setMonthKey}
+                runTitle={`Payroll run · ${month.label}`}
+                runPillState={runPillState}
+                runGross={npr(runGross)}
+                runDeductions={`− ${npr(runDed)}`}
+                runNet={npr(runNetTotal)}
+                runMeta={`${runRows.length} staff · ${month.days} working days · pay date ${month.payDate}${estimated > 0 ? ` · ${estimated} worked out, not filed yet` : ''}`}
+                runOpen={runOpen}
+                approveLabel={`Approve run · generate ${runRows.length} slips`}
+                onApprove={approveRun}
+                onExportBankFile={exportBankFile}
+                recordCount={`${runRows.length} · ${month.label}`}
+                records={records}
+                onOpenSlip={openSlip}
+                payNote={`A day's pay is the basic ÷ ${PAY_DIVISOR}. TDS is ${DEFAULT_TDS_PCT}% of the basic and any bonus. From ${NEW_RULES_LABEL} every ${ABSENCES_PER_DAY_CUT} unapproved absences cost a day's pay and lateness costs nothing; before it a late day flagged with the old cut cost a quarter of a day. Overtime counts only when it was approved before the person clocked in. The slips are filed from the website; a figure marked Estimate is worked out here from this month's attendance so far.`}
+              />
+            )}
+          </RiseIn>
+        </ScrollView>
+      )}
 
-      {showDirectory && canEdit ? (
+      {view !== 'workers' && showDirectory && canEdit ? (
         <Pressable
           onPress={openAdd}
           style={[styles.fab, { backgroundColor: theme.accent, boxShadow: theme.scheme === 'light' ? '0 12px 26px -12px rgba(20,122,87,0.95)' : undefined }]}

@@ -116,6 +116,9 @@ const WRITE_TARGETS: Record<string, [section: string, target: string]> = {
   orders: ['production', 'Order'],
   order_costs: ['production', 'Order costing'],
   order_assignments: ['production', 'Dispatch assignment'],
+  // Piece-rate workers (migration 0085), as the website logs them.
+  workers: ['employees', 'Worker'],
+  order_piece_work: ['production', 'Piece work'],
   samples: ['production', 'Sample'],
   production: ['production', 'Production batch'],
   processes: ['production', 'Process'],
