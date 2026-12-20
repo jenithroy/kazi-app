@@ -1,0 +1,86 @@
+/* ══════════════════════════════════════════════════════════════════
+   PIECE WORK — in the order card (the section under the stage dots) and the card that hands a step to a worker
+   (everything is `.pw-*`; the colours are the `--pr-*` pairs production-dialogs.css gives every `.pr-dlg`, so a tag,
+   a bar and a warning agree with the rest of the card in both themes)
+══════════════════════════════════════════════════════════════════ */
+
+/* ── The section ─────────────────────────────────────────────────── */
+
+.pw { display: grid; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--pr-well); min-width: 0; }
+.pw--empty { background: var(--pr-warn-bg); }
+.pw--empty .pw-none { color: var(--pr-warn); }
+
+.pw-h { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.pw-t { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; color: var(--ink); }
+.pw-pay { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pw-bar { height: 6px; border-radius: 999px; background: var(--pr-track); overflow: hidden; }
+.pw-bar > i { display: block; height: 100%; width: var(--p, 0%); border-radius: inherit; background: var(--pr-good); transition: width .3s ease; }
+
+.pw-none { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
+.pw-retry { justify-self: start; }
+
+.pw-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.pw-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; align-items: center;
+  padding: 9px 0; border-top: 1px solid var(--line); min-width: 0;
+}
+.pw-row:first-child { border-top: 0; padding-top: 0; }
+.pw-who { min-width: 0; display: grid; gap: 1px; }
+.pw-name { font-size: 13.5px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.pw-meta { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pw-nums { display: grid; gap: 1px; text-align: right; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pw-nums b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.pw-amt { font-size: 12px; color: var(--ink-3); }
+.pw-edit { justify-self: end; }
+.pw-by { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.35; color: var(--ink-3); }
+
+.pw-add { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+
+/* who changed what */
+.pw-log { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); min-width: 0; }
+.pw-log-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pw-log-h h4 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.pw-log ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pw-log li { display: grid; gap: 1px; padding-left: 10px; border-left: 2px solid var(--pr-track); min-width: 0; }
+.pw-log li.is-good { border-left-color: var(--pr-good); }
+.pw-log li.is-warn { border-left-color: var(--pr-warn); }
+.pw-log li.is-bad  { border-left-color: var(--pr-bad); }
+.pw-log-t { font-size: 12.5px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
+.pw-log-b { font-size: 11.5px; color: var(--ink-3); }
+
+/* ── The hand-over card ──────────────────────────────────────────── */
+
+.pw-intro { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.pw-new { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.pw-swap { justify-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; }
+
+.pw-earn {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; margin: 14px 0 0; padding: 10px 12px;
+  border-radius: 12px; background: var(--pr-good-bg); color: var(--pr-good);
+}
+.pw-earn dt { font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.pw-earn dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pw-earn .pw-earn-sum { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.pw-earn.is-off { background: var(--pr-well); color: var(--ink-3); }
+
+.pw-ask { flex: 1 1 220px; margin: 0 auto 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.pw-ask b { font-weight: 600; color: var(--ink); }
+.primary-button.pw-danger { background: #a8442c; }
+.primary-button.pw-danger:hover:not(:disabled) { filter: brightness(.9); }
+
+.pw-dlg input[aria-invalid="true"] { border-color: #b42318; }
+
+@media (max-width: 640px) {
+  .pw-new { grid-template-columns: minmax(0, 1fr); }
+  .pw-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pw-edit { grid-column: 2; grid-row: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-bar > i { transition: none; }
+}
+
+/* the order card's Details pane: what the piece work has cost, a line a step */
+.pw-facts { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.pw-facts b { font-weight: 600; }

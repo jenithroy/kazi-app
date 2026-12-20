@@ -12,11 +12,13 @@ import { useCurrency } from "../../context/CurrencyContext";
 import { regionLabel } from "../../utils/region";
 import NotesSection from "./NotesSection";
 import StageHistory from "./StageHistory";
+import PieceWorkSection from "./PieceWorkSection";
 import WebOrderPanel from "./WebOrderPanel";
 import { WebGlobe } from "./WebMark";
 import { isWebsiteOrder } from "../../lib/webOrders";
+import { PIECE_STAGES, isPieceStage, nprText, stepSummary, totalPay } from "../../lib/pieceWork";
 import {
-  EMBELLISHMENT_TYPES, LAST_STAGE, PRIORITY_LABEL, STAGES, dueInfo, isArchived, isOpen, nextStageOf, orderPnl, priorityOf, stageIndex,
+  EMBELLISHMENT_TYPES, LAST_STAGE, PRIORITY_LABEL, STAGES, dueInfo, isArchived, isOpen, nextStageOf, orderPnl, priorityOf, stageIndex, stageShort,
 } from "../../lib/production";
 
 function Fact({ label, children, wide }) {
@@ -37,12 +39,17 @@ function Fact({ label, children, wide }) {
  * It only draws and asks. Every change goes back to the page through the `on…` callbacks, which
  * resolve to `{ ok, message }` where the card needs to know how it went.
  *
+ * Cutting, Stitching and Finishing & Pressing are paid by the piece: when one of those dots is pressed (or the order is at one) the Progress
+ * pane shows who has the step, the pieces done out of the order's quantity and who changed what (PieceWorkSection; `piece` is
+ * usePieceWork(order.id), and `onHandOver` / `onEditWork` open the page's card for it). The Details pane adds what the piece work has cost.
+ *
  * An order a customer placed on the website says so in the card's header ("Website order") and has a "From the website" section at the top of
  * its Details pane (WebOrderPanel: who they are, what they sent, the files). On a phone it opens on the Details tab, where that is.
  */
 export default function OrderCard({
-  order, today, canEdit, canArchive, canDeductStock, stockState, costs, labourRatePerUnit, invoice, busy, error, profile,
+  order, today, canEdit, canArchive, canDeductStock, stockState, costs, labourRatePerUnit, invoice, busy, error, profile, piece,
   onClose, onAdvance, onReverse, onStatus, onEdit, onDelete, onArchive, onMaterials, onInvoice, onReschedule, onEmbellishments, onNotesChanged,
+  onHandOver, onEditWork,
 }) {
   const uid = useId();
   const { fmt } = useCurrency();
@@ -232,6 +239,13 @@ export default function OrderCard({
 
           <StageHistory key={shown} order={order} stage={shown} today={today} />
 
+          {isPieceStage(shown) && (
+            <PieceWorkSection
+              key={`piece-${shown}`} order={order} stage={shown} piece={piece} canEdit={canEdit}
+              atStage={open && order.stage === shown} onHandOver={onHandOver} onEdit={onEditWork}
+            />
+          )}
+
           {showEmb && (
             <section className="pr-emb" aria-label="Embellishment">
               <h3 className="pr-h">Embellishment</h3>
@@ -268,6 +282,16 @@ export default function OrderCard({
             <Fact label="Quantity">{qty.toLocaleString()} pcs</Fact>
             <Fact label="Price per piece">{order.pricePerPcNPR ? money(order.pricePerPcNPR) : "—"}</Fact>
             <Fact label="Order value">{order.totalValueNPR ? money(order.totalValueNPR) : "—"}</Fact>
+            {piece?.rows?.length > 0 && (
+              <Fact label="Piece work" wide>
+                <span className="pw-facts">
+                  {PIECE_STAGES.map((s) => ({ s, sum: stepSummary(piece.rows, s, qty) })).filter(({ sum }) => sum.workers > 0).map(({ s, sum }) => (
+                    <span key={s}>{stageShort(s)}: {sum.done.toLocaleString()}{sum.total > 0 ? ` of ${sum.total.toLocaleString()}` : ""} · {nprText(sum.pay)}</span>
+                  ))}
+                  <b>{nprText(totalPay(piece.rows))} in all</b>
+                </span>
+              </Fact>
+            )}
             <Fact label="Fabric">{order.fabricType || "—"}</Fact>
             <Fact label="Colorway">{order.colorway || "—"}</Fact>
             <Fact label="Assigned to">

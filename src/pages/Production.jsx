@@ -17,6 +17,10 @@
  * An order opens in a card (OrderCard) where it is moved on, held, edited and annotated. The sums
  * live in lib/production.js, the reading in hooks/useProductionData.js; this file keeps what is
  * selected and does every write (the same writes the old page did, in the same order).
+ *
+ * Cutting, Stitching and Finishing & Pressing are paid by the piece. Moving an order into one of them stops first, from the list or the
+ * card, to say who is doing it, what each piece pays and how many are done (PieceWorkDialog), and the card shows who has the step and
+ * who changed what (lib/pieceWork.js has the rules, lib/pieceWorkWrites.js the writes; the workers themselves are on the Employees page).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getFunctions, httpsCallable } from "firebase/functions";
@@ -47,12 +51,16 @@ import OrderFormDialog, { emptyInvFields } from "../components/production/OrderF
 import InvoiceDialog from "../components/production/InvoiceDialog";
 import { useTechPack } from "../components/techpack/TechPackProvider";
 import { ARCHIVED, DONE, orderFilters } from "../components/production/filters";
+import PieceWorkDialog from "../components/production/PieceWorkDialog";
 import useProductionData from "../hooks/useProductionData";
+import usePieceWork from "../hooks/usePieceWork";
 import useWebOrderSeen from "../hooks/useWebOrderSeen";
 import {
   LAST_STAGE, MATERIALS_STAGE, STAGES, STAGES_AWAITING_STOCK_DEDUCTION, attention, dueIn30, glance, inMonth,
-  invoiceOf, isOpen, nextInvoiceNumber, nextOrderNumber, pipelineCounts, selectOrders, stageIndex,
+  invoiceOf, isOpen, nextInvoiceNumber, nextOrderNumber, nextStageOf, pipelineCounts, selectOrders, stageIndex,
 } from "../lib/production";
+import { isPieceStage, needsHandover } from "../lib/pieceWork";
+import { createWorker, fetchPieceWork, handOver, isMissing, removeWork, updateWork } from "../lib/pieceWorkWrites";
 import { bySource, isUnseenWebsite, isWebsiteOrder, sourceCounts } from "../lib/webOrders";
 import "../components/production/production.css";
 import "../components/production/production-dialogs.css";
@@ -125,6 +133,11 @@ export default function Production() {
   /* ── dialogs, and what is being done ───────────────────── */
 
   const [cardId, setCardId] = useState(null);
+  // Who has each step of the open order, at what price a piece, and the log of who changed what (Cutting, Stitching and Finishing &
+  // Pressing are paid by the piece: migration 0085). `handover` is the card that hands a step to a worker or updates the pieces:
+  // { order, stage, mode: "new" | "edit", work, advancing, rows }; `advancing` is the stop on the way into one of those three steps.
+  const piece = usePieceWork(cardId);
+  const [handover, setHandover] = useState(null);
   const [form, setForm] = useState(null);              // { order: the one being edited or null, back: reopen its card after }
   const [invoiceFor, setInvoiceFor] = useState(null);
   const [materials, setMaterials] = useState(null);    // { order, advancing }
@@ -330,10 +343,35 @@ export default function Production() {
     if (ok && to) say({ text: `${order.orderId}: ${order.stage} → ${to}`, undo: () => undoMove(order.id, to) });
   }
 
-  // Coming out of Quality Check is when materials leave stock: ask which ones were used before the
-  // order moves on. Orders whose materials were already deducted, and people without inventory
-  // access, go straight through.
-  function advance(order) {
+  // Moving on is stopped twice, for two different reasons:
+  //  - Into Cutting, Stitching or Finishing & Pressing (paid by the piece): say who is doing the step, what each piece pays and how
+  //    many are done, before the order moves. A step that already has somebody on it (an order stepped back and moved on again) is
+  //    not asked twice. Looked up fresh, not from the card, because the move can be made from the list with no card open.
+  //  - Coming out of Quality Check is when materials leave stock: ask which ones were used. Orders whose materials were already
+  //    deducted, and people without inventory access, go straight through.
+  async function advance(order) {
+    const into = nextStageOf(order.stage);
+    if (canEdit && isPieceStage(into)) {
+      let rows = null;
+      working(order.id, true);
+      try {
+        rows = await fetchPieceWork(order.id);
+      } catch (err) {
+        // A database that does not have piece work yet (migration 0085 not applied) moves the order as it always did.
+        if (!isMissing(err)) {
+          console.error("Could not check the piece work:", err);
+          setActionError(`Could not check who has ${into} on ${order.orderId}. ${err?.message || "Check your connection and try again."}`);
+          return undefined;
+        }
+      } finally {
+        working(order.id, false);
+      }
+      if (rows && needsHandover(rows, into)) {
+        setActionError("");
+        setHandover({ order, stage: into, mode: "new", work: null, advancing: true, rows });
+        return undefined;
+      }
+    }
     if (canDeductStock && order.stage === MATERIALS_STAGE && !data.deductedRefs.has(orderRefOf(order))) {
       setMaterials({ order, advancing: true });
       return undefined;
@@ -410,6 +448,74 @@ export default function Production() {
       }
     },
   });
+
+  /* ── piece work: the three steps that are paid by the piece ─ */
+
+  const openHandOver = (stage) => {
+    if (!cardOrder) return;
+    setActionError("");
+    setHandover({ order: cardOrder, stage, mode: "new", work: null, advancing: false, rows: piece.rows });
+  };
+  const openEditWork = (work) => {
+    if (!cardOrder) return;
+    setActionError("");
+    setHandover({ order: cardOrder, stage: work.stage, mode: "edit", work, advancing: false, rows: piece.rows });
+  };
+
+  /**
+   * The hand-over card's Save. `values`: { workerId, newWorker: { name, phone } | null, ratePerPiece, piecesDone }. Resolves { ok, message }.
+   * Writes in this order, each only if the one before worked: the new worker (when one was typed), the work, and for the stop on the
+   * way into a step the move itself. If the move fails the work is taken off again, so an order is never left holding a step it has not
+   * reached. Who did it is not written from here: the database stamps it and keeps the log.
+   */
+  async function submitPieceWork(values) {
+    const { order, stage, mode, work, advancing } = handover;
+    if (mode === "edit") {
+      const res = await updateWork(work, values);
+      if (res.ok) await piece.reload();
+      return res;
+    }
+    // The card may have been open a while: if somebody else moved the order meanwhile, moving it from what it was then would write a stale history.
+    const latest = ordersRef.current.find((o) => o.id === order.id);
+    if (advancing && (!latest || latest.stage !== order.stage || latest.status === "On Hold")) {
+      const now = latest ? `${latest.stage}${latest.status === "On Hold" ? ", on hold" : ""}` : "gone";
+      return { ok: false, message: `${order.orderId} has changed since you started (it is now ${now}). Close this and look at it again.` };
+    }
+
+    let workerId = values.workerId;
+    if (values.newWorker) {
+      const made = await createWorker({ name: values.newWorker.name, phone: values.newWorker.phone, stages: [stage], notes: "", status: "Active" });
+      if (!made.ok) return made;
+      workerId = made.row.id;
+      data.addWorker(made.row);                  // on the list from now on, even if what follows fails
+    }
+    const given = await handOver({ orderId: order.id, stage, workerId, ratePerPiece: values.ratePerPiece, piecesDone: values.piecesDone });
+    if (!given.ok) return given;
+
+    if (advancing) {
+      working(order.id, true);
+      let to = null;
+      try {
+        to = await performAdvance(latest);
+      } catch (err) {
+        console.error("Could not move the order on after handing the work over:", err);
+        const undone = given.row ? await removeWork(given.row) : { ok: false };
+        const what = undone.ok ? "so the work was not handed over" : "but the work was handed over";
+        return { ok: false, message: `${order.orderId} could not be moved on, ${what}: ${err?.message || "check your connection and try again"}.` };
+      } finally {
+        working(order.id, false);
+      }
+      if (to) say({ text: `${order.orderId}: ${order.stage} → ${to}`, undo: () => undoMove(order.id, to) });
+    }
+    await piece.reload();
+    return { ok: true };
+  }
+
+  async function removePieceWork(work) {
+    const res = await removeWork(work);
+    if (res.ok) await piece.reload();
+    return res;
+  }
 
   /* ── putting finished orders away ──────────────────────── */
 
@@ -722,6 +828,9 @@ export default function Production() {
           busy={busy.has(cardOrder.id)}
           error={actionError}
           profile={profile}
+          piece={piece}
+          onHandOver={openHandOver}
+          onEditWork={openEditWork}
           onClose={closeCard}
           onAdvance={advance}
           onReverse={stepBack}
@@ -785,6 +894,22 @@ export default function Production() {
             // a deduction is in the stock ledger now: read it back, or the order keeps saying "not deducted"
             if (deducted || !advancing) await reload();
           }}
+        />
+      )}
+
+      {handover && canEdit && (
+        <PieceWorkDialog
+          order={handover.order}
+          stage={handover.stage}
+          mode={handover.mode}
+          work={handover.work}
+          rows={handover.rows}
+          workers={data.workers}
+          advancing={handover.advancing}
+          canAddWorker
+          onSubmit={submitPieceWork}
+          onRemove={handover.mode === "edit" ? removePieceWork : undefined}
+          onClose={() => setHandover(null)}
         />
       )}
 

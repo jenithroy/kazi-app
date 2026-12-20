@@ -13,11 +13,11 @@ const TABLE_NAMES = {
   content_calendar: "Calendar entry", content_posts: "Content post", counters: "Number counter", customers: "Customer",
   expenses: "Expense", inventory_items: "Stock item", invoices: "Invoice", journal_entries: "Journal entry", lead_emails: "Lead email",
   line_items: "Line item", meta_leads: "Ad lead", messages: "Message", order_assignments: "Dispatch assignment", order_costs: "Order costing",
-  order_notes: "Order note", order_stage_history: "Order stage", orders: "Order", overtime_approvals: "Overtime approval",
+  order_notes: "Order note", order_piece_work: "Piece work", order_stage_history: "Order stage", orders: "Order", overtime_approvals: "Overtime approval",
   overtime_requests: "Overtime request", patterns: "Pattern", payments: "Payment", payroll: "Payroll", people: "Employee",
   person_permission_overrides: "Personal permission", position_finance_tabs: "Finance tab permission", position_permissions: "Role permission",
   positions: "Role", product_costs: "Product cost", production_batches: "Production batch", purchases: "Purchase", quotations: "Quotation",
-  sections: "Page", stock_movements: "Stock movement", tasks: "Task", vat_bills: "VAT bill",
+  sections: "Page", stock_movements: "Stock movement", tasks: "Task", vat_bills: "VAT bill", workers: "Worker",
 };
 
 const words = (s) => String(s || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

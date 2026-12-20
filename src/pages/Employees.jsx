@@ -9,6 +9,9 @@
  *             "missing" switches. A row opens that person's card (details, pay and bank, working hours); a salary slip is one
  *             press on the row
  *
+ * Under the people is a pane of its own for the workers, who are paid per piece and do not sign in (components/employees/WorkersSection.jsx):
+ * the page is taller than the window then, and scrolls.
+ *
  * The old page had three tabs (Directory, Org Chart, Payroll) and a 15-column table. The org chart is gone: nobody has a manager
  * set, so it drew every person as a root. "Reports to" stays on the card. Payroll is a page of its own (pages/Payroll.jsx) and is
  * still reached as /employees?tab=payroll; `Employees` at the bottom decides which of the two to draw.
@@ -19,7 +22,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { financeTabAllowed, sectionCanEdit } from "../utils/permissions";
+import { financeTabAllowed, sectionCanEdit, sectionVisible } from "../utils/permissions";
 import { kathmanduDate } from "../utils/date";
 import useMedia from "../hooks/useMedia";
 import useUrlTab from "../hooks/useUrlTab";
@@ -31,6 +34,7 @@ import useFilters from "../components/filters/useFilters";
 import useEmployeesData from "../hooks/useEmployeesData";
 import PeoplePane from "../components/employees/PeoplePane";
 import PersonCard from "../components/employees/PersonCard";
+import WorkersSection from "../components/employees/WorkersSection";
 import { CrewTile, HoursTile, PayTile, PeopleTile } from "../components/employees/Tiles";
 import { personName, useStrip } from "../components/employees/parts";
 import { countPeople, filterPeople, orderPeople, seesPrivate, summarise } from "../lib/employees";
@@ -44,6 +48,10 @@ function EmployeesPage() {
   const phone = useMedia("(max-width: 768px)");
   const canEdit = sectionCanEdit(profile, "employees");
   const canViewPayroll = financeTabAllowed(profile, "payroll");
+  // Workers are handed work in Production and listed here: whoever may edit either page (or Orders) may add and change them, which is
+  // what the database allows (migration 0085). Their piece work is read through Production or Orders.
+  const canEditWorkers = canEdit || sectionCanEdit(profile, "production") || sectionCanEdit(profile, "orders");
+  const canSeeWork = sectionVisible(profile, "production") || sectionVisible(profile, "orders");
   const pay = seesPrivate(profile, null);                 // pay and bank figures are only in the directory for tier 2 and above
   const { rows, positions, positionsFailed, state, stale, reload, patch, drop } = useEmployeesData();
   const ready = state === "ready";
@@ -270,6 +278,7 @@ function EmployeesPage() {
             onOpen={openCard} onSlip={openSlip} activeId={openId || undefined} loading={loading}
             strip={strip} onStripClose={clearStrip}
           />
+          <WorkersSection canEdit={canEditWorkers} canSeeWork={canSeeWork} />
         </BentoGrid>
       )}
 

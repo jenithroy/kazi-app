@@ -13,18 +13,27 @@
 
 /* ── The grid ─────────────────────────────────────────────────── */
 
-.kb-grid.kb-grid--employees { grid-template-rows: clamp(84px, 10.5vh, 96px) minmax(0, 1fr); grid-template-areas:
-  "ppl  ppl  ppl  pay  pay  pay  hrs  hrs  hrs  crew crew crew"
-  "list list list list list list list list list list list list"; }
+/* Under the people is the workers' pane, so the page is taller than the window and scrolls (as it always has on a phone). The people keep
+   a pane about the height of the window, so what they were is unchanged on a first look; the workers' row is as tall as its rows, up to a limit. */
+.kb.em-page { flex: 0 0 auto; }
+.kb-grid.kb-grid--employees {
+  flex: 0 0 auto;
+  grid-template-rows: clamp(84px, 10.5vh, 96px) max(380px, calc(100vh - var(--kn-h) - 216px)) auto;
+  grid-template-areas:
+    "ppl     ppl     ppl     pay     pay     pay     hrs     hrs     hrs     crew    crew    crew"
+    "list    list    list    list    list    list    list    list    list    list    list    list"
+    "workers workers workers workers workers workers workers workers workers workers workers workers";
+}
 
 /* Tablet: six columns; the tiles in two rows of two, and a page tall enough for the list. */
 @media (max-width: 1023px) {
   .kb-grid.kb-grid--employees {
-    grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 84px 84px minmax(0, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 84px 84px max(380px, calc(100vh - var(--kn-h) - 330px)) auto;
     grid-template-areas:
-      "ppl  ppl  ppl  pay  pay  pay"
-      "hrs  hrs  hrs  crew crew crew"
-      "list list list list list list";
+      "ppl     ppl     ppl     pay     pay     pay"
+      "hrs     hrs     hrs     crew    crew    crew"
+      "list    list    list    list    list    list"
+      "workers workers workers workers workers workers";
   }
 }
 
@@ -33,7 +42,7 @@
   .kb.em-page { min-height: 0; }
   .kb-grid.kb-grid--employees {
     grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto;
-    grid-template-areas: "ppl pay" "hrs crew" "list list";
+    grid-template-areas: "ppl pay" "hrs crew" "list list" "workers workers";
   }
 }
 
@@ -86,6 +95,18 @@
 .kb-btn.em-slipbtn { height: 28px; padding: 0 10px; gap: 5px; font-size: 12px; }
 @media (pointer: coarse) { .kb-btn.em-slipbtn { height: 40px; padding: 0 14px; } }
 
+/* ── The workers' pane ──────────────────────────────────────────── */
+
+.em-workers .em-note--lead { max-width: 78ch; padding-top: 0; }
+.em-tools .em-tools-add { margin-left: auto; }
+.em-retry { display: flex; justify-content: center; padding: 0 16px 24px; }
+/* This pane sits in an `auto` row, so it is as tall as what is in it. A tile is a size container (what it shows follows the room it is given), and
+   a size container has no height of its own to give a row: it is made an inline-size one here, as every tile is on a phone, so its rows count.
+   The rows scroll inside it past a limit, so a long list of workers does not push the page's end out of reach. */
+.kb-tile.em-workers { container-type: inline-size; min-height: 240px; }
+.kb-tile.em-workers > .kb-main, .em-workers .dt { flex: 0 0 auto; }
+.em-workers .dt-body { flex: 0 1 auto; max-height: 460px; }
+
 .em-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 /* ── The strip under the list: what just happened ─────────────── */
@@ -130,6 +151,16 @@
 
 .ec-fig.em-none { font-size: 18px; font-weight: 500; letter-spacing: 0; color: var(--ink-3); }
 .ec-note.em-warn { color: var(--ec-warn); }
+
+/* a worker's work on record, in the card's side pane: an order and step to a line, then what it came to */
+.em-work-list { list-style: none; margin: 0; padding: 0; display: grid; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.em-work-list li { display: grid; gap: 1px; padding: 7px 0; border-top: 1px solid var(--line); }
+.em-work-list li:first-child { border-top: 0; padding-top: 0; }
+.em-work-o { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.em-work-s { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.em-work-s b { font-weight: 600; color: var(--ink); }
+.em-work-total { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.em-work-total b { font-weight: 600; color: var(--ink); }
 
 /* the days a person works: seven pills, on or off */
 .em-days { display: flex; flex-wrap: wrap; gap: 6px; }

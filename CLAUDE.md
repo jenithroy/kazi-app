@@ -11,3 +11,11 @@ Both the website's and the mobile app's Changelog show every commit and filter t
 - **Website** (`src/`, `worker/`, website files under `supabase/`): `feat(web): ...`, `fix(web): ...`, `chore(web): ...`.
 - **Both** (one change touching both apps): split it into two commits, one per scope. If that is not practical, use `(mobile)` when the change is for the phone, since only those commits show in the Changelog.
 - Never leave out the scope on a mobile or website commit. A commit without it is hard to tell apart in the history.
+
+## The live database
+
+- The connection to the live Supabase database is saved in `mentions/supabase.txt` (gitignored: it holds the password). Never commit it, print it, or put it in a message, a document, a commit or a memory note. If the file is missing, ask the owner for the connection string; do not look for one elsewhere.
+- Use `node scripts/live-db.cjs` for anything that touches the live database. It reads that file and keeps the password out of its output:
+  - `query "select ..."` runs read-only.
+  - `sql <file.sql>` is a dry run: it runs the file in a transaction and rolls it back. `sql <file.sql> --apply` commits. `--check "select ..."` looks at the result before the rollback.
+- Apply a migration only when the user has asked for it: by hand, one file at a time, dry run first, then check the result. Never run `scripts/migrate.cjs` (its record of applied migrations is out of date).

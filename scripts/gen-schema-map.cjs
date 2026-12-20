@@ -53,6 +53,8 @@ const COLLECTIONS = {
   messages:           { view: 'fs_messages',           table: 'messages' },
   order_assignments:  { view: 'fs_order_assignments',  table: 'order_assignments' },
   order_costs:        { view: 'fs_order_costs',        table: 'order_costs' },
+  order_piece_log:    { view: 'fs_order_piece_log',    table: 'order_piece_log' },
+  order_piece_work:   { view: 'fs_order_piece_work',   table: 'order_piece_work' },
   orders:             { view: 'fs_orders',             table: 'orders' },
   patterns:           { view: 'fs_patterns',           table: 'patterns' },
   payments:           { view: 'fs_payments',           table: 'payments' },
@@ -95,6 +97,7 @@ const COLLECTIONS = {
   user_points:        { view: 'fs_user_points',        table: 'user_points' },
   users:              { view: 'fs_users',              table: 'people' },
   vat_bills:          { view: 'fs_vat_bills',          table: 'vat_bills' },
+  workers:            { view: 'fs_workers',            table: 'workers' },
 };
 
 /**

@@ -97,6 +97,10 @@ const WRITE_TARGETS = {
   orders:            ["production",      "Order"],
   order_costs:       ["production",      "Order costing"],
   order_assignments: ["production",      "Dispatch assignment"],
+  // Piece-rate workers (migration 0085): the people on the Employees page, and the pieces they are handed in an order card.
+  // The database also keeps a record of its own for piece work (order_piece_log), which says who changed which number.
+  workers:           ["employees",       "Worker"],
+  order_piece_work:  ["production",      "Piece work"],
   samples:           ["production",      "Sample"],
   production:        ["production",      "Production batch"],
   processes:         ["production",      "Process"],

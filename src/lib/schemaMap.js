@@ -937,6 +937,84 @@ export const SCHEMA_MAP = {
       "updated_at"
     ]
   },
+  "order_piece_log": {
+    "view": "fs_order_piece_log",
+    "table": "order_piece_log",
+    "fields": {
+      "id": "id",
+      "at": "at",
+      "orderId": "order_id",
+      "orderNo": "order_no",
+      "stage": "stage",
+      "pieceWorkId": "piece_work_id",
+      "workerId": "worker_id",
+      "workerName": "worker_name",
+      "kind": "kind",
+      "piecesBefore": "pieces_before",
+      "piecesAfter": "pieces_after",
+      "rateBefore": "rate_before",
+      "rateAfter": "rate_after",
+      "personId": "person_id",
+      "personName": "person_name",
+      "via": "via"
+    },
+    "derived": [],
+    "columns": [
+      "at",
+      "id",
+      "kind",
+      "order_id",
+      "order_no",
+      "person_id",
+      "person_name",
+      "piece_work_id",
+      "pieces_after",
+      "pieces_before",
+      "rate_after",
+      "rate_before",
+      "stage",
+      "via",
+      "worker_id",
+      "worker_name"
+    ]
+  },
+  "order_piece_work": {
+    "view": "fs_order_piece_work",
+    "table": "order_piece_work",
+    "fields": {
+      "id": "id",
+      "orderId": "order_id",
+      "stage": "stage",
+      "workerId": "worker_id",
+      "ratePerPiece": "rate_per_piece",
+      "piecesDone": "pieces_done",
+      "createdBy": "created_by_name",
+      "updatedBy": "updated_by_name",
+      "createdAt": "created_at",
+      "updatedAt": "updated_at"
+    },
+    "derived": [
+      "orderNo",
+      "customerName",
+      "styleName",
+      "orderQuantity",
+      "workerName"
+    ],
+    "columns": [
+      "created_at",
+      "created_by",
+      "created_by_name",
+      "id",
+      "order_id",
+      "pieces_done",
+      "rate_per_piece",
+      "stage",
+      "updated_at",
+      "updated_by",
+      "updated_by_name",
+      "worker_id"
+    ]
+  },
   "orders": {
     "view": "fs_orders",
     "table": "orders",
@@ -1786,6 +1864,37 @@ export const SCHEMA_MAP = {
       "storage_path",
       "uploaded_at",
       "uploaded_by"
+    ]
+  },
+  "workers": {
+    "view": "fs_workers",
+    "table": "workers",
+    "fields": {
+      "id": "id",
+      "name": "full_name",
+      "phone": "phone",
+      "stages": "stages",
+      "notes": "notes",
+      "status": "status",
+      "createdBy": "created_by_name",
+      "updatedBy": "updated_by_name",
+      "createdAt": "created_at",
+      "updatedAt": "updated_at"
+    },
+    "derived": [],
+    "columns": [
+      "created_at",
+      "created_by",
+      "created_by_name",
+      "full_name",
+      "id",
+      "notes",
+      "phone",
+      "stages",
+      "status",
+      "updated_at",
+      "updated_by",
+      "updated_by_name"
     ]
   },
   "meta_ad_accounts": {

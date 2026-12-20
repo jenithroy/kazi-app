@@ -74,6 +74,7 @@ The release steps (builds for the team, over-the-air updates, TestFlight) are in
 
 - Schema changes are the numbered files in `supabase/migrations/`. Each one that can be undone has a matching script in `supabase/undo/`.
 - Apply a migration to the live database by hand, in order, starting with a dry run inside a transaction. `scripts/migrate.cjs` is not safe to run: its record of applied migrations is out of date.
+  `node scripts/live-db.cjs sql <file>` does exactly that (a dry run that is rolled back; `--apply` commits; `query "select ..."` is read-only). The connection string is in `mentions/supabase.txt`, which is gitignored.
 - Access is by position (introduced in migrations `0003`, `0007` and `0008`), enforced by Postgres row-level security. The website and the phone app both rely on those rules, so the rules are the real permission system.
 
 ---

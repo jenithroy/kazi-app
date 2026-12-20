@@ -24,7 +24,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 
 const NONE = {
   orders: [], employees: [], invoices: [], orderCosts: {}, labourRatePerUnit: null,
-  fabrics: [], samples: [], customers: [], challans: [], quotations: [], patterns: [], deductedRefs: new Set(),
+  fabrics: [], samples: [], customers: [], challans: [], quotations: [], patterns: [], deductedRefs: new Set(), workers: [],
 };
 
 const STALE = "Could not refresh just now. This is what was loaded last.";
@@ -45,7 +45,7 @@ export default function useProductionData({ canDeductStock }) {
   const reload = useCallback(async () => {
     const mine = ++token.current;
     try {
-      const [batchRows, orderRows, empRows, invRows, costRows, payrollData, fabricRows, sampleRows, customerRows, challanRows, quotationRows, patternRows, deductionRows] = await Promise.all([
+      const [batchRows, orderRows, empRows, invRows, costRows, payrollData, fabricRows, sampleRows, customerRows, challanRows, quotationRows, patternRows, deductionRows, workerRows] = await Promise.all([
         fetchAll("production"),
         fetchAll("orders"),
         fetchAll("employees"),
@@ -69,6 +69,9 @@ export default function useProductionData({ canDeductStock }) {
         canDeductStock
           ? fetchAll("stock_movements", { filters: [{ field: "source", value: "production" }] }).catch(() => [])
           : Promise.resolve([]),
+        // The piece-rate workers (migration 0085) an order's steps are handed to. A database that does not have them yet, or a role that may not
+        // read them, leaves the list empty: the page works as before and the order card says there is nobody to choose from.
+        fetchAll("workers").catch(() => []),
       ]);
       if (mine < fullApplied.current) return;
       fullApplied.current = mine;
@@ -106,6 +109,7 @@ export default function useProductionData({ canDeductStock }) {
         quotations: quotationRows,
         patterns: patternRows,
         deductedRefs: new Set(deductionRows.map((m) => m.sourceId).filter(Boolean)),
+        workers: workerRows,
       }));
       setStatus({ state: "ready", full: "", orders: "" });
     } catch (err) {
@@ -162,6 +166,8 @@ export default function useProductionData({ canDeductStock }) {
   const addCustomer = useCallback((c) => setData((d) => ({ ...d, customers: [...d.customers, c] })), []);
   // a tech pack made from inside the order form is in the picker at once (the next full read would find it anyway)
   const addPattern = useCallback((p) => setData((d) => ({ ...d, patterns: [...d.patterns.filter((x) => x.id !== p.id), p] })), []);
+  // a worker added from the hand-over card is in the list at once (the next full read would find them anyway)
+  const addWorker = useCallback((w) => setData((d) => ({ ...d, workers: [...d.workers.filter((x) => x.id !== w.id), w] })), []);
 
-  return { ...data, status: status.state, error: status.full || status.orders, reload, reloadOrders, addCustomer, addPattern };
+  return { ...data, status: status.state, error: status.full || status.orders, reload, reloadOrders, addCustomer, addPattern, addWorker };
 }
