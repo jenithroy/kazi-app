@@ -55,7 +55,7 @@ export const EXPENSE_CATEGORIES = [
   "Utilities", "Rent / Lease", "Salaries", "Office Supplies",
   "Transport", "Meals & Entertainment", "Marketing", "Professional Fees",
   "Equipment", "Maintenance & Repairs", "Raw Materials", "Consumables",
-  "Software & Subscriptions", "Miscellaneous", "Other",
+  "Software & Subscriptions", "Shoot Expenses", "Suit Expenses", "Office Lunch Expenses", "Miscellaneous", "Other",
 ];
 
 // Cash and the bank accounts carry an opening balance because their Ledger view is a running
