@@ -8,7 +8,7 @@ export const PURCHASE_CATEGORIES = [
   "Office Supplies", "Equipment / IT", "Equipment", "Consumables",
   "Raw Materials", "Furniture & Fixtures", "Setup / Security", "Setup / IT",
   "Setup / Maintenance", "Machinery / Assets", "Miscellaneous / Events",
-  "Shoot Expenses", "Suit Expenses", "Office Lunch Expenses", "Miscellaneous", "Rent / Lease", "Professional Fees", "Utilities", "Other"
+  "Shoot Expenses", "Miscellaneous", "Rent / Lease", "Professional Fees", "Utilities", "Other"
 ];
 
 export const PURCHASE_UNITS = [
