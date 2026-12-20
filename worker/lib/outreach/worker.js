@@ -9,12 +9,15 @@
 //   2. If the mailbox is active, under its 24-hour limit and past its pause after the last
 //      send, send the next email that's due inside its sequence's sending hours. One per
 //      pass, so emails go out a few minutes apart like someone working through a list.
-import { classifyInbound, decodeSnippet, failedRecipient, FREE_MAIL_DOMAINS, isOptOut, parseAddress, } from "./classify.js";
+import { classifyInbound, decodeSnippet, failedRecipient, FREE_MAIL_DOMAINS, isOptOut, MAX_ADDRESS_CHARS, MAX_SUBJECT_CHARS, parseAddress, senderAuthenticated, } from "./classify.js";
 import { composeEmail } from "./template.js";
+import { analyseReply } from "./analyse.js";
+import { fillReplyBodies } from "./replyBodies.js";
+import { sanitise, storable } from "./replyText.js";
 import { effectiveDailyLimit, isWithinWindow, randomGapSeconds } from "./schedule.js";
-import { buildMessage, toBase64Url } from "./mime.js";
+import { AddressError, buildMessage, toBase64Url } from "./mime.js";
 import { decryptSecret, encryptSecret, unsubscribeToken } from "./crypto.js";
-import { domainAcceptsMail, gmail, GoogleError, messageHeaders, refreshAccessToken } from "./google.js";
+import { domainAcceptsMail, gmail, GoogleError, headerValues, messageHeaders, refreshAccessToken } from "./google.js";
 import { check, errorMessage, requestsLeft, startBudget } from "./util.js";
 const LEASE_SECONDS = 150;
 const MAX_INBOUND_PER_PASS = 150;
@@ -32,9 +35,13 @@ const FINISHED_PROSPECT = new Map([
     ["bounced", "bounced"],
     ["unsubscribed", "unsubscribed"],
 ]);
-const INBOUND_HEADERS = ["From", "To", "Subject", "Auto-Submitted", "X-Autoreply", "X-Autorespond", "Precedence", "X-Failed-Recipients", "Content-Type"]
+const INBOUND_HEADERS = ["From", "To", "Subject", "Auto-Submitted", "X-Autoreply", "X-Autorespond", "Precedence", "X-Failed-Recipients", "Content-Type", "Authentication-Results"]
     .map((name) => `metadataHeaders=${name}`)
     .join("&");
+// A message that cannot be recorded is skipped (see recordInboundSafely) up to this many times in one pass; more than that is the pass's own trouble, not a message's.
+const MAX_SKIPPED_PER_PASS = 5;
+// A header is a stranger's text: the ones read here are cut to this many characters (a subject, an address: fewer) before anything looks at them.
+const MAX_HEADER_CHARS = 1000;
 export class MailboxAuthError extends Error {
 }
 const nowIso = () => new Date().toISOString();
@@ -77,7 +84,10 @@ export async function runWorker(env, db) {
 /** Returns a notice to show on the mailbox (e.g. Gmail's limit was reached), or null. */
 async function processMailbox(env, db, mailbox, summary) {
     const token = await mailboxAccessToken(env, db, mailbox);
+    const repliesBefore = summary.replies;
     await syncMailbox(env, db, mailbox, token, summary);
+    // The text of the replies just saved (and of any an earlier run had no room for), for the people who look at requests. Never stops the rest.
+    await fillReplyBodies(env, db, mailbox, token, summary, summary.replies > repliesBefore);
     return mailbox.status === "active" ? await sendNext(env, db, mailbox, token, summary) : null;
 }
 // ---------------------------------------------------------------------------------------
@@ -162,18 +172,66 @@ async function syncMailbox(env, db, mailbox, token, summary) {
         }
         pageToken = page.nextPageToken;
     }
-    const messages = await fetchMessages(env, token, inbound);
+    const guard = { skipped: 0 };
+    const messages = await fetchMessages(env, token, inbound, guard);
     for (const message of messages)
-        await recordInbound(db, mailbox, message, summary);
+        await recordInboundSafely(db, mailbox, message, summary, guard);
     check(await db.from("outreach_mailboxes").update({ gmail_history_id: cursor, last_synced_at: nowIso() }).eq("id", mailbox.id));
 }
-async function fetchMessages(env, token, ids) {
+/**
+ * Whether trouble with one message is the message's own (so the pass can leave it behind and go on) rather than the pass's (no more outgoing requests,
+ * Gmail or the database not answering, a mailbox that needs reconnecting, a function missing from the database: nothing is skipped for any of those,
+ * because the same thing would be skipped for every message after it, and the pass tries again from the same place next minute).
+ */
+function failedForGood(error) {
+    if (error instanceof MailboxAuthError)
+        return false;
+    if (error instanceof GoogleError)
+        return error.status >= 400 && error.status < 500 && ![401, 403, 408, 429].includes(error.status);
+    const code = String(error?.code ?? "");
+    if (code)
+        return /^2[23]/.test(code); // Postgres: a data exception or an integrity violation, the database refused this message's data
+    return !/too many subrequests|fetch failed|network|time ?out|timed out|unavailable|temporar/i.test(errorMessage(error));
+}
+/**
+ * Writes a message that cannot be dealt with into the run's summary, and says so (true) when the pass should leave it behind. At most
+ * MAX_SKIPPED_PER_PASS messages in one pass: more than that, and something is wrong with the pass, not with the mail.
+ */
+function skipMessage(error, mailbox, id, summary, guard) {
+    if (!failedForGood(error) || ++guard.skipped > MAX_SKIPPED_PER_PASS)
+        return false;
+    const reason = errorMessage(error);
+    console.error("Outreach: skipped a message that couldn't be dealt with:", id, reason);
+    summary.skipped = (summary.skipped ?? 0) + 1;
+    if (summary.errors.length < 10)
+        summary.errors.push(`${mailbox.email}: skipped a message (${id ?? "?"}) it couldn't read: ${reason}`);
+    return true;
+}
+/**
+ * recordInbound, but a message that cannot be recorded does not hold up the mailbox: it is written down in the run's summary and the pass goes on
+ * to the next message, and the history cursor moves past it. (One mail the database refused would otherwise be fetched and refused again every
+ * minute for ever, and no reply and no send behind it would ever get through.)
+ */
+async function recordInboundSafely(db, mailbox, message, summary, guard) {
+    try {
+        await recordInbound(db, mailbox, message, summary);
+    }
+    catch (error) {
+        if (!skipMessage(error, mailbox, message?.id, summary, guard))
+            throw error;
+    }
+}
+async function fetchMessages(env, token, ids, guard) {
     const unique = [...new Set(ids)];
     const results = [];
     for (let i = 0; i < unique.length; i += 10) {
         const batch = await Promise.all(unique.slice(i, i + 10).map((id) => gmail(env, token, `/messages/${id}?format=metadata&${INBOUND_HEADERS}`).catch((error) => {
             if (error instanceof GoogleError && error.status === 404)
                 return null; // deleted since
+            if (error instanceof GoogleError && failedForGood(error) && ++guard.skipped <= MAX_SKIPPED_PER_PASS) {
+                console.error("Outreach: skipped a message Gmail refused to give:", id, error.message);
+                return null;
+            }
             throw error;
         })));
         results.push(...batch.filter(Boolean));
@@ -190,6 +248,7 @@ async function resyncFromThreads(env, db, mailbox, token, summary) {
         .not("gmail_thread_id", "is", null)
         .gte("last_sent_at", since)
         .limit(200));
+    const guard = { skipped: 0 };
     for (const { gmail_thread_id } of threads ?? []) {
         // Out of room: leave the cursor where it is, so the next run goes through the threads again (messages already recorded are skipped).
         if (requestsLeft() < 40)
@@ -206,7 +265,7 @@ async function resyncFromThreads(env, db, mailbox, token, summary) {
         for (const message of (thread.messages ?? [])) {
             if (message.labelIds?.includes("SENT") || message.labelIds?.includes("DRAFT"))
                 continue;
-            await recordInbound(db, mailbox, message, summary);
+            await recordInboundSafely(db, mailbox, message, summary, guard);
         }
     }
     check(await db
@@ -214,19 +273,43 @@ async function resyncFromThreads(env, db, mailbox, token, summary) {
         .update({ gmail_history_id: String(profile.historyId), last_synced_at: nowIso() })
         .eq("id", mailbox.id));
 }
+/** The headers this pass reads, each cut to a length no real mail reaches, BEFORE anything looks at them (the address and subject limits are classify.js's). */
+function boundedHeaders(headers) {
+    const bounded = {};
+    for (const [name, value] of Object.entries(headers))
+        bounded[name] = String(value ?? "").slice(0, MAX_HEADER_CHARS);
+    for (const name of ["from", "to"])
+        if (name in bounded)
+            bounded[name] = bounded[name].slice(0, MAX_ADDRESS_CHARS);
+    if ("subject" in bounded)
+        bounded.subject = bounded.subject.slice(0, MAX_SUBJECT_CHARS);
+    return bounded;
+}
+/** A date the database will take, from Gmail's internalDate (milliseconds since 1970 as text), or null. */
+function occurredAt(internalDate) {
+    const date = new Date(Number(internalDate));
+    return internalDate && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+}
 async function recordInbound(db, mailbox, message, summary) {
-    const headers = messageHeaders(message);
+    const headers = boundedHeaders(messageHeaders(message));
     const from = parseAddress(headers.from);
     if (!from.email || from.email === mailbox.email)
         return;
-    const subject = headers.subject ?? "";
+    const subject = storable(headers.subject ?? "");
     const kind = classifyInbound({ from: headers.from, subject, headers });
     if (kind === "delay")
         return;
-    const snippet = decodeSnippet(message.snippet);
+    const snippet = storable(decodeSnippet(message.snippet));
+    // Whether Gmail vouched for the sender (the first Authentication-Results header, the one Gmail itself added). Anyone can type any From address,
+    // so a reply that nobody vouched for is saved and shown like any other, but carries no reading of what it asks for: it cannot raise a
+    // request or say where a sample is posted. (And outreach_record_inbound lets it opt out only the address it came from.)
+    const authenticated = kind !== "reply" || senderAuthenticated(headerValues(message, "authentication-results")[0]);
     // A "Re:" subject is our own subject coming back, so only a fresh one can carry an opt-out
     // (e.g. "unsubscribe", which the List-Unsubscribe mailto link sends).
     const ownSubject = /^\s*(re|aw|sv|antw|odp)\s*:/i.test(subject) ? "" : subject;
+    const optOut = kind === "reply" && isOptOut(`${ownSubject}\n${snippet}`);
+    // What the rules make of a reply (worker/lib/outreach/analyse.js): kept on the message; the AI pass may replace it later.
+    const reading = kind === "reply" && authenticated ? analyseReply(sanitise(snippet), { optOut }) : null;
     const { data: outcome } = check(await db.rpc("outreach_record_inbound", {
         p: {
             mailbox_id: mailbox.id,
@@ -237,14 +320,20 @@ async function recordInbound(db, mailbox, message, summary) {
             to_email: parseAddress(headers.to).email || null,
             subject,
             snippet,
-            occurred_at: message.internalDate ? new Date(Number(message.internalDate)).toISOString() : null,
+            occurred_at: occurredAt(message.internalDate),
             failed_recipient: kind === "bounce" ? failedRecipient({ headers, snippet, exclude: [mailbox.email] }) : null,
-            unsubscribe: kind === "reply" && isOptOut(`${ownSubject}\n${snippet}`),
+            unsubscribe: optOut,
+            authenticated,
+            intent: reading?.intent ?? null,
+            wants: reading?.wants ?? null,
+            analysis: reading?.analysis ?? null,
             // outreach_record_inbound compares this list with the prospect's domain. (The website version sent it under a name the
             // database never read, so a reply from one Gmail prospect stopped every other Gmail prospect's sequence.)
             free_mail_domains: FREE_MAIL_DOMAINS,
         },
     }));
+    if (!authenticated && (outcome === "reply" || outcome === "unsubscribe"))
+        summary.unverified = (summary.unverified ?? 0) + 1;
     if (outcome === "reply")
         summary.replies++;
     if (outcome === "unsubscribe") {
@@ -334,24 +423,35 @@ async function sendStep(env, db, mailbox, token, item) {
         return { status: "skipped" };
     }
     if (!email.subject) {
-        await setEnrollment("error", "This email has no subject. Add one in the sequence, then retry.");
+        await setEnrollment("error", "This email has no subject. Add one in the follow up, then retry.");
         return { status: "skipped" };
     }
     const references = email.isReply ? (item.rfc_message_ids ?? []) : [];
-    const raw = buildMessage({
-        from: { name: mailbox.from_name, email: mailbox.email },
-        to: { name: [prospect.first_name, prospect.last_name].filter(Boolean).join(" "), email: prospect.email },
-        subject: email.subject,
-        body: email.body,
-        inReplyTo: references.at(-1) ?? null,
-        references,
-        headers: links
-            ? {
-                "List-Unsubscribe": `<${links.oneClick}>, <mailto:${mailbox.email}?subject=unsubscribe>`,
-                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-            }
-            : {},
-    });
+    let raw;
+    try {
+        raw = buildMessage({
+            from: { name: mailbox.from_name, email: mailbox.email },
+            to: { name: [prospect.first_name, prospect.last_name].filter(Boolean).join(" "), email: prospect.email },
+            subject: email.subject,
+            body: email.body,
+            inReplyTo: references.at(-1) ?? null,
+            references,
+            headers: links
+                ? {
+                    "List-Unsubscribe": `<${links.oneClick}>, <mailto:${mailbox.email}?subject=unsubscribe>`,
+                    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                }
+                : {},
+        });
+    }
+    catch (error) {
+        // An address that cannot safely go in a header (the prospects table lets "x>,<evil@example.com" in): this one email fails, with the reason on it, and
+        // the next one due goes out as usual. (A send that threw here would be the first one due again next minute, and the mailbox would never send anything else.)
+        if (!(error instanceof AddressError))
+            throw error;
+        await setEnrollment("error", `${error.message} Correct the prospect's email address, then retry.`);
+        return { status: "skipped" };
+    }
     // Hold the enrolment while sending, so a crash between sending and recording can't make
     // the next pass send the same email straight away.
     check(await db

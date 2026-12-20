@@ -83,14 +83,57 @@ export function idTokenClaims(idToken) {
         return {};
     }
 }
-/** A Gmail API call; throws GoogleError with the HTTP status and Google's reason code. */
-export async function gmail(env, accessToken, path, init = {}) {
+/** The reason on the error gmail() throws for an answer bigger than the `maxBytes` it was given. */
+export const TOO_LARGE = "tooLarge";
+/**
+ * The JSON of an answer, read as it arrives and given up on as soon as it is bigger than maxBytes: a message with a very large part comes back as an
+ * answer of megabytes, and parsing that costs the Worker more than the reply is worth.
+ */
+async function readJsonWithin(response, maxBytes) {
+    const tooBig = () => new GoogleError(`Gmail's answer is bigger than ${Math.round(maxBytes / 1024)} KB, so it was not read.`, 413, TOO_LARGE);
+    if (Number(response.headers.get("content-length")) > maxBytes) {
+        await response.body?.cancel().catch(() => undefined);
+        throw tooBig();
+    }
+    const reader = response.body?.getReader();
+    if (!reader) {
+        const text = await response.text();
+        if (text.length > maxBytes)
+            throw tooBig();
+        return JSON.parse(text);
+    }
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done)
+            break;
+        size += value.byteLength;
+        if (size > maxBytes) {
+            await reader.cancel().catch(() => undefined);
+            throw tooBig();
+        }
+        chunks.push(value);
+    }
+    const all = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+        all.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(all));
+}
+/**
+ * A Gmail API call; throws GoogleError with the HTTP status and Google's reason code.
+ * `maxBytes` (optional): an answer bigger than this is not read; it throws a GoogleError with status 413 and reason TOO_LARGE.
+ */
+export async function gmail(env, accessToken, path, init = {}, { maxBytes } = {}) {
     const response = await countedFetch(`${ENDPOINTS.gmail}${path}`, {
         ...init,
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
     });
     if (response.ok)
-        return response.json();
+        return maxBytes ? readJsonWithin(response, maxBytes) : response.json();
     const data = await response.json().catch(() => ({}));
     const error = data.error ?? {};
     throw new GoogleError(error.message || `Gmail returned ${response.status}`, response.status, error.errors?.[0]?.reason ?? error.status ?? "");
@@ -101,6 +144,19 @@ export function messageHeaders(message) {
     for (const { name, value } of message.payload?.headers ?? [])
         headers[name.toLowerCase()] = value;
     return headers;
+}
+/**
+ * Every value of one header, in the order the message has them (a header can appear more than once: the first is the one the receiving server added
+ * last, so it is the one to trust; any below it came with the mail).
+ */
+export function headerValues(message, name) {
+    const wanted = String(name).toLowerCase();
+    const values = [];
+    for (const header of message.payload?.headers ?? []) {
+        if (String(header.name).toLowerCase() === wanted)
+            values.push(String(header.value ?? ""));
+    }
+    return values;
 }
 /**
  * Whether a domain can receive email: true when it publishes MX records (or, with none, an

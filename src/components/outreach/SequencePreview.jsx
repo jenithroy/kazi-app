@@ -1,8 +1,9 @@
 /**
- * The preview beside the editor: one email of the sequence, filled in for a prospect exactly as it will be sent (the same composeEmail the
- * Worker uses, worker/lib/outreach/template.js), with the mailbox's name and signature added.
+ * The preview beside the editor: one email of the follow up, filled in for a prospect exactly as it will be sent (the same composeEmail the
+ * Worker uses, worker/lib/outreach/template.js), with the mailbox's name and signature added. Under a follow-up email it says when it goes out:
+ * a range of days after the email before it, until a day has been picked for a prospect, and then the exact date.
  *
- * It starts with a made-up prospect. The prospects already in the sequence are offered too, and "Find another" searches all prospects, so
+ * It starts with a made-up prospect. The prospects already in the follow up are offered too, and "Find another" searches all prospects, so
  * the person can see what a real record will do to the text, and which variables a prospect is missing (their email will not send until
  * those are filled in or given a fallback). Previewing changes nothing, so it works for someone who may look but not edit.
  */
@@ -10,9 +11,11 @@ import { useEffect, useMemo, useState } from "react";
 import { cn } from "../ui";
 import { listProspects } from "../../lib/outreach/api";
 import { composeEmail } from "../../../worker/lib/outreach/template.js";
+import { checkWait, describeWait } from "../../../worker/lib/outreach/schedule.js";
 import { Card, Field, Notice, inputClass } from "./ui";
 import { prospectName } from "./parts";
 import { SAMPLE } from "./sequenceForm";
+import { formatShortDate } from "./mailModel";
 import "./sequences.css";
 
 // The real link carries a signed token and is made by the Worker when the email goes out (worker/lib/outreach/worker.js).
@@ -48,6 +51,10 @@ export default function SequencePreview({ form, mailbox, enrolled }) {
   const index = Math.min(stepIndex, form.steps.length - 1);
   const step = form.steps[index];
   const sender = { name: mailbox?.from_name || "Your name", email: mailbox?.email || "you@kazimanufacturing.com" };
+  // When this email goes out: a range until a day has been picked for the prospect (it is picked when the email before it is sent), then the date.
+  const wait = index > 0 ? checkWait(step.wait_days, step.wait_days_max) : null;
+  const progress = prospect.enrollment;
+  const dueDate = progress && progress.status === "active" && progress.last_step_position === index && progress.next_send_at ? progress.next_send_at : null;
   const threadSubject = index > 0 ? composeEmail({ subjectTemplate: form.steps[0].subject, bodyTemplate: "", prospect, sender, seed: `preview:${prospect.id}:1` }).subject : null;
   const email = composeEmail({
     subjectTemplate: step.subject,
@@ -107,6 +114,13 @@ export default function SequencePreview({ form, mailbox, enrolled }) {
           </dl>
           <pre className="otr-pre otr-seq-mail-body">{email.body}</pre>
         </div>
+        {wait?.ok && (
+          <p className="otr-small otr-muted otr-p0">
+            {dueDate
+              ? `Due ${formatShortDate(dueDate)} for ${prospectName(prospect)}.`
+              : `Goes out ${describeWait(wait.min, wait.max)} after email ${index}, if they haven't replied.`}
+          </p>
+        )}
         {email.missing.length > 0 && (
           <Notice tone="warn">
             This prospect has nothing for {email.missing.map((key) => `{{${key}}}`).join(", ")}. Their email won&rsquo;t send until it&rsquo;s filled in —

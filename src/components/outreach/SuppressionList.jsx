@@ -1,7 +1,7 @@
 /**
  * Marketing › Outreach › Do not contact (/marketing/outreach/do-not-contact): the addresses and whole domains outreach must never email.
  *
- * Enrolling skips them and any sequence a listed person is in stops at once. Unsubscribes, bounces and "remove me" replies are added to the
+ * Enrolling skips them and any follow up a listed person is in stops at once. Unsubscribes, bounces and "remove me" replies are added to the
  * list automatically (by the unsubscribe link and by the Worker's pass over the mailboxes); a person adds an address or a domain here by
  * hand, or from a prospect's page. Anyone with Edit on the Outreach tab can add. Taking someone off is for directors and system admins
  * only (`isAdmin`), because it lets them be emailed again; the database enforces the same.
@@ -111,7 +111,7 @@ export default function SuppressionList() {
       {asking}
       <PageHeader
         title="Do not contact"
-        description="Nobody on this list is ever emailed by outreach — enrolments skip them and any sequence they're in stops at once. Unsubscribes, bounces and “remove me” replies are added automatically."
+        description="Nobody on this list is ever emailed by outreach — enrolments skip them and any follow up they're in stops at once. Unsubscribes, bounces and “remove me” replies are added automatically."
       />
 
       {canEdit && (

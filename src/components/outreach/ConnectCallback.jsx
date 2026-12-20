@@ -1,7 +1,7 @@
 /**
  * Marketing › Outreach › Connect (/marketing/outreach/connect): where Google sends a person back after they approve, or decline, access to
  * a mailbox. The address carries `code` and `state` (or `error`); this screen hands the first two to the Worker, which finishes the
- * connection and stores the mailbox, then takes the person back to Mailboxes to check the sender name and signature.
+ * connection and stores the mailbox, then takes the person back to Mail, with the mailbox settings open, to check the sender name and signature.
  *
  * Nothing here is a control: it runs by itself on arrival. The Worker checks the person's Edit permission on the Outreach tab itself and its
  * answer is shown here if it refuses.
@@ -11,6 +11,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { completeConnection } from "../../lib/outreach/api";
 import { Notice, PageHeader, Spinner, buttonClass } from "./ui";
 import { outreachPath } from "./OutreachShell";
+
+const MAILBOXES_OPEN = `${outreachPath("mail")}?mailboxes=open`;
 
 // Each code from Google works once, so remember the ones already handled: React runs effects twice in development.
 const handled = new Map();
@@ -32,7 +34,7 @@ export default function ConnectCallback() {
       (data) => {
         if (!active) return;
         setResult({ ok: true, email: data.email });
-        timer = setTimeout(() => navigate(outreachPath("mailboxes"), { replace: true }), 2500);
+        timer = setTimeout(() => navigate(MAILBOXES_OPEN, { replace: true }), 2500);
       },
       (error) => active && setResult({ ok: false, message: error.message }),
     );
@@ -47,7 +49,7 @@ export default function ConnectCallback() {
       ? "Access wasn't granted, so nothing was connected."
       : `Google returned an error: ${denied}`
     : !code || !state
-      ? "This page is opened by Google after you sign in. Start from Mailboxes."
+      ? "This page is opened by Google after you sign in. Start from Mailboxes in Mail."
       : result && !result.ok
         ? result.message
         : null;
@@ -59,14 +61,14 @@ export default function ConnectCallback() {
         <>
           <Notice tone="error">{failure}</Notice>
           <div className="otr-row">
-            <Link to={outreachPath("mailboxes")} className={buttonClass("outline")}>
+            <Link to={MAILBOXES_OPEN} className={buttonClass("outline")}>
               Back to Mailboxes
             </Link>
           </div>
         </>
       ) : result?.ok ? (
         <Notice tone="success" title={`Connected ${result.email}`}>
-          <p>Taking you back to Mailboxes to check the sender name and signature…</p>
+          <p>Taking you back to your mailboxes to check the sender name and signature…</p>
         </Notice>
       ) : (
         <Spinner label="Finishing the connection with Google" />

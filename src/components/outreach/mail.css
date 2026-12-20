@@ -1,0 +1,273 @@
+/* ═════════════════════════════════════════════════════════════════
+   OUTREACH › MAIL — the Gmail-style screen (everything is `.otr-mail-*`, `.otr-thread-*`, `.otr-mailmsg*`)
+
+   Three panes on frosted glass, like Gmail: folders and mailboxes on the left, the conversations in the middle, the open conversation on the
+   right. Colours are the `--kb-*` tokens, so light, dark and the solid fallback follow without a rule of their own.
+
+     1100px and up   all three panes side by side, each scrolling by itself (the screen has a fixed height, `--mail-h`)
+     700 – 1099px    the folders are a row of chips on top; the list and the conversation are two views (`data-view`), the page scrolls
+     under 700px     the same in one narrow column; a row becomes two lines
+
+   The list is a size container: how a row is laid out depends on the room the list has, not on the window (a wide window with three panes
+   gives the list about 440px, which is a two-line row, as in Gmail with its reading pane on the right).
+
+   The mailbox settings are in a Modal (outside `.kb`), so their few rules at the end use `--ink-*`.
+══════════════════════════════════════════════════════════════════ */
+
+.otr-mail { --mail-h: clamp(540px, calc(100dvh - 250px), 960px); display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.otr-mail.is-wide { height: var(--mail-h); grid-template-columns: 252px minmax(340px, 1fr) minmax(380px, 1.25fr); }
+.otr-mail:not(.is-wide) .otr-mail-listzone,
+.otr-mail:not(.is-wide) .otr-mail-pane { grid-column: 1; }
+.otr-mail:not(.is-wide)[data-view="list"] .otr-mail-pane,
+.otr-mail:not(.is-wide)[data-view="thread"] .otr-mail-listzone { display: none; }
+
+.otr-mail-side,
+.otr-mail-listzone,
+.otr-mail-pane {
+  min-width: 0; min-height: 0; color: var(--kb-ink);
+  border-radius: var(--kb-r); border: 1px solid var(--kb-glass-edge);
+  background: var(--kb-glass); box-shadow: var(--kb-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--kb-blur)); backdrop-filter: blur(var(--kb-blur));
+}
+.otr-mail-listzone { display: flex; flex-direction: column; container: otrlist / inline-size; }
+.otr-mail.is-wide .otr-mail-listzone { overflow: hidden; }
+.otr-mail.is-wide .otr-mail-pane { overflow-y: auto; }
+.otr-mail-listbody { flex: 1 1 auto; min-height: 0; position: relative; }
+.otr-mail.is-wide .otr-mail-listbody { overflow-y: auto; }
+.otr-mail-listbody.is-loading::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--kb-accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: otr-mail-load 1s linear infinite; }
+@keyframes otr-mail-load { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+/* ── Small controls ────────────────────────────────────────────── */
+
+.otr-icon-btn { position: relative; display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--kb-ink-3); cursor: pointer; }
+.otr-icon-btn:hover:not(:disabled) { background: var(--kb-well); color: var(--kb-ink); }
+.otr-icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+.otr-icon-btn:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; border-radius: 999px; }
+.otr-icon-btn.is-on { color: var(--kb-accent); background: var(--kb-chip); }
+.otr-icon-btn--tiny { width: 22px; height: 28px; border-radius: 7px; }
+.otr-mail-linkbtn { padding: 0; border: 0; background: none; color: var(--kb-accent); font: 600 inherit/inherit var(--font); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.otr-mail-linkbtn:hover { filter: brightness(1.15); }
+.otr-mail-linkbtn:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 2px; border-radius: 4px; }
+.otr-status-dot { display: inline-block; flex: none; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--kb-mute-fill); vertical-align: 1px; }
+.otr-status-dot.is-good { background: var(--kb-good-fill); }
+.otr-status-dot.is-warn { background: var(--kb-warn-fill); }
+.otr-status-dot.is-bad { background: var(--kb-bad-fill); }
+
+/* ── Folders and mailboxes (the left pane) ─────────────────────── */
+
+.otr-mail-side { display: flex; flex-direction: column; gap: 6px; padding: 14px 10px; overflow-y: auto; }
+.otr-mail-title { margin: 2px 10px 8px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: var(--kb-ink); }
+.otr-mail-folders, .otr-mail-mbxs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.otr-mail-folder {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--kb-ink-2); font: 500 13px/1 var(--font); text-align: left; cursor: pointer;
+}
+.otr-mail-folder:hover { background: var(--kb-well); color: var(--kb-ink); }
+.otr-mail-folder.is-on { background: var(--kb-chip); color: var(--kb-accent); font-weight: 600; }
+.otr-mail-folder:focus-visible, .otr-mail-mbx-main:focus-visible, .otr-mail-connect:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
+.otr-mail-folder > svg { flex: none; color: var(--kb-faint); }
+.otr-mail-folder.is-on > svg { color: var(--kb-accent); }
+.otr-mail-folder-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otr-mail-count { flex: none; min-width: 1.6ch; font-size: 12px; font-weight: 500; color: var(--kb-ink-3); text-align: right; }
+.otr-mail-new { flex: none; min-width: 18px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--kb-accent); color: var(--kb-on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.otr-mail-side-h { display: flex; align-items: center; justify-content: space-between; margin: 14px 4px 2px 10px; }
+.otr-mail-side-h h3 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--kb-ink-3); }
+.otr-mail-side-note { margin: 4px 10px; font-size: 12px; color: var(--kb-ink-3); }
+.otr-mail-mbx { position: relative; display: flex; align-items: stretch; border-radius: 12px; }
+.otr-mail-mbx.is-on { background: var(--kb-chip); }
+.otr-mail-mbx:hover { background: var(--kb-well); }
+.otr-mail-mbx-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.otr-mail-mbx-dot, .otr-mail-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.otr-mail-mbx-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.otr-mail-mbx-email { font-size: 12.5px; font-weight: 600; color: var(--kb-ink); }
+.otr-mail-mbx-sub { font-size: 11.5px; line-height: 1.35; color: var(--kb-ink-3); }
+.otr-mail-mbx-gear { position: absolute; right: 4px; top: 50%; width: 28px; height: 28px; transform: translateY(-50%); background: var(--kb-surface); box-shadow: var(--kb-shadow); opacity: 0; }
+.otr-mail-mbx:hover .otr-mail-mbx-gear, .otr-mail-mbx:focus-within .otr-mail-mbx-gear { opacity: 1; }
+@media (hover: none) { .otr-mail-mbx-gear { opacity: 1; } }
+.otr-mail-connect { display: flex; align-items: center; gap: 8px; height: 34px; margin: 8px 0 0; padding: 0 12px; border: 1px dashed var(--kb-line-hi); border-radius: 999px; background: transparent; color: var(--kb-ink-2); font: 600 12.5px/1 var(--font); cursor: pointer; }
+.otr-mail-connect:hover { background: var(--kb-well); color: var(--kb-ink); }
+
+/* Folders as chips, below 1100px */
+.otr-mail-chips-bar { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.otr-mail-chips-bar::-webkit-scrollbar { display: none; }
+.otr-mail-fchip {
+  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--kb-line-hi); background: var(--kb-glass); color: var(--kb-ink-2); font: 600 12.5px/1 var(--font); white-space: nowrap; cursor: pointer;
+}
+.otr-mail-fchip:hover { background: var(--kb-glass-hover); }
+.otr-mail-fchip.is-on { background: var(--kb-accent); border-color: var(--kb-accent); color: var(--kb-on-accent); }
+.otr-mail-fchip:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 2px; }
+.otr-mail-fchip .otr-mail-count { color: inherit; opacity: .75; }
+.otr-mail-fchip .otr-mail-new { background: var(--kb-bad-fill); color: #fff; height: 17px; line-height: 17px; }
+.otr-mail-fchip button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; margin-right: -6px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.otr-mail-fchip button:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.otr-mail-active { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+
+/* ── The toolbar ───────────────────────────────────────────────── */
+
+.otr-mail-toolbar { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--kb-line); }
+.otr-mail-toolbar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 32px; }
+.otr-mail-selectall { position: relative; display: flex; align-items: center; gap: 2px; padding-left: 6px; }
+.otr-mail-selectall > input { width: 16px; height: 16px; accent-color: var(--kb-accent); }
+.otr-mail-menu, .otr-mail-filterpop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; border-radius: 14px; border: 1px solid var(--kb-line-hi); background: var(--kb-surface); box-shadow: var(--kb-shadow-hi); }
+.otr-mail-menu { min-width: 190px; padding: 6px; display: flex; flex-direction: column; }
+.otr-mail-menu button { padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--kb-ink); font: 500 13px/1.2 var(--font); text-align: left; cursor: pointer; }
+.otr-mail-menu button:hover, .otr-mail-menu button:focus-visible { background: var(--kb-well); outline: none; }
+.otr-mail-search { position: relative; }
+.otr-mail-search-ico { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--kb-faint); pointer-events: none; }
+.otr-input.otr-mail-search-input { padding-left: 38px; padding-right: 46px; border-radius: 999px; background: var(--kb-well); border-color: transparent; }
+.otr-input.otr-mail-search-input:focus { background: var(--kb-surface); border-color: var(--kb-accent); }
+.otr-mail-search > .otr-icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.otr-mail-filter-n { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; border-radius: 999px; background: var(--kb-accent); color: var(--kb-on-accent); font-size: 9.5px; font-weight: 700; line-height: 14px; text-align: center; }
+.otr-mail-filterpop { right: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.otr-mail-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: 4px; }
+.otr-mail-bulk-n { margin-right: 4px; font-size: 12.5px; font-weight: 600; color: var(--kb-ink); }
+.otr-mail-pager { display: flex; align-items: center; gap: 2px; font-size: 12.5px; color: var(--kb-ink-3); }
+.otr-mail-pager > span { margin-right: 6px; white-space: nowrap; }
+
+/* ── The rows ──────────────────────────────────────────────────── */
+
+.otr-mail-rows { margin: 0; padding: 0; list-style: none; }
+.otr-mail-row { position: relative; display: flex; align-items: stretch; gap: 0; min-height: 46px; padding: 0 8px 0 4px; border-bottom: 1px solid var(--kb-line); }
+.otr-mail-row:hover { background: var(--kb-well); }
+.otr-mail-row.is-current { background: color-mix(in srgb, var(--kb-accent) 10%, transparent); }
+.otr-mail-row.is-selected { background: color-mix(in srgb, var(--kb-accent) 15%, transparent); }
+.otr-mail-row.is-unread::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--kb-accent); }
+.otr-mail-check { display: grid; place-items: center; flex: none; width: 32px; cursor: pointer; }
+.otr-mail-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--kb-accent); }
+.otr-mail-main {
+  flex: 1 1 auto; min-width: 0; display: grid; align-items: center; column-gap: 10px; row-gap: 1px; padding: 7px 6px;
+  grid-template-columns: 10px minmax(110px, 190px) minmax(0, 1fr) auto auto;
+  grid-template-areas: "dot who text chips time";
+  border: 0; border-radius: 8px; background: transparent; color: var(--kb-ink-2); font: 400 13px/1.35 var(--font); text-align: left; cursor: pointer;
+}
+.otr-mail-main:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: -2px; }
+.otr-mail-dot { grid-area: dot; }
+.otr-mail-who { grid-area: who; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--kb-ink); }
+.otr-mail-name { font-weight: 500; }
+.otr-mail-company { color: var(--kb-ink-3); }
+.otr-mail-text { grid-area: text; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otr-mail-subject { color: var(--kb-ink); }
+.otr-mail-snippet { color: var(--kb-ink-3); }
+.otr-mail-chips { grid-area: chips; display: flex; align-items: center; gap: 4px; }
+.otr-mail-time { grid-area: time; min-width: 4.4em; font-size: 12px; text-align: right; white-space: nowrap; color: var(--kb-ink-3); }
+.otr-mail-row.is-unread .otr-mail-name, .otr-mail-row.is-unread .otr-mail-subject { font-weight: 700; }
+.otr-mail-row.is-unread .otr-mail-time { color: var(--kb-ink); font-weight: 600; }
+.otr-mail-actions {
+  position: absolute; right: 6px; top: 50%; z-index: 2; display: flex; gap: 0; padding: 2px 4px; transform: translateY(-50%);
+  border-radius: 999px; background: var(--kb-surface); box-shadow: var(--kb-shadow-hi); opacity: 0; pointer-events: none;
+}
+.otr-mail-row:hover .otr-mail-actions, .otr-mail-row:focus-within .otr-mail-actions { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .otr-mail-actions { display: none; } }
+
+/* The list has less than 640px (three panes, or a phone): two lines to a row, like Gmail with its reading pane */
+@container otrlist (max-width: 639px) {
+  .otr-mail-main { grid-template-columns: 10px minmax(0, 1fr) auto auto; grid-template-areas: "dot who chips time" ". text text text"; padding: 8px 6px; }
+  .otr-mail-chips { justify-content: flex-end; }
+}
+@container otrlist (max-width: 430px) {
+  .otr-mail-main { grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "dot who time" ". text text" ". chips chips"; }
+  .otr-mail-chips { justify-content: flex-start; flex-wrap: wrap; margin-top: 3px; }
+  .otr-mail-chips:empty { display: none; }
+}
+
+/* ── Skeletons, empty and error states ─────────────────────────── */
+
+.otr-skel-row { align-items: center; gap: 10px; min-height: 52px; padding: 0 14px 0 10px; }
+.otr-skel { display: block; height: 11px; border-radius: 6px; background: linear-gradient(90deg, var(--kb-well), color-mix(in srgb, var(--kb-well) 35%, transparent), var(--kb-well)); background-size: 200% 100%; animation: otr-mail-shimmer 1.3s ease-in-out infinite; }
+.otr-skel--box { width: 14px; height: 14px; border-radius: 4px; }
+.otr-skel--dot { width: 10px; height: 10px; border-radius: 50%; }
+.otr-skel--who { width: 22%; min-width: 80px; }
+.otr-skel--time { width: 38px; margin-left: auto; }
+@keyframes otr-mail-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .otr-skel, .otr-mail-listbody.is-loading::after { animation: none; } }
+.otr-mail-state { padding: 48px 24px; text-align: center; color: var(--kb-ink-3); }
+.otr-mail-state strong { display: block; font-size: 15px; color: var(--kb-ink); }
+.otr-mail-state p { margin: 6px auto 0; max-width: 46ch; font-size: 13px; line-height: 1.5; }
+.otr-mail-state .otr-btn { margin-top: 14px; }
+.otr-mail-first ol { display: inline-block; margin: 14px auto 0; padding-left: 20px; max-width: 52ch; text-align: left; font-size: 13px; line-height: 1.6; color: var(--kb-ink-2); }
+.otr-mail-first li + li { margin-top: 6px; }
+.otr-mail-banner { padding: 8px 14px; border-bottom: 1px solid var(--kb-bad-fill); background: var(--kb-bad-bg); color: var(--kb-bad); font-size: 12.5px; }
+.otr-mail-keys { margin: 0; padding: 8px 14px; border-top: 1px solid var(--kb-line); font-size: 11.5px; color: var(--kb-ink-3); }
+.otr-mail-keys kbd { display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid var(--kb-line-hi); border-radius: 5px; background: var(--kb-surface); font: 600 11px/17px var(--font); text-align: center; color: var(--kb-ink-2); }
+.otr-mail-pane-empty { display: grid; place-content: center; justify-items: center; gap: 4px; height: 100%; min-height: 240px; padding: 24px; text-align: center; color: var(--kb-ink-3); }
+.otr-mail-pane-empty p { margin: 0; max-width: 38ch; font-size: 13.5px; }
+.otr-mail:not(.is-wide) .otr-mail-pane-empty { display: none; }
+
+/* ── The conversation (the right pane) ─────────────────────────── */
+
+.otr-thread { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 24px; }
+.otr-thread-head { display: flex; flex-direction: column; gap: 6px; }
+.otr-thread-top { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+.otr-thread-title { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; overflow-wrap: anywhere; color: var(--kb-ink); }
+.otr-thread-title:focus { outline: none; }
+.otr-thread-back { margin-left: -6px; }
+.otr-thread-who, .otr-thread-meta { margin: 0; font-size: 13px; line-height: 1.5; color: var(--kb-ink-2); overflow-wrap: anywhere; }
+.otr-thread-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; font-size: 12.5px; color: var(--kb-ink-3); }
+.otr-thread-meta .otr-mail-dot { margin-right: 2px; }
+.otr-thread-addr { color: var(--kb-ink-3); }
+.otr-thread-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.otr-thread-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--kb-line); background: var(--kb-well); font-size: 13px; line-height: 1.45; }
+.otr-thread-progress.is-good { border-color: var(--kb-good-fill); background: var(--kb-good-bg); }
+.otr-thread-progress.is-warn { border-color: var(--kb-warn-fill); background: var(--kb-warn-bg); }
+.otr-thread-progress.is-bad { border-color: var(--kb-bad-fill); background: var(--kb-bad-bg); }
+.otr-thread-ctl { gap: 6px; }
+.otr-pips { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.otr-pips li { width: 18px; height: 6px; border-radius: 3px; background: var(--kb-track); }
+.otr-pips li.is-sent { background: var(--kb-accent); }
+.otr-pips li.is-next { background: color-mix(in srgb, var(--kb-accent) 38%, transparent); }
+.otr-thread-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.otr-mailmsgs { display: flex; flex-direction: column; gap: 8px; }
+.otr-mailmsgs-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+.otr-mailmsgs-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.otr-mailmsg { overflow: hidden; border-radius: 12px; border: 1px solid var(--kb-line-hi); background: var(--kb-surface); }
+.otr-mailmsg.is-in { border-color: var(--kb-good-fill); }
+.otr-mailmsg.kind-bounce { border-color: var(--kb-bad-fill); }
+.otr-mailmsg-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: 0; background: transparent; color: var(--kb-ink); font: 500 13px/1.3 var(--font); text-align: left; cursor: pointer; }
+.otr-mailmsg-head:hover { background: var(--kb-well); }
+.otr-mailmsg-head:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: -2px; }
+.otr-mailmsg-who { flex: 0 1 auto; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.otr-mailmsg-peek { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--kb-ink-3); }
+.otr-mailmsg-time { flex: none; margin-left: auto; font-size: 12px; font-weight: 400; color: var(--kb-ink-3); white-space: nowrap; }
+.otr-mailmsg-body { padding: 10px 14px 14px; border-top: 1px solid var(--kb-line); font-size: 13px; line-height: 1.6; }
+.otr-mailmsg-meta { margin: 0 0 6px; font-size: 11.5px; color: var(--kb-ink-3); overflow-wrap: anywhere; }
+.otr-mailmsg-subject { margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+.otr-mailmsg-text { color: var(--kb-ink); }
+
+/* ── Narrower than the three panes ─────────────────────────────── */
+
+@media (max-width: 1099px) {
+  .otr-mail { height: auto; min-height: 420px; }
+  .otr-mail-pane { min-height: 320px; }
+}
+@media (max-width: 699px) {
+  .otr-mail { gap: 8px; }
+  .otr-mail-toolbar { padding: 8px 10px; }
+  .otr-thread { padding: 12px 12px 20px; }
+  .otr-mailmsg-head { flex-wrap: wrap; row-gap: 2px; }
+  .otr-mailmsg-peek { flex-basis: 100%; order: 3; }
+  /* Under the search box, as on a wider screen, and as tall as the screen allows (it scrolls inside itself past that). Not a fixed sheet at the
+     bottom: the list zone has a backdrop-filter and is a size container, so a fixed box inside it is placed against the zone and not the screen,
+     which with fifty rows is a few screens down. */
+  .otr-mail-filterpop { left: 0; right: 0; max-height: min(70dvh, 30rem); overflow-y: auto; }
+}
+
+/* ── The mailbox settings panel (a Modal, so outside `.kb`: `--ink-*` colours) ── */
+
+.otr-mailboxes { display: flex; flex-direction: column; gap: 14px; }
+.otr-mailboxes .otr-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.otr-dialog .otr-card { min-width: 0; border-radius: 14px; border: 1px solid var(--line-strong); background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ink); }
+.otr-dialog .otr-card-h { border-bottom-color: var(--line); }
+.otr-dialog .otr-card-h h3 { color: var(--ink); }
+.otr-dialog .otr-card-h p { color: var(--ink-3); }
+.otr-dialog .otr-check { color: var(--ink); }
+.otr-dialog .otr-check small { color: var(--ink-3); }
+.otr-dialog .otr-fieldset { border-color: var(--line-strong); }
+.otr-dialog .otr-fieldset legend { color: var(--ink); }
+.otr-dialog .otr-note { color: var(--ink-3); }
+.otr-dialog .otr-empty { border-color: var(--line-strong); color: var(--ink-3); }
+.otr-dialog .otr-empty strong { color: var(--ink); }
+.otr-dialog .otr-spinner { color: var(--ink-3); }
+.otr-dialog .otr-strong { color: var(--ink); }
+.otr-dialog .otr-hint { color: var(--ink-3); }

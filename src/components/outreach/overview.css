@@ -1,8 +1,8 @@
 /* ═════════════════════════════════════════════════════════════════
-   OUTREACH — what Overview, Mailboxes and Replies draw beyond outreach.css (everything is `.otr-*`)
+   OUTREACH — what Overview, the mailbox cards and the reply quotes draw beyond outreach.css (everything is `.otr-*`)
 
    outreach.css has the shared pieces: cards, number tiles, buttons, fields, notices, tabs. This sheet adds only what these screens have of
-   their own: the setup checklist, the rows under "Needs attention" and "Recent activity", the header of a mailbox's card and a reply.
+   their own: the setup checklist, the rows under "Needs attention" and "Recent activity", the header of a mailbox's card and a quoted reply.
    Colours are the `--kb-*` tokens, so light, dark and the solid fallback follow without a rule of their own. None of this sits in a dialog
    (those are portalled outside `.kb`), so the `--ink-*` tokens are not needed here.
 
@@ -55,10 +55,7 @@
 .otr-mbx .otr-card-h > .otr-grow { flex: 1 1 260px; }
 .otr-mbx-email { overflow-wrap: anywhere; }
 
-/* ── Replies ───────────────────────────────────────────────────── */
+/* ── A quoted reply (the Mail screen's conversations) ─────────── */
 
-.otr-reply { padding: 14px 18px; border-radius: var(--kb-r); border: 1px solid var(--kb-glass-edge); background: var(--kb-glass); box-shadow: var(--kb-glass-shadow); }
-.otr-reply-status { margin-left: 8px; vertical-align: middle; }
 .otr-quote { margin: 4px 0 0; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--kb-accent) 45%, transparent); color: var(--kb-ink); overflow-wrap: anywhere; }
 .otr-link--ext { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
-@media (max-width: 640px) { .otr-reply { padding: 12px 14px; } }

@@ -29,7 +29,7 @@ async function rpc(env, token, name) {
   return res.json();
 }
 
-/** { personId, fullName, email, canView, canEdit, isAdmin }. Throws AuthError (401 signed out, 503 could not be checked). */
+/** { token, personId, fullName, email, canView, canEdit, isAdmin }. Throws AuthError (401 signed out, 503 could not be checked). */
 export async function checkOutreachAccess(request, env) {
   const token = bearerToken(request);
   if (!token) throw new AuthError(401, "Sign in to use Outreach.");
@@ -41,6 +41,7 @@ export async function checkOutreachAccess(request, env) {
   ]);
   const who = Array.isArray(me) ? me[0] : me;
   return {
+    token,
     personId: who?.person_id ?? null,
     fullName: who?.full_name ?? null,
     email: who?.email ?? "",

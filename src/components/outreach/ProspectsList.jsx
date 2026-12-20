@@ -1,14 +1,14 @@
 /**
  * Marketing › Outreach › Prospects (/marketing/outreach/prospects): everyone who is, or could be, emailed.
  *
- * One table with a search, a status filter and a tag filter, 50 to a page. Tick people to add them to a sequence, tag them, change their
+ * One table with a search, a status filter and a tag filter, 50 to a page. Tick people to add them to a follow up, tag them, change their
  * status, put them on the do-not-contact list or delete them; the bar of those actions appears while anything is ticked and stays in view
  * as the page scrolls. A name opens that person's page (ProspectDetail); "Import CSV" opens ProspectImport.
  *
  * Everything here that changes something (add, import, the tick boxes and the bar they bring up) is only offered with Edit on the
  * Outreach tab. The database refuses anyone without it anyway; this is so the page does not offer what would fail.
  *
- * `?sequence=<id>` (set by a sequence's page) adds a hint to tick people and starts the add-to-sequence dialog on that sequence; `?tag=`
+ * `?sequence=<id>` (set by a follow up's page) adds a hint to tick people and starts the add-to-follow-up dialog on that follow up; `?tag=`
  * starts with the tag filter set. Both are read once, when the page opens.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -137,7 +137,7 @@ function TagDialog({ open, count, onClose, onSubmit }) {
         </>
       }
     >
-      <Field id="bulk-tags" label="Tags" hint="Comma separated, e.g. “streetwear, london”. Use tags to group prospects for a sequence.">
+      <Field id="bulk-tags" label="Tags" hint="Comma separated, e.g. “streetwear, london”. Use tags to group prospects for a follow up.">
         <input id="bulk-tags" value={value} onChange={(event) => setValue(event.target.value)} className={inputClass} aria-describedby="bulk-tags-hint" />
       </Field>
     </Dialog>
@@ -241,7 +241,7 @@ export default function ProspectsList() {
   async function doNotContact() {
     const yes = await ask({
       title: "Add to the do-not-contact list?",
-      body: <p>{ids.length} {ids.length === 1 ? "person" : "people"} will never be emailed by outreach, and their sequences stop now.</p>,
+      body: <p>{ids.length} {ids.length === 1 ? "person" : "people"} will never be emailed by outreach, and their follow ups stop now.</p>,
       confirmLabel: "Add them",
       danger: true,
     });
@@ -270,7 +270,7 @@ export default function ProspectsList() {
       {asking}
       <PageHeader
         title="Prospects"
-        description="The people at brands you want to reach. Import a spreadsheet, then add them to a sequence."
+        description="The people at brands you want to reach. Import a spreadsheet, then add them to a follow up."
         actions={
           canEdit && (
             <>
@@ -287,7 +287,7 @@ export default function ProspectsList() {
 
       {forSequence && canEdit && (
         <Notice tone="info">
-          Tick the prospects to add, then choose <strong>Add to sequence</strong>.
+          Tick the prospects to add, then choose <strong>Add to follow up</strong>.
         </Notice>
       )}
 
@@ -326,7 +326,7 @@ export default function ProspectsList() {
           <div className="otr-bulk otr-pr-sticky">
             <span className="otr-strong otr-num">{selected.size} selected</span>
             <Button variant="primary" size="sm" onClick={() => setDialog("enroll")}>
-              <ListPlus size={14} sw={1.9} aria-hidden="true" /> Add to sequence
+              <ListPlus size={14} sw={1.9} aria-hidden="true" /> Add to follow up
             </Button>
             <Button variant="outline" size="sm" onClick={() => setDialog("tag")}>
               <Tag size={14} sw={1.9} aria-hidden="true" /> Tag

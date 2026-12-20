@@ -19,7 +19,7 @@
 .otr-title p { margin: 4px 0 0; max-width: 62ch; font-size: 13px; line-height: 1.5; color: var(--kb-ink-3); }
 .otr-title-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.otr-nav { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; margin-bottom: 4px; border-bottom: 1px solid var(--kb-line); scrollbar-width: none; }
+.otr-nav { position: relative; display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; margin-bottom: 4px; border-bottom: 1px solid var(--kb-line); scrollbar-width: none; }
 .otr-nav::-webkit-scrollbar { display: none; }
 .otr-nav a {
   display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px;

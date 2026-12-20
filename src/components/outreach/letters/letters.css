@@ -1,0 +1,184 @@
+/* ═════════════════════════════════════════════════════════════════
+   OUTREACH › LETTERS — what the Letters screen needs beyond outreach.css (everything is `.otr-let-*`)
+
+   Cards, buttons, fields, chips, notices and the bar of bulk actions are outreach.css's. This file adds the list of letters (a row that
+   opens), the sheet that shows the letter's text, the facts beside it, the email draft, and what is drawn in the two dialogs (the
+   handwriting preview and the settings).
+
+   The page sits inside `.kb` and reads the `--kb-*` tokens; the dialogs are portalled to <body> and read `--ink-*` instead. A class used
+   in both (a muted line, a word count) reads the `--let-*` tokens below, which are the `--kb-*` one where it exists and the `--ink-*` one
+   where it does not, so light, dark and the solid fallback follow in both places without a rule of their own. A rule in this file never
+   sets a property that one of outreach.css's helpers also sets on the same element, so the order of the two files does not matter.
+══════════════════════════════════════════════════════════════════ */
+
+.otr-page, .otr-dialog {
+  --let-ink: var(--kb-ink, var(--ink));
+  --let-ink-2: var(--kb-ink-2, var(--ink-2));
+  --let-ink-3: var(--kb-ink-3, var(--ink-3));
+  --let-line: var(--kb-line, var(--line));
+  --let-line-hi: var(--kb-line-hi, var(--line-strong));
+  --let-well: var(--kb-well, color-mix(in srgb, var(--ink) 6%, transparent));
+  --let-surface: var(--kb-surface, var(--card));
+  --let-accent: var(--kb-accent, var(--mint-deep));
+  --let-good: var(--kb-good, var(--mint-deep));
+  --let-warn: var(--kb-warn, #7d5512);
+  --let-bad: var(--kb-bad, #a8442c);
+}
+:root[data-theme="dark"] .otr-dialog { --let-good: #8ee0b3; --let-warn: #f0d79a; --let-bad: #f4ae98; }
+
+/* ── Small text ────────────────────────────────────────────────── */
+
+.otr-let-faint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--let-ink-3); }
+.otr-let-p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--let-ink); overflow-wrap: anywhere; }
+.otr-let-h { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--let-ink-3); }
+.otr-let-line { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--let-ink-3); }
+.otr-let-line strong { font-weight: 600; color: var(--let-ink); }
+.otr-let-warn { color: var(--let-warn); }
+.otr-let-bad { color: var(--let-bad); }
+.otr-let-wc { font-variant-numeric: tabular-nums; }
+.otr-let-wc.is-ok { color: var(--let-good); }
+.otr-let-wc.is-warn { color: var(--let-warn); }
+.otr-let-linkbtn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.otr-let-linkbtn:focus-visible { outline: 2px solid var(--let-accent); outline-offset: 2px; border-radius: 4px; }
+.otr-let-ext { display: inline-flex; align-items: center; gap: 4px; width: max-content; max-width: 100%; font-size: 12px; overflow-wrap: anywhere; }
+.otr-let-problems { margin: 0; padding-left: 18px; list-style: disc; }
+/* A long address wraps like text with the arrow after its last word (the usual outside link keeps the arrow beside its whole box). */
+.otr-let-ext.otr-let-ext--wrap { display: inline; width: auto; }
+.otr-let-ext--wrap svg { display: inline; margin-left: 4px; vertical-align: -1px; }
+
+/* ── Above the list: the chips, the allowance line, the run ─────── */
+
+.otr-let-chiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.otr-let-chiprow .otr-let-groups { flex: 1 1 auto; min-width: 0; }
+.otr-let-refresh { flex: none; margin-left: auto; }
+.otr-let-groups { gap: 6px; }
+.otr-let-groups .otr-chip { height: 30px; padding: 0 12px; }
+.otr-let-groups .otr-chip .otr-num { font-weight: 600; opacity: .75; }
+.otr-let-groups .otr-chip.is-on .otr-num { opacity: 1; }
+.otr-let-status { display: flex; flex-direction: column; gap: 2px; }
+
+.otr-let-run-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.otr-let-run-line { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.otr-let-run-end { display: flex; justify-content: flex-end; margin-top: 4px; }
+.otr-let-bar { margin-top: 10px; }
+.otr-notice .otr-let-run-note { margin-top: 8px; font-size: 12px; opacity: .85; }
+
+/* ── The card that holds the list ──────────────────────────────── */
+
+.otr-let-toolbar { align-items: center; }
+.otr-let-find { display: block; flex: 2 1 16rem; min-width: 0; }
+.otr-let-all { align-items: center; font-size: 12.5px; color: var(--let-ink-2); }
+.otr-let-all input { margin: 0; }
+.otr-let-none { padding: 40px 18px; text-align: center; font-size: 13px; color: var(--let-ink-3); }
+
+/* The bar of bulk actions stays in view while the rows scroll under it, so it is opaque. On a phone `position: sticky` does nothing (the
+   page scrolls in the window and `.kmain` clips it, see DESIGN.md), so there it scrolls with the rows. */
+.otr-let-bulk { position: sticky; top: 0; z-index: 4; background: color-mix(in srgb, var(--kb-accent) 9%, var(--kb-surface)); }
+.otr-let-inline { align-items: center; font-size: 12.5px; }
+.otr-let-inline input { margin: 0; }
+.otr-let-push { margin-left: auto; }
+.otr-let-bulk-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--let-ink-3); }
+
+/* ── One letter: a row that opens ──────────────────────────────── */
+
+.otr-let-list { margin: 0; padding: 0; list-style: none; }
+.otr-let-item { border-bottom: 1px solid var(--let-line); }
+.otr-let-item:last-child { border-bottom: 0; border-radius: 0 0 calc(var(--kb-r) - 1px) calc(var(--kb-r) - 1px); }
+.otr-let-item.is-selected { background: color-mix(in srgb, var(--let-accent) 7%, transparent); }
+
+.otr-let-head { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 16px; }
+.otr-let-head:hover { background: var(--let-well); }
+.otr-let-item:last-child:not(.is-open) .otr-let-head { border-radius: inherit; }
+.otr-let-check { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--let-accent); }
+.otr-let-check:focus-visible { outline: 2px solid var(--let-accent); outline-offset: 2px; }
+.otr-let-toggle {
+  flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px;
+  padding: 12px 0; background: none; border: 0; color: var(--let-ink); font: inherit; text-align: left; cursor: pointer;
+}
+.otr-let-toggle:focus-visible { outline: 2px solid var(--let-accent); outline-offset: -2px; border-radius: 10px; }
+.otr-let-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.otr-let-company { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--let-ink); overflow-wrap: anywhere; }
+.otr-let-sub { font-size: 12px; line-height: 1.4; color: var(--let-ink-3); overflow-wrap: anywhere; }
+.otr-let-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.otr-let-chev { color: var(--let-ink-3); transition: transform .15s; }
+.otr-let-item.is-open .otr-let-chev { transform: rotate(180deg); }
+
+@media (max-width: 640px) {
+  .otr-let-head { padding: 0 10px 0 12px; }
+  .otr-let-toggle { grid-template-columns: minmax(0, 1fr) auto; }
+  .otr-let-tags { grid-column: 1; grid-row: 2; justify-content: flex-start; }
+  .otr-let-chev { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (pointer: coarse) {
+  .otr-let-check { width: 22px; height: 22px; }
+  .otr-let-toggle { padding: 14px 0; }
+  .otr-let-details summary { display: inline-flex; align-items: center; min-height: 40px; }
+  .otr-let-groups .otr-chip { height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) { .otr-let-chev { transition: none; } }
+
+/* ── An open letter ────────────────────────────────────────────── */
+
+.otr-let-detail { display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 18px; }
+.otr-let-links { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12.5px; }
+.otr-let-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+.otr-let-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-width: 960px) { .otr-let-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .otr-let-detail { padding: 2px 12px 16px; } }
+
+.otr-let-text { display: flex; flex-direction: column; gap: 8px; }
+.otr-let-paper { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--let-line-hi); background: var(--let-surface); }
+.otr-let-to { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-style: normal; font-size: 12px; line-height: 1.5; color: var(--let-ink-3); overflow-wrap: anywhere; }
+.otr-let-to strong { font-weight: 600; color: var(--let-ink); }
+.otr-let-words { margin: 0; white-space: pre-line; font-size: 14px; line-height: 1.65; color: var(--let-ink); overflow-wrap: anywhere; }
+.otr-let-words--plain { font-size: 13px; }
+.otr-let-editor { min-height: 16rem; line-height: 1.6; }
+.otr-let-count { margin: 0; font-size: 12px; color: var(--let-ink-3); }
+
+.otr-let-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.otr-let-evidence { display: flex; flex-direction: column; gap: 16px; }
+.otr-let-facts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.otr-let-facts li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 13px; line-height: 1.5; color: var(--let-ink); overflow-wrap: anywhere; }
+.otr-let-quote { margin: 0; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--let-accent) 45%, transparent); font-size: 12px; font-style: italic; line-height: 1.5; color: var(--let-ink-2); }
+.otr-let-details { margin-top: 2px; font-size: 12.5px; color: var(--let-ink-3); }
+.otr-let-details summary { cursor: pointer; font-weight: 600; color: var(--let-ink-2); }
+.otr-let-details summary:focus-visible { outline: 2px solid var(--let-accent); outline-offset: 2px; border-radius: 4px; }
+.otr-let-details > ul { margin-top: 8px; }
+.otr-let-pages-read { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.otr-let-dl { grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; font-size: 12.5px; }
+.otr-let-dl dt { color: var(--let-ink-3); }
+.otr-let-dl dd { color: var(--let-ink); }
+
+.otr-let-email { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--let-line); background: var(--let-well); }
+.otr-let-email-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.otr-let-email-top .otr-let-h { margin: 0; }
+.otr-let-fields { display: flex; flex-direction: column; gap: 12px; }
+.otr-let-email code { padding: 1px 5px; border-radius: 5px; background: var(--let-well); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--let-ink); }
+@media (max-width: 640px) { .otr-let-email { padding: 12px; } }
+
+/* ── The handwriting preview (a dialog) ────────────────────────── */
+
+.otr-let-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+@media (max-width: 640px) { .otr-let-picks { grid-template-columns: minmax(0, 1fr); } }
+.otr-let-envelope { margin-bottom: 14px; }
+.otr-let-envelope small, .otr-let-fs .otr-check small { color: var(--let-ink-3); }
+.otr-let-pages { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 14px; border-radius: 12px; background: var(--let-well); }
+.otr-let-sheet { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+.otr-let-sheet figcaption { font-size: 11.5px; color: var(--let-ink-3); }
+.otr-let-page { max-width: 100%; line-height: 0; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 8px 22px -10px rgba(0, 0, 0, .4); }
+
+/* ── The settings (a dialog) ───────────────────────────────────── */
+
+.otr-let-form { display: flex; flex-direction: column; gap: 16px; }
+.otr-let-fs { margin: 0; min-width: 0; padding: 14px; border-radius: 12px; border: 1px solid var(--let-line-hi); }
+.otr-let-fs legend { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--let-ink); }
+.otr-let-gap { margin-top: 12px; }
+.otr-let-modes { display: flex; flex-direction: column; gap: 10px; }
+.otr-let-limit { margin-top: 12px; max-width: 18rem; }
+.otr-let-sample { display: flex; justify-content: center; min-height: 6rem; margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--let-well); }
+/* Only the top of the page: the style and the ink show in the first lines, and a whole page would fill the dialog. */
+.otr-let-sample-page { max-width: 420px; max-height: 13rem; overflow: hidden; border-radius: 4px; }
+.otr-let-auto { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--let-line); }
+.otr-let-run-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
+@media (max-width: 640px) { .otr-let-fs { padding: 12px; } }

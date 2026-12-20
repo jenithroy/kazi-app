@@ -42,7 +42,7 @@ export function checkStep({ subject, body, position, unsubscribeLink }) {
     }
     if (count > 150) add("length", "warn", `${count} words`, "First emails under about 125 words get the most replies. Say one thing and ask one question.");
   } else if (count > 100) {
-    add("length", "warn", `${count} words`, "Follow-ups work best short — two or three sentences.");
+    add("length", "warn", `${count} words`, "Follow-up emails work best short — two or three sentences.");
   }
   if (count > 0 && count < 12) add("short", "warn", "Very short", "Add a sentence of context so the email stands on its own.");
 

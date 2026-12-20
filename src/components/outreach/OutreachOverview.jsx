@@ -1,14 +1,14 @@
 /**
  * Marketing › Outreach › Overview: the first screen of Outreach. It answers "is it working, and does anything need me?".
  *
- * Top to bottom: a setup checklist until the first mailbox, prospects and sequence are in place; four number tiles (emails sent and replies in
+ * Top to bottom: a setup checklist until the first mailbox, prospects and follow up are in place; four number tiles (emails sent and replies in
  * 7 days, reply rate and bounce rate in 30 days); what needs attention (replies to answer, mailboxes to reconnect, prospects whose email
  * failed); recent activity; each mailbox's use of its daily limit; and the state of the worker.
  *
  * The worker is the Cloudflare Worker's every-minute cron trigger (wrangler.jsonc, worker/lib/outreach/). Every run writes
  * `outreach_worker_state`, which is how this page tells "running" from "stopped": no run in the last 10 minutes counts as stopped.
  *
- * "Run now", "Retry" and "New sequence" write or start writing, so they are only offered with Edit on the Outreach tab (`canEdit`). The
+ * "Run now", "Retry" and "New follow up" write or start writing, so they are only offered with Edit on the Outreach tab (`canEdit`). The
  * database refuses them for everyone else anyway; this only keeps the page from offering what would fail.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -45,6 +45,9 @@ const Circle = (p) => <Ico {...p} s={<circle cx="12" cy="12" r="9" />} />;
 const CircleCheck = (p) => <Ico {...p} s={<><circle cx="12" cy="12" r="9" /><path d="M8 12.5l3 3 5-6" /></>} />;
 
 const prospectUrl = (id) => `${outreachPath("prospect")}?id=${id}`;
+// Mail replaced the Replies and Mailboxes tabs: replies are its Replied folder, and the mailboxes open in a panel on it.
+const REPLIES = `${outreachPath("mail")}?folder=replied`;
+const MAILBOXES = `${outreachPath("mail")}?mailboxes=open`;
 
 function Tile({ label, value, note, warn = false }) {
   return (
@@ -119,15 +122,15 @@ export default function OutreachOverview() {
   const header = (
     <PageHeader
       title="Overview"
-      description="Personal emails to brands, sent from your own Google Workspace mailboxes a few minutes apart. When someone replies, their sequence stops and the reply lands here and in Gmail."
+      description="Personal emails to brands, sent from your own Google Workspace mailboxes a few minutes apart. When someone replies, their follow up stops and the reply lands in Mail and in Gmail."
       actions={
         canEdit && (
           <>
             <Button variant="outline" onClick={runNow} busy={running} title="Check for replies and send anything due now, instead of waiting for the next minute">
               {!running && <Icons.Play size={14} aria-hidden="true" />} Run now
             </Button>
-            <Link to={outreachPath("sequence")} className={buttonClass("primary")}>
-              <Icons.Plus size={16} aria-hidden="true" /> New sequence
+            <Link to={outreachPath("follow-up")} className={buttonClass("primary")}>
+              <Icons.Plus size={16} aria-hidden="true" /> New follow up
             </Link>
           </>
         )
@@ -141,7 +144,7 @@ export default function OutreachOverview() {
         {header}
         <Notice tone="error" title="Couldn't load outreach">
           <p>{error}</p>
-          <p>If this mentions a missing table, run supabase/migrations/0084_outreach.sql (see OUTREACH.md).</p>
+          <p>If this mentions a missing table, run supabase/migrations/0084_outreach.sql, then 0087_outreach_followups.sql (see OUTREACH.md).</p>
         </Notice>
       </>
     );
@@ -160,13 +163,13 @@ export default function OutreachOverview() {
   const lastRun = worker?.last_run_at ? new Date(worker.last_run_at).getTime() : null;
   const schedulerOk = lastRun && now - lastRun < SCHEDULER_STALE_MS;
   const checklist = [
-    { done: connected.length > 0, label: "Connect a Google Workspace mailbox", to: outreachPath("mailboxes") },
+    { done: connected.length > 0, label: "Connect a Google Workspace mailbox", to: MAILBOXES },
     { done: numbers.prospects > 0, label: "Import the brands you want to reach", to: outreachPath("prospects/import") },
-    { done: numbers.sequences.some((sequence) => sequence.steps?.[0]?.count > 0), label: "Write a sequence", to: outreachPath("sequence") },
+    { done: numbers.sequences.some((sequence) => sequence.steps?.[0]?.count > 0), label: "Write a follow up", to: outreachPath("follow-up") },
     {
       done: numbers.sequences.some((sequence) => sequence.status === "active") && (numbers.active > 0 || numbers.sent7 > 0),
       label: "Activate it and add prospects",
-      to: outreachPath("sequences"),
+      to: outreachPath("follow-ups"),
     },
     { done: Boolean(schedulerOk), label: "The worker is running (its schedule is set in wrangler.jsonc; OUTREACH.md)", to: null },
   ];
@@ -236,7 +239,7 @@ export default function OutreachOverview() {
                         {numbers.toHandle} {numbers.toHandle === 1 ? "reply" : "replies"} to answer
                       </span>
                     </span>
-                    <Link to={outreachPath("replies")} className={buttonClass("outline", "sm")}>
+                    <Link to={REPLIES} className={buttonClass("outline", "sm")}>
                       Open replies <Icons.ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   </li>
@@ -249,8 +252,8 @@ export default function OutreachOverview() {
                         <Icons.AlertTriangle size={14} className="otr-tone-bad" aria-hidden="true" />
                         <span>{mailbox.email} needs reconnecting</span>
                       </span>
-                      <Link to={outreachPath("mailboxes")} className={buttonClass("outline", "sm")}>
-                        Mailboxes
+                      <Link to={`${MAILBOXES.replace("open", mailbox.id)}`} className={buttonClass("outline", "sm")}>
+                        Reconnect
                       </Link>
                     </li>
                   ))}
@@ -310,7 +313,7 @@ export default function OutreachOverview() {
           <Card
             title="Mailboxes"
             actions={
-              <Link to={outreachPath("mailboxes")} className={buttonClass("ghost", "sm")}>
+              <Link to={MAILBOXES} className={buttonClass("ghost", "sm")}>
                 Manage
               </Link>
             }
@@ -320,7 +323,7 @@ export default function OutreachOverview() {
                 None connected yet.{" "}
                 {canEdit && (
                   <>
-                    <Link to={outreachPath("mailboxes")} className="otr-link">
+                    <Link to={MAILBOXES} className="otr-link">
                       Connect one
                     </Link>
                     .
@@ -364,7 +367,7 @@ export default function OutreachOverview() {
             </p>
             {worker?.last_error && <p className="otr-note otr-note--bad">{worker.last_error}</p>}
             <p className="otr-note">
-              It runs every minute: it reads new mail first, then sends at most one email per mailbox, inside each sequence&rsquo;s sending
+              It runs every minute: it reads new mail first, then sends at most one email per mailbox, inside each follow up&rsquo;s sending
               hours.
             </p>
           </Card>

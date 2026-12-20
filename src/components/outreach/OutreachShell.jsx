@@ -1,5 +1,5 @@
 /**
- * The frame every Marketing › Outreach screen sits in: the page title, the sub-navigation, a short message when the person may look but not
+ * The frame every Marketing › Outreach screen sits in: the page title, the sub-navigation (Overview, Prospects, Follow ups, Letters, Mail, Do not contact), a short message when the person may look but not
  * change, and the small toasts the screens use to say what they did. It also gives the screens one `useOutreach()` instead of each one
  * working out permissions and time for itself.
  *
@@ -31,9 +31,10 @@ export function useOutreach() {
 const SECTIONS = [
   { to: "", label: "Overview", match: (path) => path === "" },
   { to: "prospects", label: "Prospects", match: (path) => path.startsWith("prospect") },
-  { to: "sequences", label: "Sequences", match: (path) => path.startsWith("sequence") },
-  { to: "replies", label: "Replies", match: (path) => path.startsWith("replies") },
-  { to: "mailboxes", label: "Mailboxes", match: (path) => path.startsWith("mailboxes") || path.startsWith("connect") },
+  { to: "follow-ups", label: "Follow ups", match: (path) => path.startsWith("follow-up") || path.startsWith("sequence") },
+  { to: "letters", label: "Letters", match: (path) => path.startsWith("letters") },
+  // Mail holds what were the Replies and Mailboxes tabs; those two addresses (and the Google sign-in's way back) still land here.
+  { to: "mail", label: "Mail", match: (path) => path.startsWith("mail") || path.startsWith("replies") || path.startsWith("mailboxes") || path.startsWith("connect") },
   { to: "do-not-contact", label: "Do not contact", match: (path) => path.startsWith("do-not-contact") },
 ];
 
@@ -47,7 +48,7 @@ function OutreachNav({ toHandle }) {
       {SECTIONS.map((section) => (
         <Link key={section.to} to={outreachPath(section.to)} aria-current={section.match(sub) ? "page" : undefined}>
           {section.label}
-          {section.label === "Replies" && toHandle > 0 && (
+          {section.label === "Mail" && toHandle > 0 && (
             <span className="otr-nav-count">
               {toHandle}
               <span className="sr-only"> to handle</span>
@@ -71,7 +72,7 @@ export default function OutreachShell({ children }) {
     return () => clearInterval(id);
   }, []);
 
-  // The replies still to handle, for the Replies tab. Read again on every navigation and whenever a screen says it dealt with one.
+  // The replies still to handle, for the Mail tab. Read again on every navigation and whenever a screen says it dealt with one.
   const { pathname } = useLocation();
   const [toHandle, setToHandle] = useState(0);
   const refreshReplyCount = useCallback(() => {

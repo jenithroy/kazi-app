@@ -39,7 +39,7 @@ function titleOf(tab, doc, words) {
   return <>{numberOf(tab, doc)}: <CustomerLink customerId={doc.customerId} name={who}>{who}</CustomerLink></>;
 }
 
-export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems, canEdit, canAddCustomers, profile, region, api, onClose }) {
+export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems, canEdit, canAddCustomers, profile, region, api, onClose, initial, fromRequest, onSaved }) {
   const meta = DOC_TYPES[tab];
   const words = WORDS[tab];
   const uid = useId();
@@ -49,7 +49,8 @@ export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems
   const editable = canEdit && (creating || doc.status !== "Cancelled");
   const { currencies, currencyName } = useCurrency();
 
-  const { form, set, reset, dirty } = useCardForm(() => (doc ? formFromDoc(tab, doc) : { ...newForm(tab), region }));
+  // `initial`: what a quote request already knows (the client's name and phone, a reference line), for a new document started from one
+  const { form, set, reset, dirty } = useCardForm(() => (doc ? formFromDoc(tab, doc) : { ...newForm(tab), region, ...initial }));
   const [panError, setPanError] = useState("");
   const [saved, setSaved] = useState("");
   const [savedWarning, setSavedWarning] = useState("");
@@ -59,6 +60,11 @@ export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems
   // meanwhile, here or by someone else) would write the old values back over the new ones, so that save is refused.
   const opened = useRef(doc ? { status: doc.status, amountPaid: Number(doc.amountPaid || 0), updatedAt: doc.updatedAt || "" } : null);
   const regionTouched = useRef(false);
+  // A card started from a quote request links the FIRST document it saves to that request, and no other: "Save and add another" goes on with
+  // the next document, perhaps for another client, and linking that one would take the request over from the first. The ref makes it once
+  // however many saves follow; the state takes the "linked when you save it" note off the card once it has done its job.
+  const requestLinked = useRef(false);
+  const [requestDone, setRequestDone] = useState(false);
   // The client is the first thing to fill in (the modal itself only knows how to focus a text box, and the first one here is the PAN)
   useEffect(() => { focusFirst(root.current?.closest("form"), `#${CSS.escape(`${uid}-client`)}`); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // A new document is in the region on screen until the person chooses one themselves (the region can change from another tab while the card is open)
@@ -124,6 +130,11 @@ export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems
     const res = await saveDoc({ tab, form, editingId: doc?.id || null, plan, profile, region });
     if (!res.ok) return res;
     if (res.warning && !again) api.notify(res.warning, "warn");
+    if (creating && onSaved && !requestLinked.current) {        // only the first save of a card started from a request (see requestLinked)
+      requestLinked.current = true;
+      setRequestDone(true);
+      try { await onSaved(res); } catch (err) { console.error(err); }       // linking it to its request never stops the save
+    }
     if (!again) { await api.reload(); return { ok: true }; }
     // the next document starts at once, on the same date and in the same currency; the list catches up behind it
     setSaved(`${res.number} · ${money(totals.total)}`);
@@ -304,6 +315,7 @@ export default function DocCard({ tab, doc, allOfKind, customers, inventoryItems
         <div className="fn-eid">{creating ? "Given when saved" : numberOf(tab, doc)}</div>
         {!creating && <div className="bl-stat"><Tag tone={statusTone(doc.status)}>{doc.status}</Tag></div>}
       </div>
+      {creating && fromRequest && !requestDone && <p className="ec-strip ec-wide" role="status"><span><b>For a quote request</b><small>From {fromRequest}. It is linked to the request when you save it, and you can then email it from Requests.</small></span></p>}
       {saved && <p className="ec-strip ec-wide" role="status"><span><b>Saved</b><small>{saved}. The next one is ready.</small></span></p>}
       {savedWarning && <p className="ec-strip is-warn ec-wide" role="alert"><span><b>{savedWarning}</b></span></p>}
       <div className="ec-block ec-wide">

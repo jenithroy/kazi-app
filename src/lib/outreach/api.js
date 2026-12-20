@@ -12,6 +12,10 @@ function fail(error, fallback) {
   if (error.code === "23505") throw new Error("That already exists.");
   if (error.code === "42501") throw new Error("Your account doesn't have permission to do that.");
   if (error.code === "22023" && /time zone/.test(error.message)) throw new Error("That time zone isn't recognised.");
+  // The database doesn't know the Mail screen's view or functions yet (PostgREST: PGRST202 / PGRST205; Postgres: 42883 / 42P01).
+  if (["PGRST202", "PGRST205", "42883", "42P01"].includes(error.code) && /outreach_(mail|conversations|followup)/.test(error.message ?? "")) {
+    throw new Error("Mail needs the latest database update: apply supabase/migrations/0087_outreach_followups.sql (see OUTREACH.md).");
+  }
   throw new Error(error.message || fallback);
 }
 
@@ -100,7 +104,7 @@ export async function getProspect(id) {
     supabase.from("outreach_prospects").select("*").eq("id", id).maybeSingle(),
     supabase
       .from("outreach_enrollments")
-      .select("*, sequence:outreach_sequences(id, name, status)")
+      .select("*, sequence:outreach_sequences(id, name, status, steps:outreach_steps(position, wait_days, wait_days_max))")
       .eq("prospect_id", id)
       .order("created_at", { ascending: false }),
     supabase
@@ -226,7 +230,7 @@ export async function upsertProspects(records, onProgress) {
   return saved;
 }
 
-// --- sequences -------------------------------------------------------------------------------
+// --- follow ups (called sequences in the database and in these function names) -------------------
 
 export async function listSequences({ includeArchived = false } = {}) {
   let query = supabase
@@ -234,14 +238,25 @@ export async function listSequences({ includeArchived = false } = {}) {
     .select("*, mailbox:outreach_mailboxes(email, status), steps:outreach_steps(count)")
     .order("created_at", { ascending: false });
   if (!includeArchived) query = query.neq("status", "archived");
-  const [sequences, stats] = await Promise.all([query, supabase.from("outreach_sequence_stats").select("*")]);
-  fail(sequences.error || stats.error, "Couldn't load sequences");
+  // How many follow-up emails are left and when the next is due come from a view added in migration 0087; the list still loads without it.
+  const progress = Promise.resolve(supabase.from("outreach_followup_stats").select("*")).then((result) => result, () => ({ data: null }));
+  const [sequences, stats, followUps] = await Promise.all([query, supabase.from("outreach_sequence_stats").select("*"), progress]);
+  fail(sequences.error || stats.error, "Couldn't load follow ups");
   const bySequence = new Map(stats.data.map((row) => [row.sequence_id, row]));
+  const progressBySequence = new Map((followUps.data ?? []).map((row) => [row.sequence_id, row]));
   return sequences.data.map((sequence) => ({
     ...sequence,
     stepCount: sequence.steps?.[0]?.count ?? 0,
     stats: bySequence.get(sequence.id) ?? null,
+    progress: progressBySequence.get(sequence.id) ?? null,
   }));
+}
+
+/** Just the names, for a filter (Mail): every follow up, archived ones included, since their mail is still there. */
+export async function listFollowUpNames() {
+  const { data, error } = await supabase.from("outreach_sequences").select("id, name, status").order("name");
+  fail(error, "Couldn't load follow ups");
+  return data;
 }
 
 export async function getSequence(id) {
@@ -258,43 +273,49 @@ export async function getSequence(id) {
       .order("last_step_position", { ascending: false })
       .limit(1),
   ]);
-  fail(sequence.error || steps.error || stats.error || stepStats.error || furthest.error, "Couldn't load the sequence");
+  fail(sequence.error || steps.error || stats.error || stepStats.error || furthest.error, "Couldn't load the follow up");
   if (!sequence.data) return null;
   return {
     ...sequence.data,
     steps: steps.data,
     stats: stats.data,
     stepStats: stepStats.data,
-    // Emails up to here have gone to prospects still in the sequence: editable, but fixed in place.
+    // Emails up to here have gone to prospects still in the follow up: editable, but fixed in place.
     lockedThrough: furthest.data[0]?.last_step_position ?? 0,
   };
 }
 
-/** Saves settings and the full list of emails atomically; returns the sequence id. */
+/** Saves settings and the full list of emails atomically; returns the follow up's id. Each follow-up email carries the range of days it waits (wait_days to wait_days_max). */
 export async function saveSequence(id, settings, steps) {
   const { data, error } = await supabase.rpc("outreach_save_sequence", {
     p_sequence_id: id ?? null,
     p_settings: settings,
-    p_steps: steps.map((step) => ({ id: step.id ?? null, wait_days: Number(step.wait_days), subject: step.subject ?? "", body: step.body ?? "" })),
+    p_steps: steps.map((step) => ({
+      id: step.id ?? null,
+      wait_days: Number(step.wait_days),
+      wait_days_max: Number(step.wait_days_max ?? step.wait_days),
+      subject: step.subject ?? "",
+      body: step.body ?? "",
+    })),
   });
-  fail(error, "Couldn't save the sequence");
+  fail(error, "Couldn't save the follow up");
   return data;
 }
 
 export async function setSequenceStatus(id, status) {
   const { error } = await supabase.from("outreach_sequences").update({ status }).eq("id", id);
-  fail(error, "Couldn't change the sequence");
+  fail(error, "Couldn't change the follow up");
 }
 
 export async function deleteSequence(id) {
   const { error } = await supabase.from("outreach_sequences").delete().eq("id", id);
-  fail(error, "Couldn't delete the sequence");
+  fail(error, "Couldn't delete the follow up");
 }
 
 export async function enroll(sequenceId, prospectIds) {
   const results = await inBatches(prospectIds, 500, async (batch) => {
     const { data, error } = await supabase.rpc("outreach_enroll", { p_sequence_id: sequenceId, p_prospect_ids: batch });
-    fail(error, "Couldn't add prospects to the sequence");
+    fail(error, "Couldn't add prospects to the follow up");
     return [data];
   });
   return results.reduce(
@@ -312,7 +333,7 @@ export async function listEnrollments(sequenceId, { status = "", page = 0 } = {}
     .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
   if (status) query = query.in("status", status.split(","));
   const { data, error, count } = await query;
-  fail(error, "Couldn't load the prospects in this sequence");
+  fail(error, "Couldn't load the prospects in this follow up");
   return { rows: data, total: count ?? 0 };
 }
 
@@ -337,28 +358,73 @@ export async function updateEnrollments(ids, values) {
 export async function removeEnrollment(id) {
   const { data, error } = await supabase.from("outreach_enrollments").delete().eq("id", id).select("id");
   fail(error, "Couldn't remove");
-  if (!data?.length) throw new Error("Emails have already gone to this prospect — stop the sequence for them instead.");
+  if (!data?.length) throw new Error("Emails have already gone to this prospect — stop the follow up for them instead.");
 }
 
-// --- replies and activity --------------------------------------------------------------------
+// --- mail: conversations, replies and activity ----------------------------------------------
 
 const MESSAGE_SELECT =
   "*, prospect:outreach_prospects(id, email, first_name, last_name, company, status), sequence:outreach_sequences(id, name), mailbox:outreach_mailboxes(email)";
 
-export async function listInbound({ view = "todo", page = 0 } = {}) {
-  let query = supabase
+/**
+ * One page of conversations (50 a page) and how many there are in all, from the database's outreach_mail_list (migration 0087). A conversation
+ * is one enrolment of one prospect with its emails and any reply; each row is one line of the view outreach_conversations (the columns are listed
+ * in that migration). `folder`: all, waiting, replied, followed_up, attention, bounced or auto. `from` and `to` are moments (ISO), `to` not included.
+ */
+export async function listMail({ folder = "all", mailbox = "", followup = "", from = null, to = null, search = "", page = 0 } = {}) {
+  const { data, error } = await supabase.rpc("outreach_mail_list", {
+    p_folder: folder,
+    p_mailbox: mailbox || null,
+    p_sequence: followup || null,
+    p_from: from,
+    p_to: to,
+    p_search: search.trim() || null,
+    p_limit: PAGE_SIZE,
+    p_offset: page * PAGE_SIZE,
+  });
+  fail(error, "Couldn't load your mail");
+  return { rows: data?.rows ?? [], total: data?.total ?? 0 };
+}
+
+/** The folders' counts in one call: { all, waiting, replied, replied_unhandled, followed_up, attention, bounced, auto }. */
+export async function mailCounts({ mailbox = "", followup = "" } = {}) {
+  const { data, error } = await supabase.rpc("outreach_mail_counts", { p_mailbox: mailbox || null, p_sequence: followup || null });
+  fail(error, "Couldn't count your mail");
+  return data;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Narrows a query on outreach_messages to one conversation (see messageScope in mailModel.js for what belongs to it). */
+function inConversation(query, { enrollmentId, prospectId, withUnmatched }) {
+  if (!UUID.test(prospectId ?? "") || (enrollmentId && !UUID.test(enrollmentId))) throw new Error("That conversation doesn't look right. Reload the page.");
+  if (enrollmentId && withUnmatched) return query.or(`enrollment_id.eq.${enrollmentId},and(enrollment_id.is.null,prospect_id.eq.${prospectId})`);
+  if (enrollmentId) return query.eq("enrollment_id", enrollmentId);
+  return query.is("enrollment_id", null).eq("prospect_id", prospectId);
+}
+
+/** The emails and replies of one conversation, oldest first (test emails are not part of it). */
+export async function getConversationMessages(scope) {
+  const query = supabase
     .from("outreach_messages")
-    .select(MESSAGE_SELECT, { count: "exact" })
-    .eq("direction", "inbound")
-    .order("occurred_at", { ascending: false })
-    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
-  if (view === "todo") query = query.eq("kind", "reply").is("handled_at", null);
-  if (view === "replies") query = query.eq("kind", "reply");
-  if (view === "auto") query = query.eq("kind", "auto_reply");
-  if (view === "bounces") query = query.eq("kind", "bounce");
-  const { data, error, count } = await query;
-  fail(error, "Couldn't load replies");
-  return { rows: data, total: count ?? 0 };
+    .select("*, mailbox:outreach_mailboxes(email)")
+    .neq("kind", "test")
+    .order("occurred_at", { ascending: true })
+    .order("id");
+  const { data, error } = await inConversation(query, scope);
+  fail(error, "Couldn't load the conversation");
+  return data;
+}
+
+/** Marks every reply in a conversation that nobody has dealt with as handled. */
+export async function markConversationHandled(scope, handledBy) {
+  const query = supabase
+    .from("outreach_messages")
+    .update({ handled_at: new Date().toISOString(), handled_by: handledBy })
+    .eq("kind", "reply")
+    .is("handled_at", null);
+  const { error } = await inConversation(query, scope);
+  fail(error, "Couldn't mark it done");
 }
 
 export async function markHandled(ids, handledBy) {

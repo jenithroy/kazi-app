@@ -5,7 +5,7 @@
  * can be names, a company, a website... or "custom", kept on the prospect and usable in emails as {{column_name}}. 3: "Check the file"
  * looks at the database before anything is written, so the review can say how many are new, how many are already prospects, how many are on
  * the do-not-contact list (those are always skipped) and which rows had no usable email. Importing writes in batches of 200
- * (lib/outreach/api.js, upsertProspects), then offers to put the new people straight into a sequence.
+ * (lib/outreach/api.js, upsertProspects), then offers to put the new people straight into a follow up.
  *
  * Importing writes prospects, so it needs Edit on the Outreach tab; without it the page only says so.
  */
@@ -158,7 +158,7 @@ export default function ProspectImport() {
         <div className="otr-row">
           {done.ids.length > 0 && (
             <Button variant="primary" onClick={() => setEnrolling(true)}>
-              <ListPlus size={16} sw={1.9} aria-hidden="true" /> Add them to a sequence
+              <ListPlus size={16} sw={1.9} aria-hidden="true" /> Add them to a follow up
             </Button>
           )}
           <Link to={outreachPath("prospects")} className={buttonClass("outline")}>
@@ -268,7 +268,7 @@ export default function ProspectImport() {
           </div>
 
           <div className="otr-grid2 otr-mt-lg">
-            <Field id="import-tags" label="Tag everyone in this file" hint="Comma separated. Tags make it easy to pick these people for a sequence later.">
+            <Field id="import-tags" label="Tag everyone in this file" hint="Comma separated. Tags make it easy to pick these people for a follow up later.">
               <input id="import-tags" value={tags} onChange={(event) => { setTags(event.target.value); setReview(null); }} className={inputClass} aria-describedby="import-tags-hint" />
             </Field>
             <Field id="import-existing" label="People who are already prospects">

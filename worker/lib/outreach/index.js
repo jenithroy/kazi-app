@@ -7,6 +7,7 @@
  *       disconnect   revokes a mailbox's Google access and pauses its sequences
  *       send_test    sends one saved email to the caller's own address
  *       run_worker   "Run now": the same pass the schedule runs
+ *       quote_send   emails the quotation PDF to the person who asked for a quote, from the mailbox their reply came in on (requests.js)
  *   GET|POST /api/outreach/unsubscribe?t=  public. A prospect's unsubscribe link and mail apps' one-click unsubscribe (RFC 8058); the
  *                                          signed token in the address is the only credential
  *   scheduled (OUTREACH_CRON, every minute)  runOutreachCron(): reads every connected mailbox's new mail, then sends what is due
@@ -22,11 +23,22 @@ import { authorizeUrl, exchangeCode, GMAIL_READ, GMAIL_SEND, gmail, GoogleError,
 import { buildMessage } from "./mime.js";
 import { composeEmail, TEMPLATE_FIELDS } from "./template.js";
 import { mailboxAccessToken, runWorker, sendRaw, unsubscribeLinks } from "./worker.js";
-import { check, errorMessage, serviceClient } from "./util.js";
+import { check, errorMessage, HttpError, requestsLeft, serviceClient, withBudget } from "./util.js";
+import { REQUEST_ACTIONS, REQUEST_EMAILS_NEED, runRequestEmails } from "./requests.js";
 import { checkOutreachAccess } from "./access.js";
+import { LETTER_ACTIONS } from "./letters/index.js";
 
 /** The cron string in wrangler.jsonc's triggers.crons that runs the outreach pass; index.js tells it from the other schedules by this. */
 export const OUTREACH_CRON = "* * * * *";
+
+/**
+ * The mail pass spends most of a run's outgoing requests, and with two or more mailboxes what is left is seldom 25: the emails a sample request sends by
+ * itself would wait for ever. They are looked at whenever the run has room for the look and one email, about 15 (runRequestEmails sends what fits and
+ * says why when nothing does). The gate here is the lower of that and requests.js's own allowance (REQUEST_EMAILS_NEED), so this file never holds
+ * back a run that requests.js would send in.
+ */
+export const REQUEST_EMAILS_RUN_AT = 15;
+export const shouldRunRequestEmails = (left) => left >= Math.min(REQUEST_EMAILS_NEED, REQUEST_EMAILS_RUN_AT);
 
 const CALLBACK_PATH = "/marketing/outreach/connect";
 
@@ -36,13 +48,6 @@ const SAMPLE_PROSPECT = {
   fields: {},
   ...Object.fromEntries(TEMPLATE_FIELDS.filter((field) => !field.key.startsWith("sender_")).map((field) => [field.key, field.sample])),
 };
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 // --- connecting a mailbox ------------------------------------------------------------------
 
@@ -70,7 +75,7 @@ async function connectUrl(env, who, body) {
 async function connect(env, who, body) {
   const state = await verifyPayload(env, "google-connect", String(body.state ?? ""));
   if (!state || state.uid !== who.personId) {
-    throw new HttpError(400, "This sign-in link has expired or belongs to someone else. Start again from Mailboxes.");
+    throw new HttpError(400, "This sign-in link has expired or belongs to someone else. Start again from the mailboxes in Mail.");
   }
   const redirectUri = String(state.redirect_uri);
 
@@ -178,8 +183,8 @@ async function sendTest(env, who, body) {
   const { data: sequence } = check(
     await db.from("outreach_sequences").select("id, mailbox_id, unsubscribe_link").eq("id", String(body.sequence_id ?? "")).maybeSingle(),
   );
-  if (!sequence) throw new HttpError(404, "Save the sequence first.");
-  if (!sequence.mailbox_id) throw new HttpError(400, "Choose the mailbox this sequence sends from first.");
+  if (!sequence) throw new HttpError(404, "Save the follow up first.");
+  if (!sequence.mailbox_id) throw new HttpError(400, "Choose the mailbox this follow up sends from first.");
 
   const { data: mailbox } = check(await db.from("outreach_mailboxes").select("*").eq("id", sequence.mailbox_id).single());
   if (!["active", "paused"].includes(mailbox.status)) {
@@ -191,7 +196,7 @@ async function sendTest(env, who, body) {
   );
   const position = Number(body.step_position ?? 1);
   const step = steps?.find((candidate) => candidate.position === position);
-  if (!steps || !step) throw new HttpError(404, "Save the sequence first, so the test sends the saved version of this email.");
+  if (!steps || !step) throw new HttpError(404, "Save the follow up first, so the test sends the saved version of this email.");
 
   let prospect = SAMPLE_PROSPECT;
   if (body.prospect_id) {
@@ -249,8 +254,8 @@ const ACTIONS = Object.assign(Object.create(null), {
   connect,
   disconnect,
   send_test: sendTest,
-  run_worker: (env) => runWorker(env, serviceClient(env)),
-});
+  run_worker: (env) => withBudget(env, () => runWorker(env, serviceClient(env))),
+}, LETTER_ACTIONS, REQUEST_ACTIONS);
 
 /** POST /api/outreach. Throws AuthError for the caller; everything else is answered here. */
 export async function handleOutreachApi(request, env) {
@@ -341,7 +346,14 @@ export async function handleUnsubscribe(request, env) {
 /** One pass over every connected mailbox, on the minute. Never throws: a failed pass is written to outreach_worker_state by runWorker. */
 export async function runOutreachCron(env) {
   try {
-    await runWorker(env, serviceClient(env));
+    // One count of outgoing requests for the whole minute (util.js withBudget): the mail pass and the request emails after it share it.
+    await withBudget(env, async () => {
+      const db = serviceClient(env);
+      const summary = await runWorker(env, db);
+      // After the mail pass, in the same minute: the fixed emails a sample request sends by itself. Only when this run still has room for them
+      // (the mail pass counts every outgoing request; there is no extra schedule), and not when another run holds the lease.
+      if (!summary?.skipped && shouldRunRequestEmails(requestsLeft())) await runRequestEmails(env, db);
+    });
   } catch (error) {
     console.error("Outreach cron pass failed:", errorMessage(error));
   }

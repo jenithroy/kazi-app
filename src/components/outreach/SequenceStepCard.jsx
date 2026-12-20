@@ -1,9 +1,9 @@
 /**
- * One email of a sequence, as a card in the editor: the wait before it, its subject, its message with the "insert a variable" buttons, the
- * notes on how it will land in an inbox (lib/outreach/checks.js), and "Send me a test".
+ * One email of a follow up, as a card in the editor: for a follow-up email, how many days it waits ("send if there's no reply after 3 to 5 days"),
+ * its subject, its message with the "insert a variable" buttons, the notes on how it will land in an inbox (lib/outreach/checks.js), and "Send me a test".
  *
  * The card holds no state of its own. Every change goes up to the editor (`onChange`, `onMove`, `onRemove`), which owns the form. An email that
- * has already gone to prospects still in the sequence is `locked`: its text can be changed but it cannot be moved or removed, because the
+ * has already gone to prospects still in the follow up is `locked`: its text can be changed but it cannot be moved or removed, because the
  * prospects' progress is counted in emails. `readOnly` is for someone who may look but not change (the database refuses the write anyway;
  * this keeps the card from offering it): the fields stay readable and selectable, and everything that changes or sends is left out.
  */
@@ -11,8 +11,10 @@ import { useMemo } from "react";
 import { Ico, Icons, cn } from "../ui";
 import { checkStep } from "../../lib/outreach/checks";
 import { TEMPLATE_FIELDS } from "../../../worker/lib/outreach/template.js";
+import { checkWait, describeWait } from "../../../worker/lib/outreach/schedule.js";
 import { Button, Card, CheckList, Field, inputClass } from "./ui";
 import { percent } from "./parts";
+import { waitProblem } from "./sequenceForm";
 import "./sequences.css";
 
 const ArrowUp = (p) => <Ico {...p} d="M12 19V5M6 11l6-6 6 6" />;
@@ -70,10 +72,15 @@ export default function SequenceStepCard({
     [step.subject, step.body, index, unsubscribeLink],
   );
   const title = index === 0 ? "Email 1" : `Email ${index + 1} — follow-up`;
+  const wait = index > 0 ? checkWait(step.wait_days, step.wait_days_max) : null;
+  const problem = waitProblem(step, index);
   const description =
     index === 0
-      ? "Sent as soon as a prospect starts the sequence, inside its sending hours."
-      : `Sent ${step.wait_days} ${Number(step.wait_days) === 1 ? "day" : "days"} after email ${index}, unless they've replied.`;
+      ? "Sent as soon as a prospect starts this follow up, inside its sending hours."
+      : wait.ok
+        ? `Goes out ${describeWait(wait.min, wait.max)} after email ${index}, if they haven't replied.`
+        : `Goes out after email ${index}, if they haven't replied.`;
+  const waitId = `wait-${step.key}`;
 
   return (
     <Card
@@ -98,28 +105,64 @@ export default function SequenceStepCard({
       {stats && stats.sent > 0 && (
         <p className="otr-small otr-muted otr-p0 otr-mb">
           Sent {stats.sent.toLocaleString("en-GB")} · {stats.replied} {stats.replied === 1 ? "reply" : "replies"} after this email ({percent(stats.replied, stats.sent)})
-          {locked && " · already sent to prospects still in the sequence, so it can be edited but not moved or removed"}
+          {locked && " · already sent to prospects still in the follow up, so it can be edited but not moved or removed"}
         </p>
       )}
       <div className="otr-stack">
         {index > 0 && (
-          <Field id={`wait-${step.key}`} label="Wait (days after the previous email)">
-            <input
-              id={`wait-${step.key}`}
-              type="number"
-              min="0"
-              max="60"
-              value={step.wait_days}
-              onChange={(event) => onChange(index, "wait_days", event.target.value)}
-              readOnly={readOnly}
-              className={cn(inputClass, "otr-seq-wait")}
-            />
-          </Field>
+          <div className="otr-seq-range" role="group" aria-labelledby={`${waitId}-label`} aria-describedby={`${waitId}-note`}>
+            <div className="otr-seq-range-row">
+              <span id={`${waitId}-label`} className="otr-label">
+                Send if there&rsquo;s no reply after
+              </span>
+              <input
+                id={`${waitId}-min`}
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="60"
+                step="1"
+                value={step.wait_days}
+                onChange={(event) => onChange(index, "wait_days", event.target.value)}
+                readOnly={readOnly}
+                aria-label="Fewest days to wait"
+                aria-invalid={problem?.field === "min" || undefined}
+                className={cn(inputClass, "otr-seq-wait", problem?.field === "min" && "is-bad")}
+              />
+              <span aria-hidden="true">to</span>
+              <input
+                id={`${waitId}-max`}
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="60"
+                step="1"
+                value={step.wait_days_max}
+                onChange={(event) => onChange(index, "wait_days_max", event.target.value)}
+                readOnly={readOnly}
+                aria-label="Most days to wait"
+                aria-invalid={problem?.field === "max" || undefined}
+                className={cn(inputClass, "otr-seq-wait", problem?.field === "max" && "is-bad")}
+              />
+              <span>days</span>
+            </div>
+            {problem ? (
+              <p id={`${waitId}-note`} role="alert" className="otr-error">
+                {problem.message}
+              </p>
+            ) : (
+              <p id={`${waitId}-note`} className="otr-hint">
+                {wait.min === wait.max
+                  ? `Always ${describeWait(wait.min, wait.max)} after email ${index}.`
+                  : `Counted from when email ${index} goes out. The exact day is picked once for each prospect, somewhere from ${wait.min} to ${wait.max} days.`}
+              </p>
+            )}
+          </div>
         )}
         <Field
           id={`subject-${step.key}`}
           label="Subject"
-          hint={index > 0 ? "Leave empty to reply in the same thread (“Re: …”) — usually the best choice for follow-ups." : undefined}
+          hint={index > 0 ? "Leave empty to reply in the same thread (“Re: …”) — usually the best choice for follow-up emails." : undefined}
         >
           <input
             id={`subject-${step.key}`}
@@ -152,7 +195,7 @@ export default function SequenceStepCard({
         )}
         {!readOnly && (
           <div>
-            <Button variant="outline" size="sm" onClick={() => onTest(index + 1)} disabled={!canTest} title={canTest ? undefined : "Save the sequence and choose a mailbox first"}>
+            <Button variant="outline" size="sm" onClick={() => onTest(index + 1)} disabled={!canTest} title={canTest ? undefined : "Save the follow up and choose a mailbox first"}>
               <Icons.Send size={14} aria-hidden="true" /> Send me a test
             </Button>
           </div>

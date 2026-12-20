@@ -1,13 +1,14 @@
 /**
- * Marketing › Outreach › one sequence: write its emails, choose the mailbox they come from and when they go out, preview them for a real
- * prospect, activate or pause it, and see who is in it. With no `?id=` in the address it is a new sequence, started from the built-in
- * template. (The id is in the query string, not the path, as it was on the website this screen came from.)
+ * Marketing › Outreach › one follow up (/follow-up?id=…): write its emails, set how many days each follow-up email waits for a reply, choose the
+ * mailbox they come from and when they go out, preview them for a real prospect, activate or pause it, and see who is in it. With no `?id=` in
+ * the address it is a new follow up, started from the built-in template: the first email and two follow-ups. (The id is in the query string, not
+ * the path, as it was on the website this screen came from. Called a sequence in the database and in the names of these files.)
  *
  * The left column is the emails (sequenceForm.js has the form's shape; SequenceStepCard.jsx is one email), the right column is the sending
- * settings, the preview (SequencePreview.jsx) and the "More" card; under both, the prospects in the sequence (SequenceProspects.jsx).
+ * settings, the preview (SequencePreview.jsx) and the "More" card; under both, the prospects in the follow up (SequenceProspects.jsx).
  * The emails and settings are saved only when Save is pressed; activate, pause, archive, copy and delete act at once. Activating needs
- * everything saved and a working mailbox chosen, so a sequence cannot start sending from a half-written state. An email that has already gone
- * to prospects still in the sequence can be edited but not moved or removed.
+ * everything saved and a working mailbox chosen, so a follow up cannot start sending from a half-written state. An email that has already gone
+ * to prospects still in the follow up can be edited but not moved or removed.
  *
  * Permission: someone who may look but not change (`canEdit` false in OutreachShell) sees the same page with the fields read-only and every
  * button that saves, sends, activates, copies, archives or deletes left out. The database refuses those writes anyway; this keeps the page
@@ -25,12 +26,12 @@ import { outreachPath, useOutreach } from "./OutreachShell";
 import SequenceStepCard from "./SequenceStepCard";
 import SequencePreview from "./SequencePreview";
 import SequenceProspects from "./SequenceProspects";
-import { TIME_ZONES, emptyForm, settingsFrom, snapshot, toForm, validate, withKey } from "./sequenceForm";
+import { NEW_FOLLOW_UP_WAIT, TIME_ZONES, emptyForm, settingsFrom, snapshot, toForm, validate, withKey } from "./sequenceForm";
 import "./sequences.css";
 
 const Archive = (p) => <Ico {...p} s={<><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8M10 12h4" /></>} />;
 
-/** Keyed by id, so switching to another sequence (or a new one) starts from a clean slate. */
+/** Keyed by id, so switching to another follow up (or a new one) starts from a clean slate. */
 export default function SequenceEditor() {
   const [params] = useSearchParams();
   const id = params.get("id");
@@ -57,7 +58,7 @@ function SequenceEditorBody({ id }) {
       getSequence(id).then(
         (row) => {
           if (!row) {
-            setLoadError("This sequence doesn't exist any more.");
+            setLoadError("This follow up doesn't exist any more.");
             return;
           }
           const next = toForm(row);
@@ -132,7 +133,15 @@ function SequenceEditorBody({ id }) {
       }));
       return;
     }
-    setForm((current) => ({ ...current, steps: current.steps.map((item, i) => (i === index ? { ...item, [key]: value } : item)) }));
+    setForm((current) => ({
+      ...current,
+      steps: current.steps.map((item, i) => {
+        if (i !== index) return item;
+        // An exact wait (the same number twice) stays exact while its first number is changed.
+        if (key === "wait_days" && String(item.wait_days_max) === String(item.wait_days)) return { ...item, wait_days: value, wait_days_max: value };
+        return { ...item, [key]: value };
+      }),
+    }));
   }
 
   function moveStep(index, direction) {
@@ -157,10 +166,10 @@ function SequenceEditorBody({ id }) {
     setBusy("save");
     try {
       const savedId = await saveSequence(id, settingsFrom(form), form.steps);
-      notify("Sequence saved.");
+      notify("Follow up saved.");
       if (!id) {
         setSaved(snapshot(form));
-        navigate(`${outreachPath("sequence")}?id=${savedId}`, { replace: true });
+        navigate(`${outreachPath("follow-up")}?id=${savedId}`, { replace: true });
       } else {
         await load();
       }
@@ -177,8 +186,8 @@ function SequenceEditorBody({ id }) {
     const mailbox = mailboxes.find((row) => row.id === form.mailbox_id);
     if (status === "active") {
       if (dirty) return setFormError("Save your changes before activating.");
-      if (!mailbox) return setFormError("Choose the mailbox this sequence sends from, then save.");
-      if (mailbox.status === "error") return setFormError(`${mailbox.email} needs reconnecting first (Mailboxes).`);
+      if (!mailbox) return setFormError("Choose the mailbox this follow up sends from, then save.");
+      if (mailbox.status === "error") return setFormError(`${mailbox.email} needs reconnecting first (open Mailboxes in Mail).`);
     }
     setBusy(status);
     try {
@@ -206,10 +215,10 @@ function SequenceEditorBody({ id }) {
       const copyId = await saveSequence(
         null,
         { ...settingsFrom(form), name: `${form.name.trim()} (copy)` },
-        form.steps.map(({ wait_days, subject, body }) => ({ wait_days, subject, body })),
+        form.steps.map(({ wait_days, wait_days_max, subject, body }) => ({ wait_days, wait_days_max, subject, body })),
       );
       notify("Copied. You're now editing the copy.");
-      navigate(`${outreachPath("sequence")}?id=${copyId}`);
+      navigate(`${outreachPath("follow-up")}?id=${copyId}`);
     } catch (error) {
       notify(error.message, "error");
     } finally {
@@ -227,8 +236,8 @@ function SequenceEditorBody({ id }) {
     if (!yes) return;
     try {
       await deleteSequence(id);
-      notify("Sequence deleted.");
-      navigate(outreachPath("sequences"), { replace: true });
+      notify("Follow up deleted.");
+      navigate(outreachPath("follow-ups"), { replace: true });
     } catch (error) {
       notify(error.message, "error");
     }
@@ -247,7 +256,7 @@ function SequenceEditorBody({ id }) {
   }
 
   if (loadError) return <Notice tone="error">{loadError}</Notice>;
-  if (!form) return <Spinner label="Loading the sequence" />;
+  if (!form) return <Spinner label="Loading the follow up" />;
 
   const status = sequence?.status ?? "draft";
   const mailbox = mailboxes.find((row) => row.id === form.mailbox_id);
@@ -260,15 +269,15 @@ function SequenceEditorBody({ id }) {
   return (
     <>
       {asking}
-      <Link to={outreachPath("sequences")} className="otr-seq-back">
-        <Icons.ChevronLeft size={14} aria-hidden="true" /> Sequences
+      <Link to={outreachPath("follow-ups")} className="otr-seq-back">
+        <Icons.ChevronLeft size={14} aria-hidden="true" /> Follow ups
       </Link>
       <PageHeader
-        title={id ? form.name || "Untitled sequence" : "New sequence"}
+        title={id ? form.name || "Untitled follow up" : "New follow up"}
         description={
           stats
             ? `${stats.enrolled} prospects · ${stats.active} in progress · ${stats.replied} replied (${percent(stats.replied, stats.contacted)}) · ${stats.bounced} bounced`
-            : "Write the emails, choose who they come from and when they go out, then add prospects."
+            : "Write the first email and the follow-up emails that go out by themselves when nobody replies. Each follow-up waits a range of days after the email before it, and the exact day is picked once for each prospect."
         }
         actions={
           <div className="otr-row">
@@ -293,16 +302,16 @@ function SequenceEditorBody({ id }) {
       />
 
       {formError && <Notice tone="error">{formError}</Notice>}
-      {id && status === "active" && !mailbox && <Notice tone="warn">This sequence has no mailbox, so nothing is being sent. Choose one and save.</Notice>}
+      {id && status === "active" && !mailbox && <Notice tone="warn">This follow up has no mailbox, so nothing is being sent. Choose one and save.</Notice>}
       {id && status === "active" && mailbox && mailbox.status !== "active" && (
         <Notice tone="warn">
-          {mailbox.email} is {mailbox.status === "paused" ? "paused" : "not connected"}, so this sequence isn&rsquo;t sending.
+          {mailbox.email} is {mailbox.status === "paused" ? "paused" : "not connected"}, so this follow up isn&rsquo;t sending.
         </Notice>
       )}
 
       <div className="otr-cols">
         <div className="otr-stack otr-stack--lg otr-seq-col">
-          <Field id="sequence-name" label="Sequence name">
+          <Field id="sequence-name" label="Follow up name">
             <input
               id="sequence-name"
               value={form.name}
@@ -337,7 +346,7 @@ function SequenceEditorBody({ id }) {
             <div>
               <Button
                 variant="outline"
-                onClick={() => set("steps", [...form.steps, withKey({ wait_days: 4, subject: "", body: "" })])}
+                onClick={() => set("steps", [...form.steps, withKey({ ...NEW_FOLLOW_UP_WAIT, subject: "", body: "" })])}
                 disabled={form.steps.length >= 20}
               >
                 <Icons.Plus size={14} aria-hidden="true" /> Add a follow-up
@@ -345,9 +354,13 @@ function SequenceEditorBody({ id }) {
             </div>
           )}
           <p className="otr-small otr-muted otr-p0">
-            Two or three follow-ups get most of the replies a sequence will ever get. Prospects who reply, bounce or opt out never
-            receive the next one.
+            A follow-up email only goes out if the prospect hasn&rsquo;t replied. Prospects who reply, bounce or opt out never receive the next one.
           </p>
+          {form.steps.length > 4 && (
+            <p className="otr-small otr-muted otr-p0" role="note">
+              Most replies come from the first two or three follow-ups; more than that tends to annoy people.
+            </p>
+          )}
         </div>
 
         <div className="otr-stack otr-stack--lg otr-seq-col">
@@ -357,7 +370,7 @@ function SequenceEditorBody({ id }) {
                 <Field
                   id="sequence-mailbox"
                   label="Send from"
-                  hint={mailboxes.length ? undefined : "No mailboxes yet — connect one under Mailboxes."}
+                  hint={mailboxes.length ? undefined : "No mailboxes yet — connect one in Mail."}
                 >
                   <select
                     id="sequence-mailbox"
@@ -422,7 +435,7 @@ function SequenceEditorBody({ id }) {
                   />
                   <span>
                     <span id="stop-on-domain-reply-label">Stop for the whole company when anyone there replies</span>
-                    <small id="stop-on-domain-reply-note">So colleagues don&rsquo;t keep getting follow-ups after someone has answered.</small>
+                    <small id="stop-on-domain-reply-note">So colleagues don&rsquo;t keep getting follow-up emails after someone has answered.</small>
                   </span>
                 </label>
                 <label className="otr-check">
@@ -469,7 +482,7 @@ function SequenceEditorBody({ id }) {
                 )}
               </div>
               <p className="otr-small otr-muted otr-p0 otr-mt">
-                Archiving stops all sending and hides the sequence from lists. Sequences that have sent emails can&rsquo;t be deleted, so their
+                Archiving stops all sending and hides the follow up from lists. Follow ups that have sent emails can&rsquo;t be deleted, so their
                 history stays.
               </p>
             </Card>

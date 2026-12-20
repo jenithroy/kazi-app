@@ -142,3 +142,64 @@ export function randomGapSeconds(mailbox, random = Math.random) {
   const max = Math.max(min, mailbox.max_gap_seconds);
   return Math.round(min + random() * (max - min));
 }
+
+// ── Follow-up waits ───────────────────────────────────────────────────────────
+// A follow-up email waits a range of whole days after the one before it ("send if there's no reply after 3 to 5 days"). The day inside the
+// range is picked once for each prospect and email, in the database (outreach_followup_days, migration 0087), so what is here checks and
+// describes a range and works out when an email that has its day goes out.
+
+export const MAX_WAIT_DAYS = 60;
+
+const wholeDays = (value) => {
+  if (typeof value === "number") return Number.isInteger(value) ? value : null;
+  const text = String(value ?? "").trim();
+  return /^-?\d{1,4}$/.test(text) ? Number(text) : null;
+};
+
+/**
+ * Checks one follow-up email's wait. `min` and `max` are numbers or form values. A `max` that is undefined or null means exactly `min`; a
+ * blank string is a mistake. Returns { ok: true, min, max } (max equals min for an exact wait), or { ok: false, field: "min" | "max", message }
+ * with the message in plain words, ready to show next to the box that is wrong.
+ */
+export function checkWait(min, max) {
+  const low = wholeDays(min);
+  if (low === null) return { ok: false, field: "min", message: "Enter a whole number of days." };
+  if (low < 0 || low > MAX_WAIT_DAYS) return { ok: false, field: "min", message: `Use a number from 0 to ${MAX_WAIT_DAYS}.` };
+  if (max === undefined || max === null) return { ok: true, min: low, max: low };
+  const high = wholeDays(max);
+  if (high === null) return { ok: false, field: "max", message: "Enter a whole number of days." };
+  if (high < 0 || high > MAX_WAIT_DAYS) return { ok: false, field: "max", message: `Use a number from 0 to ${MAX_WAIT_DAYS}.` };
+  if (high < low) return { ok: false, field: "max", message: "The second number can't be lower than the first." };
+  return { ok: true, min: low, max: high };
+}
+
+/** "3 to 5 days", "4 days", "1 day", "the same day". A `max` that is missing or not above `min` is an exact wait. */
+export function describeWait(min, max) {
+  const low = Number(min);
+  const high = max === undefined || max === null || max === "" ? low : Number(max);
+  if (!(high > low)) return low === 0 ? "the same day" : `${low} ${low === 1 ? "day" : "days"}`;
+  return `${low} to ${high} ${high === 1 ? "day" : "days"}`;
+}
+
+/**
+ * The arithmetic of the database's outreach_followup_days: the day inside min..max that a whole number `hash` (from 0 up) selects. The
+ * database takes the hash from the first 7 hex digits of md5(enrolment id || ':' || email position), which is 28 bits. Same hash, same
+ * day; over many hashes every day of the range turns up; no second number, or one not above the first, is exactly `min`.
+ */
+export function waitDayFromHash(hash, min, max) {
+  const low = Number(min);
+  const high = max === undefined || max === null ? low : Number(max);
+  const whole = Math.abs(Math.trunc(Number(hash)));
+  if (!(high > low) || !Number.isFinite(whole)) return low;
+  return low + (whole % (high - low + 1));
+}
+
+/**
+ * When a follow-up email that has its day goes out: that many days after the one before it was sent, moved on to the first moment inside
+ * the sending days and hours ({ timezone, send_days, send_from, send_until }), or null when no day is a sending day. A mailbox that has
+ * reached its limit, or is still in its pause after the last email, holds it back a little more.
+ */
+export function followUpGoesOutAt(sentAt, days, window) {
+  const due = new Date(new Date(sentAt).getTime() + Number(days) * 86_400_000);
+  return nextWindowStart(due, window);
+}

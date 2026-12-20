@@ -1,5 +1,5 @@
 /**
- * Marketing › Outreach › Mailboxes: the Google Workspace accounts Outreach sends from.
+ * Marketing › Outreach › Mail › Mailboxes: the Google Workspace accounts Outreach sends from. Their settings open in a panel on the Mail screen (MailboxDrawer.jsx).
  *
  * Each person connects their own account (the button goes to Google and comes back to /marketing/outreach/connect, ConnectCallback.jsx), so
  * prospects hear from a real colleague and the emails sit in that person's Sent folder. Every mailbox has a card: the sender name, the
@@ -11,11 +11,11 @@
  * on the Outreach tab a person can connect an account and change the mailboxes they connected; a director or system admin (`isAdmin`) can
  * change anyone's. Everyone with the tab can look.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Ico, Icons } from "../ui";
-import { connectUrl, disconnectMailbox, listMailboxes, mailboxSentCounts, updateMailbox } from "../../lib/outreach/api";
+import { connectUrl, disconnectMailbox, updateMailbox } from "../../lib/outreach/api";
 import { effectiveDailyLimit } from "../../../worker/lib/outreach/schedule.js";
-import { Button, Card, EmptyState, Field, Notice, PageHeader, Spinner, inputClass } from "./ui";
+import { Button, Card, EmptyState, Field, Notice, Spinner, inputClass } from "./ui";
 import { MAILBOX_STATUS, StatusBadge } from "./parts";
 import useAsk from "../billing/useAsk";
 import { useOutreach } from "./OutreachShell";
@@ -57,8 +57,8 @@ function validate(form) {
 }
 
 /** `canChange`: this person may change this mailbox (see the header comment); otherwise its form is read-only. */
-function MailboxCard({ mailbox, sent, canChange, now, onSaved, onDisconnect }) {
-  const { notify } = useOutreach();
+export function MailboxCard({ mailbox, sent, canChange, now, onSaved, onDisconnect, onReconnect }) {
+  const { notify, canEdit } = useOutreach();
   const [form, setForm] = useState(() => toForm(mailbox));
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -134,15 +134,21 @@ function MailboxCard({ mailbox, sent, canChange, now, onSaved, onDisconnect }) {
             : "Disconnected. Reconnect to send from it again; its history is kept."
       }
       actions={
-        canChange && (
+        (canChange || (canEdit && !connected && onReconnect)) && (
           <div className="otr-row otr-row--end">
-            {connected && (
+            {/* Reconnecting is signing in with the same Google account again; anyone who may connect a mailbox may do it for one that has stopped working. */}
+            {canEdit && !connected && onReconnect && (
+              <Button variant="primary" size="sm" onClick={onReconnect}>
+                <Plug size={14} aria-hidden="true" /> Reconnect
+              </Button>
+            )}
+            {canChange && connected && (
               <Button variant="outline" size="sm" onClick={togglePause} disabled={saving}>
                 {mailbox.status === "paused" ? <Icons.Play size={14} aria-hidden="true" /> : <Icons.Pause size={14} aria-hidden="true" />}
                 {mailbox.status === "paused" ? "Resume" : "Pause"}
               </Button>
             )}
-            {mailbox.status !== "disconnected" && (
+            {canChange && mailbox.status !== "disconnected" && (
               <Button variant="danger" size="sm" onClick={() => onDisconnect(mailbox)}>
                 <Unplug size={14} aria-hidden="true" /> Disconnect
               </Button>
@@ -215,29 +221,30 @@ function MailboxCard({ mailbox, sent, canChange, now, onSaved, onDisconnect }) {
   );
 }
 
-export default function MailboxesManager() {
+/**
+ * The mailboxes themselves, for the panel that opens from Mail (MailboxDrawer.jsx): connect an account, and for each mailbox its settings, pause
+ * and disconnect. Mail owns the list and the counts (it draws them in its sidebar too) and hands them in; what is changed here is handed back
+ * through `onSaved` (one mailbox as the database now has it) and `onReload` (after a disconnect). `focusId` scrolls to one mailbox.
+ */
+export default function MailboxesPanel({ mailboxes, sent, error, onSaved, onReload, focusId }) {
   const { personId, canEdit, isAdmin, now, notify } = useOutreach();
   const [asking, ask] = useAsk();
-  const [mailboxes, setMailboxes] = useState(null);
-  const [sent, setSent] = useState({});
-  const [error, setError] = useState(null);
   const [connecting, setConnecting] = useState(false);
 
+  // Once for each mailbox asked for. The list is handed in again after every save and reload, and scrolling back to the mailbox each time would take the
+  // person away from whatever they had scrolled to or were typing in.
+  const scrolledTo = useRef(null);
   useEffect(() => {
-    let active = true;
-    Promise.all([listMailboxes(), mailboxSentCounts()]).then(
-      ([rows, counts]) => {
-        if (!active) return;
-        setMailboxes(rows);
-        setSent(counts);
-        setError(null);
-      },
-      (loadError) => active && setError(loadError.message),
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (!focusId) {
+      scrolledTo.current = null;
+      return;
+    }
+    if (!mailboxes || scrolledTo.current === focusId) return;
+    const card = document.getElementById(`mbx-${focusId}`);
+    if (!card) return;                          // not drawn yet (or not here): try again when the list comes in
+    scrolledTo.current = focusId;
+    card.scrollIntoView({ block: "start" });
+  }, [focusId, mailboxes]);
 
   async function connect() {
     setConnecting(true);
@@ -252,83 +259,59 @@ export default function MailboxesManager() {
   async function disconnect(mailbox) {
     const yes = await ask({
       title: `Disconnect ${mailbox.email}?`,
-      body: <p>Sequences sending from it will be paused, and Kazi&rsquo;s access to the account is revoked. Its sent history stays.</p>,
+      body: <p>Follow ups sending from it will be paused, and Kazi&rsquo;s access to the account is revoked. Its sent history stays.</p>,
       confirmLabel: "Disconnect",
       danger: true,
     });
     if (!yes) return;
     try {
       const result = await disconnectMailbox(mailbox.id);
-      setMailboxes((current) => current.map((row) => (row.id === mailbox.id ? { ...row, status: "disconnected", last_error: null } : row)));
       notify(
         result.paused_sequences
-          ? `Disconnected. ${result.paused_sequences} sequence${result.paused_sequences === 1 ? " was" : "s were"} paused — choose another mailbox for ${result.paused_sequences === 1 ? "it" : "them"}.`
+          ? `Disconnected. ${result.paused_sequences} follow up${result.paused_sequences === 1 ? " was" : "s were"} paused — choose another mailbox for ${result.paused_sequences === 1 ? "it" : "them"}.`
           : "Disconnected.",
       );
+      onReload();
     } catch (disconnectError) {
       notify(disconnectError.message, "error");
     }
   }
 
-  const replace = (row) => setMailboxes((current) => current.map((mailbox) => (mailbox.id === row.id ? row : mailbox)));
   const mayChange = (mailbox) => canEdit && (isAdmin || Boolean(personId && mailbox.connected_by === personId));
 
   return (
-    <>
+    <div className="otr-mailboxes">
       {asking}
-      <PageHeader
-        title="Mailboxes"
-        description="Outreach sends from real Google Workspace accounts through the Gmail API, so emails sit in your Sent folder and replies arrive in your inbox as usual."
-        actions={
-          canEdit && (
+      {canEdit && (
+        <>
+          <div>
             <Button variant="primary" onClick={connect} busy={connecting}>
               {!connecting && <Plug size={16} aria-hidden="true" />} Connect a Google account
             </Button>
-          )
-        }
-      />
-
-      {canEdit && (
-        <Notice tone="info" title="Before connecting">
-          <p>
-            Sign in with the Workspace account you want to send from. Google asks to let Kazi <strong>send email</strong> and{" "}
-            <strong>read your mail</strong>. Outreach only reads it to spot replies, bounces and out-of-office messages from prospects,
-            and keeps nothing else. You can disconnect at any time here or in your Google account&rsquo;s security settings.
-          </p>
-        </Notice>
+          </div>
+          <Notice tone="info" title="Before connecting">
+            <p>
+              Sign in with the Workspace account you want to send from. Google asks to let Kazi <strong>send email</strong> and{" "}
+              <strong>read your mail</strong>. Outreach only reads it to spot replies, bounces and out-of-office messages from prospects,
+              and keeps nothing else. You can disconnect at any time here or in your Google account&rsquo;s security settings.
+            </p>
+          </Notice>
+        </>
       )}
 
       {error && <Notice tone="error">{error}</Notice>}
       {!error && !mailboxes && <Spinner label="Loading mailboxes" />}
       {mailboxes && mailboxes.length === 0 && (
-        <EmptyState
-          title="No mailboxes yet"
-          action={
-            canEdit && (
-              <Button variant="primary" onClick={connect} busy={connecting}>
-                Connect a Google account
-              </Button>
-            )
-          }
-        >
+        <EmptyState title="No mailboxes yet">
           Each person sending outreach connects their own account, so prospects hear from a real colleague.
+          {!canEdit && " Someone with Edit on the Outreach tab can connect one."}
         </EmptyState>
       )}
-      {mailboxes && mailboxes.length > 0 && (
-        <div className="otr-stack">
-          {mailboxes.map((mailbox) => (
-            <MailboxCard
-              key={mailbox.id}
-              mailbox={mailbox}
-              sent={sent[mailbox.id] ?? 0}
-              canChange={mayChange(mailbox)}
-              now={now}
-              onSaved={replace}
-              onDisconnect={disconnect}
-            />
-          ))}
+      {mailboxes?.map((mailbox) => (
+        <div key={mailbox.id} id={`mbx-${mailbox.id}`}>
+          <MailboxCard mailbox={mailbox} sent={sent[mailbox.id] ?? 0} canChange={mayChange(mailbox)} now={now} onSaved={onSaved} onDisconnect={disconnect} onReconnect={connect} />
         </div>
-      )}
-    </>
+      ))}
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 /**
- * "Prospects in this sequence", under the editor: who is in it, how far each one has got, and the buttons to pause, resume, retry or stop one.
+ * "Prospects in this follow up", under the editor: who is in it, how far each one has got, how many follow-ups are left and when the next goes
+ * out, and the buttons to pause, resume, retry or stop one.
  *
  * Filtered by status with the row of tabs, fifty to a page. The first page of the unfiltered list is also handed up to the editor
  * (`onEnrolledLoaded`): the preview offers those prospects, and "Send me a test" fills the test in for the first of them. Adding prospects
@@ -10,22 +11,33 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Ico, cn } from "../ui";
 import { PAGE_SIZE, listEnrollments, updateEnrollments } from "../../lib/outreach/api";
-import { Button, Card, Notice, Spinner, buttonClass, relativeTime } from "./ui";
+import { Button, Card, Notice, Spinner, buttonClass } from "./ui";
 import { ENROLLMENT_STATUS, Pagination, StatusBadge, prospectName } from "./parts";
 import { outreachPath, useOutreach } from "./OutreachShell";
+import { formatShortDate } from "./mailModel";
 import "./sequences.css";
 
 const UserPlus = (p) => <Ico {...p} s={<><circle cx="8.5" cy="7" r="4" /><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><path d="M20 8v6M23 11h-6" /></>} />;
 
 const ENROLLMENT_FILTERS = [
   { id: "", label: "All" },
-  { id: "active", label: "Sending" },
+  { id: "active", label: "In progress" },
   { id: "error", label: "Needs attention" },
   { id: "replied", label: "Replied" },
   { id: "completed", label: "Finished" },
   { id: "paused", label: "Paused" },
   { id: "bounced,unsubscribed,stopped", label: "Stopped" },
 ];
+
+/** What an enrolment is waiting for: the first email, or the day its next follow-up goes out (picked when the email before it was sent). */
+function nextLine(enrollment, stepCount, now) {
+  const sent = enrollment.last_step_position;
+  if (sent === 0) return "first email goes out in the next sending window";
+  if (sent >= stepCount) return null;
+  const left = stepCount - sent;
+  const due = new Date(enrollment.next_send_at).getTime() <= now;
+  return `${due ? "next follow-up is due" : `next follow-up on ${formatShortDate(enrollment.next_send_at)}`} · ${left} ${left === 1 ? "follow-up email" : "follow-up emails"} left`;
+}
 
 export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoaded }) {
   const { canEdit, now, notify } = useOutreach();
@@ -42,7 +54,14 @@ export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoa
         if (!active) return;
         setResult(data);
         setError(null);
-        if (!filter && page === 0) onEnrolledLoaded(data.rows.map((row) => row.prospect).filter(Boolean));
+        // Each prospect carries where it stands in this follow up, so the preview can say when its next email is due.
+        if (!filter && page === 0) {
+          onEnrolledLoaded(
+            data.rows
+              .filter((row) => row.prospect)
+              .map((row) => ({ ...row.prospect, enrollment: { status: row.status, last_step_position: row.last_step_position, next_send_at: row.next_send_at } })),
+          );
+        }
       },
       (loadError) => active && setError(loadError.message),
     );
@@ -67,7 +86,7 @@ export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoa
     <Card
       flush
       className="otr-mt otr-seq-clip"
-      title="Prospects in this sequence"
+      title="Prospects in this follow up"
       actions={
         canEdit ? (
           <Link to={`${outreachPath("prospects")}?sequence=${sequenceId}`} className={buttonClass("outline", "sm")}>
@@ -114,7 +133,7 @@ export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoa
         {result && result.rows.length > 0 && (
           <div className="otr-table-wrap">
             <table className="otr-table otr-seq-people">
-              <caption className="sr-only">Prospects in this sequence</caption>
+              <caption className="sr-only">Prospects in this follow up</caption>
               <thead>
                 <tr>
                   <th scope="col">Prospect</th>
@@ -148,7 +167,9 @@ export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoa
                     </td>
                     <td className="otr-seq-quiet otr-seq-nowrap">
                       {enrollment.last_step_position} of {stepCount} sent
-                      {enrollment.status === "active" && <span className="otr-seq-line">next {relativeTime(enrollment.next_send_at, now)}</span>}
+                      {enrollment.status === "active" && nextLine(enrollment, stepCount, now) && (
+                        <span className="otr-seq-line">{nextLine(enrollment, stepCount, now)}</span>
+                      )}
                     </td>
                     {canEdit && (
                       <td className="otr-seq-actions">

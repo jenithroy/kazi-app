@@ -3,7 +3,8 @@
  *
  * The id is in the query string (not the path) because the website this screen came from was a static export; here it stays that way so
  * the links between the screens read the same. On the left, the person's details to edit (email, name, company, status, tags, notes and
- * any custom fields, which emails can use as {{name}}). On the right, the sequences they are in, with pause / resume / stop, and every
+ * any custom fields, which emails can use as {{name}}). On the right, the follow ups they are in (how far each has got, how many follow-ups are
+ * left and when the next goes out), with pause / resume / stop, and every
  * email sent to or received from them, newest first, with a link to the thread in Gmail.
  *
  * Without Edit on the Outreach tab the page is for reading: the details are greyed out and the buttons that change anything are gone.
@@ -14,10 +15,12 @@ import { Ico, Icons, cn } from "../ui";
 import { addSuppressions, deleteProspects, getProspect, removeEnrollment, saveProspect, updateEnrollments } from "../../lib/outreach/api";
 import { isValidEmail, normalizeEmail, splitTags } from "../../lib/outreach/csv";
 import { normalizeKey } from "../../../worker/lib/outreach/template.js";
-import { Button, Card, Field, Notice, PageHeader, Spinner, inputClass, relativeTime } from "./ui";
+import { describeWait } from "../../../worker/lib/outreach/schedule.js";
+import { Button, Card, Field, Notice, PageHeader, Spinner, inputClass } from "./ui";
 import { ENROLLMENT_STATUS, EnrollDialog, PROSPECT_STATUSES, ProspectStatus, StatusBadge, formatDateTime, gmailThreadUrl, prospectName } from "./parts";
 import useAsk from "../billing/useAsk";
 import { outreachPath, useOutreach } from "./OutreachShell";
+import { formatShortDate } from "./mailModel";
 import "./prospects.css";
 
 // Icons this app's set has no twin for, drawn the same way as its own (components/ui.jsx `Ico`).
@@ -57,6 +60,29 @@ const MESSAGE_LABEL = {
   auto_reply: () => "Automatic reply",
   bounce: () => "Bounced",
 };
+
+/** "Email 2 of 3 sent · next follow-up on Thu 8 Jan · 1 follow-up left". Until a day has been picked it says the range instead. */
+function enrollmentLine(enrollment, now) {
+  const steps = enrollment.sequence?.steps ?? [];
+  const total = steps.length;
+  const sent = enrollment.last_step_position;
+  const parts = [sent ? (total ? `Email ${sent} of ${total} sent` : `Sent email ${sent}`) : "Nothing sent yet"];
+  const left = total ? Math.max(total - Math.max(sent, 1), 0) : 0;
+  if (enrollment.status === "active") {
+    if (!sent) {
+      const second = steps.find((step) => step.position === 2);
+      parts.push(
+        second
+          ? `first email goes out in the next sending window, then a follow-up email ${describeWait(second.wait_days, second.wait_days_max)} later`
+          : "first email goes out in the next sending window",
+      );
+    } else if (left > 0) {
+      parts.push(new Date(enrollment.next_send_at).getTime() <= now ? "next follow-up is due" : `next follow-up on ${formatShortDate(enrollment.next_send_at)}`);
+    }
+  }
+  if (["active", "paused", "error"].includes(enrollment.status) && left > 0) parts.push(`${left} ${left === 1 ? "follow-up email" : "follow-up emails"} left`);
+  return parts.join(" · ");
+}
 
 function Timeline({ messages }) {
   const [open, setOpen] = useState(() => new Set());
@@ -217,7 +243,7 @@ export default function ProspectDetail() {
   async function doNotContact() {
     const yes = await ask({
       title: "Never email them again?",
-      body: <p>{prospect.email} goes on the do-not-contact list, and any sequence they&rsquo;re in stops now.</p>,
+      body: <p>{prospect.email} goes on the do-not-contact list, and any follow up they&rsquo;re in stops now.</p>,
       confirmLabel: "Never email",
       danger: true,
     });
@@ -267,8 +293,8 @@ export default function ProspectDetail() {
         actions={
           canEdit && (
             <>
-              <Button variant="outline" onClick={() => setEnrolling(true)} disabled={inFlight} title={inFlight ? "Already in a sequence" : undefined}>
-                <ListPlus size={16} sw={1.9} aria-hidden="true" /> Add to sequence
+              <Button variant="outline" onClick={() => setEnrolling(true)} disabled={inFlight} title={inFlight ? "Already in a follow up" : undefined}>
+                <ListPlus size={16} sw={1.9} aria-hidden="true" /> Add to a follow up
               </Button>
               <Button variant="outline" onClick={doNotContact}>
                 Do not contact
@@ -366,23 +392,27 @@ export default function ProspectDetail() {
         </form>
 
         <div className="otr-stack">
-          <Card title="Sequences">
+          <Card title="Follow ups">
             {prospect.enrollments.length === 0 ? (
-              <p className="otr-pr-text otr-muted">Not in any sequence.</p>
+              <p className="otr-pr-text otr-muted">Not in any follow up.</p>
             ) : (
               <ul className="otr-list">
                 {prospect.enrollments.map((enrollment) => (
                   <li key={enrollment.id} className="otr-pr-text">
                     <div className="otr-row otr-row--between">
-                      <Link to={`${outreachPath("sequence")}?id=${enrollment.sequence?.id}`} className="otr-plain otr-strong">
-                        {enrollment.sequence?.name ?? "Deleted sequence"}
-                      </Link>
+                      <span>
+                        <span className="otr-muted">In follow up </span>
+                        {enrollment.sequence ? (
+                          <Link to={`${outreachPath("follow-up")}?id=${enrollment.sequence.id}`} className="otr-plain otr-strong">
+                            {enrollment.sequence.name}
+                          </Link>
+                        ) : (
+                          <span className="otr-strong">a deleted follow up</span>
+                        )}
+                      </span>
                       <StatusBadge map={ENROLLMENT_STATUS} status={enrollment.status} />
                     </div>
-                    <p className="otr-pr-sub otr-tiny otr-muted">
-                      {enrollment.last_step_position ? `Sent email ${enrollment.last_step_position}` : "Nothing sent yet"}
-                      {enrollment.status === "active" && ` · next email due ${relativeTime(enrollment.next_send_at, now)}`}
-                    </p>
+                    <p className="otr-pr-sub otr-tiny otr-muted">{enrollmentLine(enrollment, now)}</p>
                     {enrollment.status_detail && enrollment.status_detail !== ENROLLMENT_STATUS[enrollment.status]?.label && (
                       <p className={cn("otr-pr-sub otr-tiny", enrollment.status === "error" ? "otr-pr-bad" : "otr-muted")}>{enrollment.status_detail}</p>
                     )}

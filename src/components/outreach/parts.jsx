@@ -1,5 +1,5 @@
 /**
- * Pieces the Outreach screens share: the status words and colours, how a prospect is named, a dialog, a pager and the "add to a sequence" dialog.
+ * Pieces the Outreach screens share: the status words and colours, how a prospect is named, a dialog, a pager and the "add to a follow up" dialog.
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -23,7 +23,7 @@ export const PROSPECT_STATUSES = [
 const PROSPECT_STATUS = Object.fromEntries(PROSPECT_STATUSES.map((status) => [status.id, status]));
 
 export const ENROLLMENT_STATUS = {
-  active: { label: "Sending", tone: "blue" },
+  active: { label: "In progress", tone: "blue" },
   paused: { label: "Paused", tone: "neutral" },
   error: { label: "Needs attention", tone: "red" },
   completed: { label: "Finished, no reply", tone: "neutral" },
@@ -62,10 +62,10 @@ export function prospectName(prospect) {
   return [prospect.first_name, prospect.last_name].filter(Boolean).join(" ") || prospect.email;
 }
 
-/** Opens a thread in Gmail, in the right account when several are signed in. */
+/** Opens a thread in Gmail, in the right account when several are signed in: https://mail.google.com/mail/u/<mailbox email>/#all/<thread id>. */
 export function gmailThreadUrl(mailboxEmail, threadId) {
-  const account = mailboxEmail ? `?authuser=${encodeURIComponent(mailboxEmail)}` : "";
-  return `https://mail.google.com/mail/${account}#all/${threadId}`;
+  const account = mailboxEmail ? encodeURIComponent(mailboxEmail).replace("%40", "@") : "0";
+  return `https://mail.google.com/mail/u/${account}/#all/${encodeURIComponent(threadId)}`;
 }
 
 export const formatDateTime = (iso) =>
@@ -121,14 +121,14 @@ function describeEnrolment(result) {
   const skipped = [
     result.suppressed && `${result.suppressed} on the do-not-contact list`,
     result.status && `${result.status} who already replied, bounced or are customers`,
-    result.already && `${result.already} already in this sequence`,
-    result.busy && `${result.busy} in another sequence right now`,
+    result.already && `${result.already} already in this follow up`,
+    result.busy && `${result.busy} in another follow up right now`,
   ].filter(Boolean);
   const added = `Added ${result.added} ${result.added === 1 ? "prospect" : "prospects"}`;
   return skipped.length ? `${added}. Skipped ${skipped.join(", ")}.` : `${added}.`;
 }
 
-/** Choose a sequence and enrol the given prospects in it. */
+/** Choose a follow up and enrol the given prospects in it. */
 export function EnrollDialog({ open, prospectIds, initialSequenceId = "", onClose, onDone }) {
   const [sequences, setSequences] = useState(null);
   const [sequenceId, setSequenceId] = useState(initialSequenceId);
@@ -166,15 +166,15 @@ export function EnrollDialog({ open, prospectIds, initialSequenceId = "", onClos
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Add ${prospectIds.length.toLocaleString("en-GB")} ${prospectIds.length === 1 ? "prospect" : "prospects"} to a sequence`}
-      description="People who already replied, are customers, are on the do-not-contact list or are in another sequence are skipped."
+      title={`Add ${prospectIds.length.toLocaleString("en-GB")} ${prospectIds.length === 1 ? "prospect" : "prospects"} to a follow up`}
+      description="People who already replied, are customers, are on the do-not-contact list or are in another follow up are skipped."
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="primary" onClick={submit} busy={busy} disabled={!sequenceId}>
-            Add to sequence
+            Add to follow up
           </Button>
         </>
       }
@@ -182,12 +182,12 @@ export function EnrollDialog({ open, prospectIds, initialSequenceId = "", onClos
       {error && <Notice tone="error" className="otr-mb">{error}</Notice>}
       {sequences && sequences.length === 0 ? (
         <Notice tone="info">
-          There are no sequences yet. <Link className="otr-link" to={outreachPath("sequence")}>Write one first.</Link>
+          There are no follow ups yet. <Link className="otr-link" to={outreachPath("follow-up")}>Write one first.</Link>
         </Notice>
       ) : (
-        <Field id="enroll-sequence" label="Sequence">
+        <Field id="enroll-sequence" label="Follow up">
           <select id="enroll-sequence" value={sequenceId} onChange={(event) => setSequenceId(event.target.value)} className={inputClass} disabled={!sequences}>
-            <option value="">{sequences ? "Choose a sequence…" : "Loading…"}</option>
+            <option value="">{sequences ? "Choose a follow up…" : "Loading…"}</option>
             {sequences?.map((sequence) => (
               <option key={sequence.id} value={sequence.id}>
                 {sequence.name} ({SEQUENCE_STATUS[sequence.status]?.label ?? sequence.status})
@@ -198,7 +198,7 @@ export function EnrollDialog({ open, prospectIds, initialSequenceId = "", onClos
       )}
       {chosen && chosen.status !== "active" && (
         <Notice tone="warn" className="otr-mt">
-          This sequence is {chosen.status === "draft" ? "still a draft" : "paused"}. Prospects wait in it until it&rsquo;s activated.
+          This follow up is {chosen.status === "draft" ? "still a draft" : "paused"}. Prospects wait in it until it&rsquo;s activated.
         </Notice>
       )}
     </Dialog>

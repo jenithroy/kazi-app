@@ -28,7 +28,7 @@ async function resequenceSeries(tab, fys) {
 
 /**
  * Create or update a document. `plan` is `planSave(…)` (lib/billing.js): what saving would renumber, already agreed to by the person.
- * Resolves `{ ok: true, number, warning }`; `warning` is set when the document saved but the renumbering did not.
+ * Resolves `{ ok: true, number, warning, id }`; `warning` is set when the document saved but the renumbering did not; `id` is the document's row.
  */
 export async function saveDoc({ tab, form, editingId, plan, profile, region }) {
   const meta = DOC_TYPES[tab];
@@ -50,6 +50,7 @@ export async function saveDoc({ tab, form, editingId, plan, profile, region }) {
 
     let warning = "";
     let number = form[meta.numberField] || "";
+    let savedId = editingId || null;
 
     if (editingId) {
       /* ── UPDATE existing document ── */
@@ -133,6 +134,7 @@ export async function saveDoc({ tab, form, editingId, plan, profile, region }) {
       if (tab !== "challan")   { delete record.vehicleNo; delete record.driverName; delete record.routeFrom; delete record.routeTo; }
       if (tab !== "quotation") { delete record.validUntil; delete record.terms; }
       const saved = await insertRow(meta.coll, record);
+      savedId = saved?.id ?? null;
       number = docNumber;
       // The number just drawn is the next one in the series, which is only right if this is the latest document by date. A backdated one — or a
       // series with gaps — is put back in date order, and stock is posted under the number the document ends up with.
@@ -152,7 +154,7 @@ export async function saveDoc({ tab, form, editingId, plan, profile, region }) {
         }).catch((err) => console.error("Stock auto-post failed:", err));
       }
     }
-    return { ok: true, number, warning };
+    return { ok: true, number, warning, id: savedId };
   } catch (err) {
     console.error("Failed to save document:", err);
     const msg = err?.message || (typeof err === "string" ? err : "");

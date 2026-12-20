@@ -4,7 +4,8 @@
  *
  *   header    the title and, in words, what is on screen (the side of the business, the period). The choices themselves are the Filters
  *             button beside the search box: Nepal or UK, A.D. or B.S., the period, and what narrows the list (lib/billingFilters.js)
- *   tabs      VAT invoices · Challans · Quotations, each with how many there are in the period
+ *   tabs      VAT invoices · Challans · Quotations, each with how many there are in the period; and Requests (the quote and sample requests
+ *             from outreach replies: components/billing/requests), with how many are waiting for the team
  *   top row   what this kind of document comes to: the total, what has been collected (delivered, accepted), what is still owed, and for
  *             an invoice the VAT collected
  *   pane      one line per document, narrowed by a search and the Filters panel; a row opens the document; View opens the A4 copy to print
@@ -13,7 +14,7 @@
  * (lib/billing.js, lib/billingWrites.js). The A4 document itself (components/DocPreview.jsx) is untouched: it is a legal record.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BentoGrid, BentoPage, EmptyNote, Figure, Money, Sub, Tile } from "../components/bento/Bento";
 import { Icons } from "../components/ui";
 import DataTable from "../components/table/DataTable";
@@ -27,6 +28,10 @@ import "../components/billing/billing.css";
 import DocTabs from "../components/billing/DocTabs";
 import DocCard from "../components/billing/DocCard";
 import PaymentCard from "../components/billing/PaymentCard";
+import "../components/billing/requests/requests.css";
+import RequestsPane from "../components/billing/requests/RequestsPane";
+import RequestDialog from "../components/billing/requests/RequestDialog";
+import useRequests from "../components/billing/requests/useRequests";
 import useAsk from "../components/billing/useAsk";
 import DocPreview from "../components/DocPreview";
 import CustomerLink from "../components/customer-link/CustomerLink";
@@ -35,7 +40,7 @@ import useDateMode from "../hooks/useDateMode";
 import { useAuth } from "../context/AuthContext";
 import { useRegion } from "../context/RegionContext";
 import { useCurrency } from "../context/CurrencyContext";
-import { sectionCanEdit } from "../utils/permissions";
+import { marketingTabAllowed, marketingTabCanEdit, sectionCanEdit } from "../utils/permissions";
 import { countUntagged, filterByRegion } from "../utils/region";
 import { filterByDateRange, filterByFiscalYear, fiscalYearsIn, isFiscalYearLabel } from "../utils/fiscalYear";
 import { useFiscalYearFilter } from "../components/FiscalYearFilter";
@@ -47,6 +52,7 @@ import { kathmanduDate } from "../utils/date";
 import { FIGURES, KINDS, WORDS, creditDue, csvColumns, hasPayments, numberOf, outOfOrderSeries, payInfo, relatedText, searchDocs, statusTone, summarise } from "../lib/billing";
 import { billingFilterDefs, isCancelled, stands } from "../lib/billingFilters";
 import { cancelDoc, convertToInvoice, renumberSeries, setDocStatus } from "../lib/billingWrites";
+import { linkRequestQuotation, quoteStartFrom, requestContext } from "../lib/outreach/requests";
 
 const ico = { size: 14, sw: 1.8 };
 
@@ -66,6 +72,19 @@ export default function Billing() {
   const canAddCustomers = sectionCanEdit(profile, "customers");
 
   const [tab, setTab] = useState("invoice");
+  // Requests: the quote and sample requests from outreach replies. `?request=<id>` opens one over whatever is on screen (the phone app's link).
+  const [params, setParams] = useSearchParams();
+  const openRequestId = params.get("request");
+  const [showRequests, setShowRequests] = useState(() => params.has("request") || params.get("tab") === "requests");
+  const requests = useRequests({ active: showRequests || Boolean(openRequestId) });
+  const canSendQuotes = canEdit && marketingTabCanEdit(profile, "outreach");          // the email itself: Billing edit and Outreach edit (the Worker checks both again)
+  const openRequest = useCallback((id) => setParams((p) => { const next = new URLSearchParams(p); next.set("request", id); return next; }, { replace: true }), [setParams]);
+  const closeRequest = useCallback(() => setParams((p) => { const next = new URLSearchParams(p); next.delete("request"); return next; }, { replace: true }), [setParams]);
+  useEffect(() => { if (openRequestId) setShowRequests(true); }, [openRequestId]);
+  const requestsTab = useMemo(
+    () => ({ id: "requests", label: "Requests", count: requests.todo > 0 ? requests.todo : null, hot: requests.todo > 0 }),
+    [requests.todo],
+  );
   const [query, setQuery] = useState(location.state?.search || "");     // prefilled when arriving from a Finance ledger line
   const [view, setView] = useState("all");                // which list: "all" (the documents that stand) or "cancelled"; chosen in the Filters panel (Show)
   const [card, setCard] = useState(null);                  // null, or { id } (null id = a new document)
@@ -150,7 +169,21 @@ export default function Billing() {
   const payDoc = payId ? data.invoices.find((d) => d.id === payId) || null : null;
   useEffect(() => { if (card?.id && data.status === "ready" && !cardDoc) setCard(null); }, [card, cardDoc, data.status]);
 
-  const switchTab = (k) => { setTab(k); setCard(null); setPayId(null); setView("all"); clearFilters(); };
+  const switchTab = (k) => {
+    if (k === "requests") { setShowRequests(true); setCard(null); setPayId(null); return; }
+    setShowRequests(false); setTab(k); setCard(null); setPayId(null); setView("all"); clearFilters();
+  };
+  // "Prepare quote" in a request: the new-quotation card, started from what the request knows, and linked to it once it is saved
+  const prepareQuote = useCallback((row) => { setTab("quotation"); setCard({ id: null, request: row }); }, []);
+  const openQuotation = useCallback((id) => { setTab("quotation"); setCard({ id }); }, []);
+  const linkSaved = useCallback(async (row, saved) => {
+    if (!saved?.id) return;
+    try {
+      requests.patch(await linkRequestQuotation(row.id, saved.id));
+    } catch (error) {
+      notify(`${saved.number || "The quotation"} was saved, but it could not be linked to the request (${error.message}). Open the request and link it.`, "warn");
+    }
+  }, [requests.patch, notify]);        // eslint-disable-line react-hooks/exhaustive-deps
 
   // Arriving from a Finance-ledger click: jump straight into that invoice instead of landing on the list and making her find it
   const autoDone = useRef(false);
@@ -169,7 +202,7 @@ export default function Billing() {
   const listFailed = data.status === "ready" && data.failed.includes(allOfKind === data.invoices ? "invoices" : allOfKind === data.challans ? "challans" : "quotations");
   const canWrite = canEdit && !listFailed;
 
-  useShiftN(canWrite && !preview ? () => setCard({ id: null }) : null);
+  useShiftN(canWrite && !preview && !showRequests ? () => setCard({ id: null }) : null);
 
   /* ── What can be done to a saved document without editing it ─────────
      Each returns { ok } or { ok: false, message }: a button in a table row shows the message on the page, a button inside a card shows it in
@@ -345,7 +378,14 @@ export default function Billing() {
         </div>
       )}
 
-      {data.status === "error" ? (
+      {showRequests ? (
+        <BentoGrid key="requests" layout="billing0">
+          <div className="bl-tabs" style={{ gridArea: "tabs" }} data-tour="billing-tabs">
+            <DocTabs value="requests" onChange={switchTab} counts={counts} extra={[requestsTab]} />
+          </div>
+          <RequestsPane requests={requests} canEdit={canEdit} openId={openRequestId} onOpen={openRequest} />
+        </BentoGrid>
+      ) : data.status === "error" ? (
         <div className="kb-error" role="alert">
           <p>Billing could not load. Check your connection and try again.</p>
           <button type="button" className="kb-btn kb-btn--ghost" onClick={data.reload}>Try again</button>
@@ -353,7 +393,7 @@ export default function Billing() {
       ) : (
         <BentoGrid layout={invoice ? "billing" : "billing3"}>
           <div className="bl-tabs" style={{ gridArea: "tabs" }} data-tour="billing-tabs">
-            <DocTabs value={tab} onChange={switchTab} counts={counts} />
+            <DocTabs value={tab} onChange={switchTab} counts={counts} extra={[requestsTab]} />
           </div>
 
           <Tile area="t1" icon={<Icons.Billing {...ico} />} title={figures.total} loading={loading} className="fn-t">
@@ -427,8 +467,10 @@ export default function Billing() {
 
       {card && (!card.id || cardDoc) && (
         <DocCard
-          key={`${tab}:${card.id || "new"}`} tab={tab} doc={cardDoc} allOfKind={allOfKind} customers={customers} inventoryItems={inventoryItems}
+          key={`${tab}:${card.id || "new"}${card.request ? `:${card.request.id}` : ""}`} tab={tab} doc={cardDoc} allOfKind={allOfKind} customers={customers} inventoryItems={inventoryItems}
           canEdit={canWrite} canAddCustomers={canAddCustomers} profile={profile} region={region} api={api} onClose={() => setCard(null)}
+          initial={card.request ? quoteStartFrom(card.request) : undefined} fromRequest={card.request ? requestContext(card.request) : undefined}
+          onSaved={card.request ? (saved) => linkSaved(card.request, saved) : undefined}
         />
       )}
       {payDoc && (
@@ -441,6 +483,13 @@ export default function Billing() {
       )}
       {renumbering && (
         <ConfirmRenumber changes={outOfOrder.flatMap((g) => g.changes)} words={words} onCancel={() => setRenumbering(false)} onConfirm={renumber} />
+      )}
+      {openRequestId && (
+        <RequestDialog
+          id={openRequestId} requests={requests} billing={{ quotations: data.quotations, ready: data.status === "ready" }}
+          canEdit={canEdit} canSend={canSendQuotes} canSeeOutreach={marketingTabAllowed(profile, "outreach")}
+          onPrepareQuote={prepareQuote} onOpenQuotation={openQuotation} onClose={closeRequest}
+        />
       )}
       {asking}
       {preview && <DocPreview data={preview.data} docType={preview.docType} onClose={closePreview} />}

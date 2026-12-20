@@ -12,7 +12,8 @@
     // Everything under /api goes to the Worker first. The routes already worked without this (a fetch that matches no file reaches the Worker),
     // but a prospect clicking the unsubscribe link in an email is a browser navigation, which the assets layer answers with index.html without
     // ever calling the Worker. A list that names only that one address made the other /api routes answer 405 in `vite dev`, so it is all of /api.
-    "run_worker_first": ["/api/*"]
+    // /l/<code> is the address in the QR code of a posted letter (worker/lib/outreach/letters): it counts the scan, then forwards to the landing page.
+    "run_worker_first": ["/api/*", "/l/*"]
   },
   "compatibility_flags": [
     "nodejs_compat"
@@ -39,8 +40,9 @@
     "OUTREACH_SUBREQUEST_LIMIT": "45"
   },
   // The first runs the Meta Ads sync; the second (at :10 and :40, worker/lib/redditLeads.js REDDIT_CRON) is the Reddit Leads check; the third
-  // (every minute, worker/lib/outreach/index.js OUTREACH_CRON) reads outreach mailboxes and sends what is due.
+  // (every minute, worker/lib/outreach/index.js OUTREACH_CRON) reads outreach mailboxes and sends what is due; the fourth (every 3 minutes,
+  // worker/lib/outreach/letters/index.js LETTERS_CRON) writes the next letter when "Write letters automatically" is on.
   "triggers": {
-    "crons": ["*/30 * * * *", "10,40 * * * *", "* * * * *"]
+    "crons": ["*/30 * * * *", "10,40 * * * *", "* * * * *", "*/3 * * * *"]
   }
 }

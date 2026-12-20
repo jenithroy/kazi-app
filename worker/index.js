@@ -13,6 +13,7 @@ import { handleKaziChat } from "./lib/kazi.js";
 import { handleWebsiteOrders } from "./lib/websiteOrders.js";
 import { handleBankWebhook } from "./lib/bankWebhook.js";
 import { OUTREACH_CRON, handleOutreachApi, handleUnsubscribe, runOutreachCron } from "./lib/outreach/index.js";
+import { LETTERS_CRON, handleLetterScan, runLettersCron } from "./lib/outreach/letters/index.js";
 
 const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024; // Discord webhook file limit (non-boosted server)
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -289,6 +290,12 @@ export default {
       return handleUnsubscribe(request, env);
     }
 
+    // Letters: the address printed in a letter's QR code (worker/lib/outreach/letters). Public on purpose: it counts the scan and forwards the
+    // visitor to the landing page, and never shows an error page.
+    if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/l/")) {
+      return handleLetterScan(request, env);
+    }
+
     // Reddit Leads: "Check now" (worker/lib/redditLeads.js)
     if (request.method === "POST" && url.pathname === "/api/reddit-leads/sync") {
       try {
@@ -359,6 +366,12 @@ export default {
     // Outreach reads every connected mailbox and sends what is due, once a minute, in a slot of its own for the same reason.
     if (event.cron === OUTREACH_CRON) {
       ctx.waitUntil(runOutreachCron(env));
+      return;
+    }
+    // Letters writes the next letter by itself (only when "Write letters automatically" is on) in a slot of its own, so it has its own request
+    // budget and CPU and can never hold up the mail run.
+    if (event.cron === LETTERS_CRON) {
+      ctx.waitUntil(runLettersCron(env));
       return;
     }
     // The Reddit check has a cron slot of its own (wrangler.jsonc), so it is a separate run with a separate request budget: it can
