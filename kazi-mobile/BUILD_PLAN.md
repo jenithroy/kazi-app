@@ -56,6 +56,22 @@ Writes that put wrong data into the shared database:
 
 New: **Roles & Duties** (`src/screens/roles`, `src/data/roles`), the website's page, open to everyone signed in.
 
+## Quote and sample requests (outreach)
+
+When a prospect answers an outreach email wanting a quote or a sample, the backend writes an `outreach_requests` row and a notification
+(`event_type` `request.*`, `deep_link` `/requests/<uuid>`) for everyone who can edit Billing. The phone lists those notifications with a badge
+and an Open button, and opens the request in a sheet where the team acts on it.
+
+- Data, `src/data/requests/`: `normalise` (cleans the prospect's untrusted text), `link` (`/requests/<uuid>` opens the sheet, a malformed one opens
+Notifications, anything else is followed as before), `actions` (which buttons, from kind, status and `useAuth().can('billing')`), `rpc` (the five
+`outreach_request_*` functions and their argument names), `supabase` / `mock-api` / `api`, `hooks`.
+- UI: `src/components/requests/` (`request-sheet.tsx` is mounted once at the root and opened by `openRequest(id)`), and
+`src/screens/notifications/request-notification-row.tsx`. A push tap goes `use-push-response-listener.ts` > `openNotificationLink` > `openRequest`.
+- No backend (no `.env`): `data/requests/mock.ts` has a request in every status and a notification for each, plus one whose request is gone and
+one whose read fails twice, so every state of the sheet can be opened. (In a full-window browser the `(app)` screens came up blank when this was
+tried: react-navigation draws the stack in its "page" mode there. Use a phone or Expo Go.)
+- Pure helpers have tests: `node --test scripts/requests/*.test.mjs` (Node 23.6+, nothing to install).
+
 ## Still to do, in order
 
 **1. Finish the write mismatches** (small each, high cost if left)

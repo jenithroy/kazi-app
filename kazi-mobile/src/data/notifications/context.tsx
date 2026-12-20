@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useAuth } from '@/auth/auth-context';
 
 import { isKindShown, useKindsOff } from './preferences';
-import { markOneRead, markRead, subscribeNotifications } from './supabase';
+import { markOneRead, markRead, readNotifications, subscribeNotifications } from './supabase';
 import { currentCurrency } from '@/lib/currency-store';
 import { useMoneySignature } from '@/lib/money';
 
@@ -22,6 +22,11 @@ interface NotificationsValue {
   unreadCount: number;
   markAllRead: () => void;
   markReadById: (id: string) => void;
+  /**
+   * Reads the list again, once, without touching the live listener: for when something changed that the feed may be slow to say (an action on
+   * a request), and in the mock, where there is no feed.
+   */
+  refresh: () => void;
 }
 
 const NotificationsContext = createContext<NotificationsValue | null>(null);
@@ -79,6 +84,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const refresh = useCallback(() => {
+    if (!email) return;
+    readNotifications(email)
+      .then((recs) => setSnapshot({ email, records: recs, loading: false, error: false }))
+      // The live feed carries on; a refresh that fails changes nothing.
+      .catch(() => {});
+  }, [email]);
+
   const markReadById = useCallback((id: string) => {
     setSnapshot((prev) => ({ ...prev, records: prev.records.map((r) => (r.id === id ? { ...r, read: true } : r)) }));
     void markOneRead(id);
@@ -91,8 +104,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const shown = useMemo(() => records.map((r) => inCurrency(r, currency)), [records, currency]);
 
   const value = useMemo<NotificationsValue>(
-    () => ({ records: shown, loading, error, unreadCount, markAllRead, markReadById }),
-    [shown, loading, error, unreadCount, markAllRead, markReadById],
+    () => ({ records: shown, loading, error, unreadCount, markAllRead, markReadById, refresh }),
+    [shown, loading, error, unreadCount, markAllRead, markReadById, refresh],
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useToast } from '@/components/toast/toast-provider';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { SearchField } from '@/components/ui/search-field';
@@ -8,6 +9,8 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { useNotifications } from '@/data/notifications/context';
 import { openNotificationLink } from '@/data/notifications/open-notification';
 import type { NotificationRecord } from '@/data/notifications/types';
+import { isRequestEvent } from '@/data/requests/labels';
+import { parseRequestLink } from '@/data/requests/link';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useTheme } from '@/theme/theme-provider';
 import { fontFamily } from '@/theme';
@@ -18,6 +21,7 @@ import { useScrollTop } from '@/lib/use-scroll-top';
 import { applyFilters, NO_FILTERS, activeFilterCount, type NotifFilters } from './filter-model';
 import { NotificationFilter } from './filter-sheet';
 import { NotificationRow } from './notification-row';
+import { RequestNotificationRow } from './request-notification-row';
 import { UpdateNotice } from './update-notice';
 
 function dayLabel(iso: string): string {
@@ -36,6 +40,7 @@ export function Notifications() {
   // `dayLabel` reads the calendar preference, so subscribe to it.
   useCalendarPreference();
   const { records, loading, error, unreadCount, markAllRead, markReadById } = useNotifications();
+  const toast = useToast();
   const [filters, setFilters] = useState<NotifFilters>(NO_FILTERS);
   const scrollRef = useScrollTop();
   const [refreshing, setRefreshing] = useState(false);
@@ -56,7 +61,12 @@ export function Notifications() {
 
   const onPressRow = (r: NotificationRecord) => {
     if (!r.read) markReadById(r.id);
-    openNotificationLink(r.deepLink);
+    // A request notification with no usable request id (an old or damaged row) says so rather than doing nothing.
+    if (isRequestEvent(r.eventType) && !parseRequestLink(r.deepLink)) {
+      toast.show({ message: "This request can't be opened. It may have been removed.", tone: 'warn' });
+      return;
+    }
+    openNotificationLink(r.deepLink, { onNotificationsScreen: true });
   };
 
   const onRefresh = () => {
@@ -101,7 +111,9 @@ export function Notifications() {
             <View style={[styles.banner, { backgroundColor: theme.warningWash, borderColor: theme.border }]}>
               <Icon name="wifi-off" size={14} color={theme.warningWashText} />
               <Text style={[styles.bannerText, { color: theme.warningWashText }]}>
-                Notifications need the live backend — nothing to show yet.
+                {records.length > 0
+                  ? 'Sample data: this build has no live backend, so these requests are examples.'
+                  : 'Notifications need the live backend — nothing to show yet.'}
               </Text>
             </View>
           ) : error ? (
@@ -127,9 +139,13 @@ export function Notifications() {
             groups.map(([label, items]) => (
               <View key={label} style={styles.group}>
                 <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>{label}</Text>
-                {items.map((r) => (
-                  <NotificationRow key={r.id} record={r} onPress={onPressRow} />
-                ))}
+                {items.map((r) =>
+                  isRequestEvent(r.eventType) ? (
+                    <RequestNotificationRow key={r.id} record={r} onPress={onPressRow} />
+                  ) : (
+                    <NotificationRow key={r.id} record={r} onPress={onPressRow} />
+                  ),
+                )}
               </View>
             ))
           )}

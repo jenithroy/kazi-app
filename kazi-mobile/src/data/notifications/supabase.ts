@@ -18,6 +18,7 @@ import {
   writeBatch,
  getDb } from '@/lib/supabase/collections';
 
+import { markMockRead, mockRequestNotifications } from '@/data/requests/mock';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { tsToISO } from '@/lib/data/normalise';
 
@@ -75,7 +76,12 @@ export function subscribeNotifications(
   onData: (records: NotificationRecord[]) => void,
   onError?: (err: unknown) => void,
 ): () => void {
-  if (!isSupabaseConfigured || !email) {
+  if (!isSupabaseConfigured) {
+    // No backend: the mock quote and sample requests, so their notifications and sheets can be tried (data/requests/mock.ts).
+    onData(email ? mockRequestNotifications() : []);
+    return () => {};
+  }
+  if (!email) {
     onData([]);
     return () => {};
   }
@@ -107,8 +113,23 @@ export function subscribeNotifications(
   }
 }
 
+/**
+ * One read of a recipient's feed, leaving the live listener alone (starting a second listener on the same channel while the first is still
+ * closing fails). For a refresh after something changed.
+ */
+export async function readNotifications(email: string): Promise<NotificationRecord[]> {
+  if (!isSupabaseConfigured) return email ? mockRequestNotifications() : [];
+  if (!email) return [];
+  const snap = await getDocs(query(collection(getDb(), COLLECTION), where('recipientEmail', '==', email.toLowerCase())));
+  return sortAndCap(snap.docs.map((d) => toRecord(d.id, d.data())));
+}
+
 export async function markRead(ids: string[]): Promise<void> {
-  if (!isSupabaseConfigured || ids.length === 0) return;
+  if (!isSupabaseConfigured) {
+    markMockRead(ids);
+    return;
+  }
+  if (ids.length === 0) return;
   const db = getDb();
   try {
     for (let i = 0; i < ids.length; i += BATCH_MAX) {
@@ -124,7 +145,11 @@ export async function markRead(ids: string[]): Promise<void> {
 }
 
 export async function markOneRead(id: string): Promise<void> {
-  if (!isSupabaseConfigured || !id) return;
+  if (!isSupabaseConfigured) {
+    if (id) markMockRead([id]);
+    return;
+  }
+  if (!id) return;
   try {
     await updateDoc(doc(getDb(), COLLECTION, id), { read: true });
   } catch (err) {

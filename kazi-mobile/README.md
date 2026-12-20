@@ -33,6 +33,7 @@ npx tsc --noEmit          # must report no errors before a release
 npm run lint
 npm run check:work-rules  # compares the attendance rules with the website's workRules.js
 npm run check:payroll-math
+node --test scripts/requests/*.test.mjs  # quote and sample requests (Node 23.6+)
 ```
 
 ## Releasing to the Team

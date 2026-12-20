@@ -21,6 +21,7 @@ import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { ToastProvider } from '@/components/toast/toast-provider';
 import { CameraHost } from '@/components/camera/camera-host';
 import { PersonSheet } from '@/components/person/person-sheet';
+import { RequestSheet } from '@/components/requests/request-sheet';
 import { ConfirmHost } from '@/components/ui/ask-confirm';
 import { NotificationsProvider } from '@/data/notifications/context';
 import '@/data/push/handler';
@@ -150,6 +151,7 @@ export default function RootLayout() {
                   <ToastProvider>
                     <RootNavigator />
                     <PersonSheet />
+                    <RequestSheet />
                     <CameraHost />
                     <ConfirmHost />
                   </ToastProvider>

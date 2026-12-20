@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/theme-provider';
@@ -15,14 +15,19 @@ export interface ConfirmSheetProps {
   busy?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Extra content under the text, such as a switch ("Also tell them"). */
+  children?: ReactNode;
 }
 
 /**
  * The `window.confirm` the web page leans on, as a small box in the middle of the screen: the question, then the two answers as
  * text along the foot, split by a hairline. Every delete and removal in the app asks through it (`ask-confirm.tsx`).
+ *
+ * A long question (or a large text size) scrolls inside the box instead of running off the screen, and `children` sit under the text.
  */
-export function ConfirmSheet({ visible, title, body, confirmLabel, tone = 'danger', busy = false, onCancel, onConfirm }: ConfirmSheetProps) {
+export function ConfirmSheet({ visible, title, body, confirmLabel, tone = 'danger', busy = false, onCancel, onConfirm, children }: ConfirmSheetProps) {
   const theme = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(0);
 
@@ -71,10 +76,11 @@ export function ConfirmSheet({ visible, title, body, confirmLabel, tone = 'dange
 
         <Animated.View style={[cardStyle, styles.card, { backgroundColor: theme.background, boxShadow: theme.shadows.floating }]}>
           <View style={{ backgroundColor: theme.surfaceRaised }}>
-            <View style={styles.textWrap}>
+            <ScrollView style={{ maxHeight: windowHeight * 0.55 }} contentContainerStyle={styles.textWrap} bounces={false}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
               <Text style={[styles.body, { color: theme.textSecondary }]}>{body}</Text>
-            </View>
+              {children}
+            </ScrollView>
             <View style={[styles.buttonRow, { borderTopColor: theme.borderStrong }]}>
               {choice('Cancel', theme.accent, onCancel)}
               <View key="divider" style={[styles.divider, { backgroundColor: theme.borderStrong }]} />

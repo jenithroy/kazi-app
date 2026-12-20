@@ -114,6 +114,7 @@ export function Field({
       ) : null}
       <TextInput
         value={value}
+        accessibilityLabel={label}
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
