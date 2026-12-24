@@ -23,7 +23,7 @@ import {
 } from "@web/lib/digitizer/model.js";
 import { CONVERT_DEFAULTS, traceOptions, clothFromTrace, contentBox, fillScale, objectsFromTrace, mergeTraceObjects } from "@web/lib/digitizer/convert.js";
 import { extractImage, fileSafe } from "@web/lib/digitizer/image.js";
-import { drawText, textRings, DEFAULT_TEXT, FONTS } from "@web/lib/digitizer/text.js";
+import { outlineText, textRings, DEFAULT_TEXT, FONTS } from "@web/lib/digitizer/text.js";
 import { summarize } from "@web/lib/digitizer/stats.js";
 import { buildFile, toPattern, centreStitches } from "@web/lib/digitizer/exporter.js";
 import { FORMAT_CHOICES } from "@web/lib/digitizer/formatsInfo.js";
@@ -146,7 +146,7 @@ function applyTrace(fabric, fresh) {
 
 /**
  * Trace the picture and make shapes from it (`runConvert`). `fit`: a picture that has just been placed is made as big as the hoop
- * allows (what is stitched, not the picture's margins), then traced again at that size.
+ * allows (what is stitched, not the picture's margins): a quick look tells what that is, then the picture is read once, at that size.
  */
 async function convertPicture(fit) {
   const d = S.design;
@@ -154,38 +154,34 @@ async function convertPicture(fit) {
   if (!ref0 || !S.canvas) throw new Error("There is no picture to convert.");
   const s = S.settings;
   await stage("Reading the picture");
-  let ref = ref0;
-  const first = extractImage(S.canvas, ref0.crop, 1600);
-  const scale = first.scale;
+  let ref = ref0, next = ref0;
+  const { scale } = extractImage(S.canvas, ref0.crop, 1600);
+  const copy = () => extractImage(S.canvas, ref0.crop, 1600).image;
   let mmPerPx = ref.mmPerPx / scale;
-  await stage("Finding the shapes and colours");
-  let res = await engine.trace(first.image, traceOptions(s, mmPerPx), "picture");
   if (fit) {
-    const box = contentBox(res, { originX: ref0.x, originY: ref0.y, mmPerPx, fabric: clothOf(res) });
+    const seen = await engine.look(copy(), traceOptions(s, mmPerPx), "picture");
+    const box = contentBox(seen, { originX: ref0.x, originY: ref0.y, mmPerPx, fabric: clothOf(seen) });
     const k = fillScale(box, d.hoop);
-    if (k > 1) {
-      // bigger, with what is stitched in the middle of the hoop; then look at the picture again at that size (thin lines and
-      // small lettering keep more of themselves in a bigger design, so the shapes are made afresh, not stretched)
-      await stage("Making it fill the hoop");
-      const cx = (box.x0 + box.x1) / 2 - ref0.x, cy = (box.y0 + box.y1) / 2 - ref0.y;
-      const next = { ...ref0, mmPerPx: ref0.mmPerPx * k, x: -cx * k, y: -cy * k };
-      const again = extractImage(S.canvas, ref0.crop, 1600);
-      const mm2 = next.mmPerPx / again.scale;
-      const res2 = await engine.trace(again.image, traceOptions(s, mm2), "picture");
-      // a bigger picture can keep fine strokes the smaller one dropped, so the stitched part may now reach a little further than
-      // measured: if it does not fit, scale the picture down a touch (no new trace is needed for that) and put it in the middle
-      let fitted = next;
-      const box2 = contentBox(res2, { originX: next.x, originY: next.y, mmPerPx: mm2, fabric: clothOf(res2) });
-      if (box2) {
-        const k2 = Math.min(1, (d.hoop.w * 0.94) / (box2.x1 - box2.x0), (d.hoop.h * 0.94) / (box2.y1 - box2.y0));
-        const mx = next.x + ((box2.x0 + box2.x1) / 2 - next.x) * k2, my = next.y + ((box2.y0 + box2.y1) / 2 - next.y) * k2;
-        fitted = { ...next, mmPerPx: next.mmPerPx * k2, x: next.x - mx, y: next.y - my };
-      }
-      S.design = { ...S.design, reference: fitted };
-      ref = fitted;
-      res = res2;
-      mmPerPx = fitted.mmPerPx / again.scale;
+    // bigger, with what is stitched in the middle of the hoop
+    if (k !== 1) next = { ...ref0, mmPerPx: ref0.mmPerPx * k, x: -((box.x0 + box.x1) / 2 - ref0.x) * k, y: -((box.y0 + box.y1) / 2 - ref0.y) * k };
+  }
+  await stage("Finding the shapes and colours");
+  // at the size it will be sewn at: thin lines and small lettering keep more of themselves in a bigger design
+  const mm = next.mmPerPx / scale;
+  const res = await engine.trace(copy(), traceOptions(s, mm), "picture");
+  if (next !== ref0) {
+    // the quick look may have missed something thin at the edge, so the stitched part may reach a little further than
+    // measured: if it does not fit, scale the picture down a touch (no new trace is needed for that) and put it in the middle
+    let fitted = next;
+    const box2 = contentBox(res, { originX: next.x, originY: next.y, mmPerPx: mm, fabric: clothOf(res) });
+    if (box2) {
+      const k2 = Math.min(1, (d.hoop.w * 0.94) / (box2.x1 - box2.x0), (d.hoop.h * 0.94) / (box2.y1 - box2.y0));
+      const mx = next.x + ((box2.x0 + box2.x1) / 2 - next.x) * k2, my = next.y + ((box2.y0 + box2.y1) / 2 - next.y) * k2;
+      fitted = { ...next, mmPerPx: next.mmPerPx * k2, x: next.x - mx, y: next.y - my };
     }
+    S.design = { ...S.design, reference: fitted };
+    ref = fitted;
+    mmPerPx = fitted.mmPerPx / scale;
   }
   S.lastTrace = { res, scale, crop: { x: Math.round(ref.crop.x), y: Math.round(ref.crop.y) } };
   const perWorkPx = mmPerPx * (res.stats?.scale || 1);
@@ -267,7 +263,7 @@ function view() {
       }),
       tooBig: summary.widthMm > hoop.w + 0.05 || summary.heightMm > hoop.h + 0.05,
     },
-    warnings: (S.stitches?.warnings || []).map((w) => (typeof w === "string" ? w : w.message)).filter(Boolean),
+    warnings: (S.stitches?.warnings || []).filter((w) => !(w && w.quiet)).map((w) => (typeof w === "string" ? w : w.message)).filter(Boolean),
     preview,
   };
 }
@@ -394,15 +390,8 @@ const ops = {
     const t = { ...DEFAULT_TEXT, ...text };
     if (!String(t.value || "").trim()) throw new Error("Type some text first.");
     await stage("Drawing the letters");
-    const drawn = await drawText(t, 14);
-    const img = drawn.canvas.getContext("2d").getImageData(0, 0, drawn.width, drawn.height);
-    await stage("Finding the letters");
-    const traced = await engine.trace(
-      { width: drawn.width, height: drawn.height, data: img.data },
-      { colors: 2, mmPerPx: 1 / drawn.pxPerMm, background: "auto", minFeatureMm: 0.15, minAreaMm2: 0.05, simplifyMm: 0.03 },
-      "text",
-    );
-    const rings = textRings(traced, drawn.pxPerMm);
+    const { drawn, found } = await outlineText(t);
+    const rings = textRings(found, drawn.pxPerMm, t);
     if (!rings.length) throw new Error("There is nothing to stitch in that text.");
     const keep = S.mode === "text" ? S.design : null;
     const h = hoopFits(hoop || keep?.hoop || S.design.hoop);
