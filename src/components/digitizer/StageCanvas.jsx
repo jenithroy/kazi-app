@@ -1,14 +1,11 @@
 /**
  * The canvas, made and fed. It builds the Stage once, hands it the latest props after every render and tears it down on
  * the way out. The picture on the table (`refImage`) is a ref, so a new one shows because `hasImage` changes.
- *
- * `insets` is how much of the canvas's left and right edges the floating panels cover (pixels, { l, r }): the hoop is fitted to, and
- * centred in, the room they leave.
  */
 import { useEffect, useRef } from "react";
 import { Stage } from "./Stage";
 
-export default function StageCanvas({ api, stageRef, insets }) {
+export default function StageCanvas({ api, stageRef }) {
   const canvas = useRef(null);
   const cursor = useRef(null);
   const stage = useRef(null);
@@ -21,19 +18,29 @@ export default function StageCanvas({ api, stageRef, insets }) {
     crop: api.crop,
     reference: api.design.reference,
     refImage: api.refImage.current?.canvas || null,
-    stitches: api.stitches,
+    stitches: api.sewn,
+    parts: api.mode === "stitches" ? api.parts : null,
+    shownPart: api.shownPart,
+    hoops: api.hoops,
     simPos: api.sim.pos,
     showGrid: api.prefs.showGrid,
     showRulers: !!api.prefs.showRulers,
-    insets,
     showJumps: api.prefs.showJumps,
+    showSewn: api.prefs.showSewn !== false,
     showProblems: api.prefs.showProblems,
     showShapes: false,
     trace: api.trace,
+    points: api.points,
+    letters: api.tool === "letters" ? api.letterView : null,
+    areas: api.areas,
     traceCurve: !!api.prefs.traceCurve,
+    traceAs: api.prefs.traceAs || "shape",
+    freeAs: api.prefs.freeAs || "line",
     fabricColor: api.design.fabricColor,
     theme: document.documentElement.dataset.theme || "light",
     hooks: api.stageHooks,
+    stamp: api.tool === "stamp" ? api.stamp : null,
+    drawing: api.art.find,
   };
 
   useEffect(() => {

@@ -41,7 +41,7 @@
  */
 import { prepare, denoise, ALPHA_CUT } from "./prep.js";
 import { buildPalette, missingColours, missingNeutral, classifyPixels, flatMask, softMembership, clusterMeans, transitionalEntries, HARD_MAX_COLORS } from "./quantize.js";
-import { cleanLabels, connectedComponents, OUT } from "./labels.js";
+import { cleanLabels, connectedComponents, reassign, OUT } from "./labels.js";
 import { buildChains, chainRawPoints, traceLoops } from "./contours.js";
 import { processChains } from "./simplify.js";
 import { findCrossing, pullBack } from "./repair.js";
@@ -56,11 +56,14 @@ import { findLettering, summariseLettering } from "./lettering.js";
 import { REFINE, refineBoxes, relaxLettering, relaxEverything, confirmedBoxes } from "./refine.js";
 import { removeFrame } from "./frame.js";
 import { HAIRLINE } from "./hairlines.js";
+import { flagFringes } from "./fringes.js";
+import { joinColours } from "./join.js";
+import { toEnd, within } from "../steps.js";
 
 export { renderTrace };
 
 /** Internal: the first half of tracing (labels, palette, background). Exposed only so tests can look inside. */
-export const _internals = { analyse: (image, opts, maxSide) => analyse(image, normalizeOptions(opts), maxSide || normalizeOptions(opts).maxSide), traceOnce: (image, opts, relax) => traceOnce(image, opts, relax) };
+export const _internals = { analyse: (image, opts, maxSide) => toEnd(analyseSteps(image, normalizeOptions(opts), maxSide || normalizeOptions(opts).maxSide)), traceOnce: (image, opts, relax) => traceOnce(image, opts, relax) };
 
 /** The defaults of every option (see the README of this folder for what they mean). */
 export const DEFAULT_OPTIONS = Object.freeze({
@@ -98,6 +101,7 @@ export const DEFAULT_OPTIONS = Object.freeze({
   gapMm: 0.7, // ... a gap or a dot to this (never wider than the strokes' own width, see thickenMm)
   lineShare: 0.03, // all lines together are held to the strongest of this share of the picture (a picture that is all texture keeps only its strongest lines)
   contrast: true, // how much a small piece stands out decides whether it stays: a petal on dark leaves is kept small, a patch of sky a shade off is not
+  fringes: true, // logos: thin false pieces of a third colour along the border of two others (soft edges, JPEG) are given to those two, see fringes.js
   hairlines: true, // the thin lines of artwork and photographs (a whisker, a hair, a twig: a pixel or two across) are taken out as centre lines, to be sewn as one line of thread each, see hairlines.js; needs `details`
   trimFrame: true, // a thin frame round the picture (a chart's border, a screenshot's outline) is painted over with the margin inside it, see frame.js
   fineParams: null, // (for tuning) overrides of the fine-detail finder's numbers, see detailParams in details.js
@@ -109,6 +113,7 @@ export const DEFAULT_OPTIONS = Object.freeze({
   regionMinColors: null, // the colours a region is given before the shares are made, by class number, e.g. { 3: 4 } (null = REGION_MIN_COLORS)
   regionFeatureExtra: null, // the colours the eyes and lips may add on top of the palette (null = REGION_FEATURE_EXTRA)
   regionAnchors: null, // colours measured on the picture that the person's palette must have, [{ rgb: [r, g, b], classes: [8] }]: the white of the eyes and of the teeth (digitizer/faces.js featureAnchors), which flat patches never find
+  joins: null, // colours a person has made one: [[[r, g, b] of the one that goes, [r, g, b] of the one it becomes], ...], see join.js
   reserveColors: 1, // a person cut out of a photograph, fine details on: this many of the colours are kept back for the details' own threads (a dark brown for lids and lashes), see convert.js fineObjects
   details: false, // photographs and artwork: also find the fine lines (veins, twigs, lids, lashes) and small dots from the picture itself, to be sewn on top of the colours (details.js, fine.js); the colour layer is not changed
   refineLettering: true, // a logo or artwork with lettering in it (5 letters or more, at most `letterMaxCapMm` tall) is traced a second time with the cleaning relaxed inside the lettering, see refine.js; false = never
@@ -162,6 +167,7 @@ export function normalizeOptions(opts = {}) {
     details: opts.details === undefined ? DEFAULT_OPTIONS.details : !!opts.details,
     fineDetail: num(opts.fineDetail, DEFAULT_OPTIONS.fineDetail, 0, 1),
     trimFrame: opts.trimFrame === undefined ? DEFAULT_OPTIONS.trimFrame : !!opts.trimFrame,
+    fringes: opts.fringes === undefined ? DEFAULT_OPTIONS.fringes : !!opts.fringes,
     hairlines: opts.hairlines === undefined ? DEFAULT_OPTIONS.hairlines : !!opts.hairlines,
     fineParams: opts.fineParams && typeof opts.fineParams === "object" ? opts.fineParams : null,
     lines: opts.lines === undefined ? DEFAULT_OPTIONS.lines : !!opts.lines,
@@ -175,6 +181,7 @@ export function normalizeOptions(opts = {}) {
     keepThin: num(opts.keepThin, DEFAULT_OPTIONS.keepThin, 0, 255),
     maxShapes: Math.round(num(opts.maxShapes, DEFAULT_OPTIONS.maxShapes, 0, 1e6)),
     reserveColors: Math.round(num(opts.reserveColors, DEFAULT_OPTIONS.reserveColors, 0, 4)),
+    joins: Array.isArray(opts.joins) ? opts.joins.filter((j) => Array.isArray(j) && j.length === 2 && j.every((c) => Array.isArray(c) && c.length === 3 && c.every(Number.isFinite))).slice(0, 40) : null,
     regions: validRegions(opts.regions) ? opts.regions : null,
     regionWeights: Array.isArray(opts.regionWeights) ? opts.regionWeights : null,
     regionPalette: opts.regionPalette === undefined ? true : !!opts.regionPalette,
@@ -266,7 +273,7 @@ function workSide(image, o) {
  * The shared first half of tracing and previewing: working copy, denoise, palette, one label per pixel, cleaning,
  * background. Returns everything the second half needs.
  */
-function analyse(image, o, maxSide) {
+function* analyseSteps(image, o, maxSide) {
   const stages = {};
   let t = now();
   // a picture whose pixels are bigger than 0.4 mm once stitched (a 64 pixel icon in a 100 mm patch) is enlarged smoothly first, to about 0.2 mm a pixel
@@ -281,6 +288,7 @@ function analyse(image, o, maxSide) {
     imp = importanceMap(regionCls, o.regionWeights || DEFAULT_REGION_WEIGHTS);
   }
   stages.prepare = now() - t;
+  yield 0.08;
   t = now();
   const dn = denoise(wk.rgb, w, h);
   const kind = o.kind || "logo";
@@ -288,6 +296,7 @@ function analyse(image, o, maxSide) {
   let rgbD = kind === "photo" && o.smoothR >= 1 ? kuwahara(dn.rgb, w, h, o.smoothR) : dn.rgb;
   if (kind === "photo" && o.smoothR >= 1 && o.keepThin > 0) rgbD = restoreThin(dn.rgb, rgbD, w, h, o.keepThin);
   stages.denoise = now() - t;
+  yield 0.22;
   t = now();
   const scale = Math.sqrt(wk.sx * wk.sy);
   const minFeaturePx = o.minFeatureMm / o.mmPerPx / scale;
@@ -410,6 +419,7 @@ function analyse(image, o, maxSide) {
     palLab[transIndex * 3] = 50;
   }
   stages.palette = now() - t;
+  yield 0.36;
   t = now();
 
   // one label per pixel, with how much of each colour an edge pixel holds
@@ -421,7 +431,10 @@ function analyse(image, o, maxSide) {
   const labels = sm.labels;
   const lab2 = sm.lab2;
   const soft = sm.soft;
+  // Two colours that a person made one are one from here on: no region of the first is ever made.
+  const joined = o.joins && o.joins.length ? joinColours(o.joins.map((j) => j.map((c) => { const lab = [0, 0, 0]; rgbFloatToLab(c[0], c[1], c[2], lab, 0); return lab; })), Kc, { labels, lab2, soft, palRgb, palLab }) : null;
   stages.classify = now() - t;
+  yield 0.42;
   t = now();
   if (hasAlpha) applyAlpha(labels, lab2, soft, cov, w, h, cut, transIndex);
   // strokes (lettering, hairlines) of the minor colours are kept and widened to a sewable width instead of being cleaned away
@@ -494,11 +507,13 @@ function analyse(image, o, maxSide) {
       contrast: o.contrast ? { ref: 24, areaMax: 3, keepContrast: 26, dotContrast: 40, strongPx: strongMm * pxMm, gapPx: o.gapMm * pxMm, floorPx: Math.max(6, 0.3 * pxMm * pxMm), lineExtent: Math.max(3, (photo ? 2 : 1.2) * pxMm), dotExtent: Math.max(2, 0.55 * pxMm) } : null,
     };
   }
+  yield 0.5;
   const cleanCtx = { rgb: rgbD, palLab, K, soft, lab2 };
   // (a second tracing of lettering, refine.js, puts the raw classification back inside the lettering's boxes and cleans it again with finer limits: kept for that)
   const hasBoxes = !!(o.relaxBoxes && o.relaxBoxes.length);
   const pre = hasBoxes || o.refineReady ? { labels: labels.slice(), soft: soft.slice(), lab2: lab2.slice() } : null;
   const cleaned = cleanLabels(labels, w, h, cleanCtx, minAreaPx, minFeaturePx, strokes);
+  yield 0.8;
   // A picture that is still thousands of pieces (feathers, foliage, bark, a fine engraving at full detail) is more than a machine can sew sensibly and
   // more than the stitch engine can work out in a minute: the size limits are raised in steps until it comes to about `maxShapes` pieces (the smallest, least
   // striking ones go first).
@@ -512,6 +527,7 @@ function analyse(image, o, maxSide) {
       const more = cleanLabels(labels, w, h, cleanCtx, minAreaPx * k, minFeaturePx * Math.min(1.6, Math.sqrt(k)), strokes);
       cleaned.specks += more.specks;
       cleaned.slivers += more.slivers;
+      yield 0.84 + 0.04 * round;
     }
   }
   const relaxNow = (L, S, L2, boxes) => relaxLettering(L, S, L2, pre, w, h, cleanCtx, boxes, wk.sx, wk.sy, o.letterMinAreaMm2 / (o.mmPerPx * o.mmPerPx) / (scale * scale), o.letterMinFeatureMm / o.mmPerPx / scale);
@@ -523,6 +539,12 @@ function analyse(image, o, maxSide) {
   // everything from here on is done again for a second tracing of lettering (`a.redo`), from a copy of the cleaned map
   const finish = (labels, soft, lab2) => {
   t = now();
+
+  // false slivers of a third colour along the border of two others (fringes.js)
+    if (o.fringes && kind === "logo" && K > 2) {
+      const flag = new Uint8Array(N);
+      if (flagFringes(labels, w, h, rgbD, palRgb, K, scale, flag)) reassign(labels, flag, soft, lab2, rgbD, w, h, palLab, K);
+    }
 
   // which entries are the background colours
     const bg = new Uint8Array(256);
@@ -580,6 +602,7 @@ function analyse(image, o, maxSide) {
       pal2.bg[m] = bg[k];
       pal2.transparent[m] = k === transIndex ? 1 : 0;
       if (anchorOf && k < anchorOf.length && anchorOf[k]) pal2.fixed[m] = 1;
+      if (joined && k < Kc && joined.some((to, i) => to === k && i !== k && i < Kc)) pal2.fixed[m] = 1; // (it keeps its own colour, not one mixed with what it was joined with)
       if (k >= K) {
         pal2.enclosed[m] = 1;
         if (remap[parent[k]] >= 0) cls[m] = remap[parent[k]];
@@ -793,7 +816,7 @@ export function quantize(image, opts = {}) {
   const o0 = normalizeOptions(opts);
   const o = withKind(o0, resolveKind(image, o0).kind);
   const side = Math.round(num(opts.previewSide, 480, 32, o.maxSide));
-  const a = analyse(image, o, side);
+  const a = toEnd(analyseSteps(image, o, side));
   return {
     palette: publicPalette(a, image.width * image.height),
     labels: a.labels,
@@ -897,6 +920,28 @@ function repairCrossings(loops, chains, pts) {
 }
 
 /**
+ * A quick look at a picture before it is read: what kind of picture it is, its main colours and where each of them lies, found on a small copy (`side` pixels) in a fraction of the time
+ * of `traceImage`. Enough to choose the size it will be sewn at, and to know whether it is worth looking for a person in it.
+ * @returns {{ width: number, height: number, palette: object[], shapes: { color: number, bbox: number[] }[], stats: { kind: string } }}  as traceImage has them, but one "shape" for each
+ *   colour: only the box round everything of it, in the picture's pixels
+ */
+export function lookAt(image, opts = {}, side = 480) {
+  const { kind, a } = toEnd(startSteps(image, { ...opts, maxSide: side, refineLettering: false }, null));
+  const { w, h, labels, K, wk } = a, boxes = Array.from({ length: K }, () => [Infinity, Infinity, -1, -1]);
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i++) {
+      const b = boxes[labels[i]];
+      if (x < b[0]) b[0] = x;
+      if (y < b[1]) b[1] = y;
+      if (x > b[2]) b[2] = x;
+      b[3] = y;
+    }
+  }
+  const shapes = boxes.map((b, color) => ({ color, bbox: [b[0] * wk.sx, b[1] * wk.sy, (b[2] + 1) * wk.sx, (b[3] + 1) * wk.sy] })).filter((s) => s.bbox[2] > 0);
+  return { width: image.width, height: image.height, palette: publicPalette(a, image.width * image.height), shapes, stats: { kind } };
+}
+
+/**
  * Trace a picture into clean vector regions. See the top of this file for the result and the conventions.
  * image = { width, height, data: Uint8ClampedArray RGBA (straight alpha) }. All options are optional.
  *
@@ -904,10 +949,13 @@ function repairCrossings(loops, chains, pts) {
  * cleaned away or widened, and is used for the blocks of lettering of which it finds the letters again (a third tracing, without the others, when some of them are not found again).
  * Everything else comes out as the first tracing made it. `refineLettering: false` is the first tracing alone; `stats.refine` says what happened.
  */
-export function traceImage(image, opts = {}) {
+export const traceImage = (image, opts = {}) => toEnd(traceSteps(image, opts));
+
+/** The same in steps (steps.js). */
+export function* traceSteps(image, opts = {}) {
   const tStart = now();
-  const ctx = startTrace(image, opts, null);
-  const first = finishTrace(ctx, ctx.a);
+  const ctx = yield* within(0, 0.6, startSteps(image, opts, null)), last = ctx.kind === "photo" ? 1 : 0.7; // (a photograph is not looked at for lettering)
+  const first = yield* within(0.6, last, finishSteps(ctx, ctx.a));
   const o = normalizeOptions(opts);
   if (!o.refineLettering || !ctx.a.redo) return first;
   const ropt = { maxCapMm: o.letterMaxCapMm, minLetters: o.letterMinLetters };
@@ -917,7 +965,7 @@ export function traceImage(image, opts = {}) {
   let ref = first, refined = null;
   if (first.stats.kind === "logo" && first.shapes.length <= o.letterFinerMaxShapes) {
     try {
-      const fine = finishTrace(ctx, ctx.a.redo(null, true));
+      const fine = yield* within(0.7, 0.8, finishSteps(ctx, ctx.a.redo(null, true)));
       if (fine.lettering.blocks.length && fine.shapes.length <= 6 * first.shapes.length + 300) ref = fine; // (a noisy picture turns into thousands of specks on it: not to be trusted)
     } catch (e) { ref = first; }
   }
@@ -930,12 +978,12 @@ export function traceImage(image, opts = {}) {
     res.stats.refine = { used: true, boxes: boxes.length, kept: list.length, firstMs: first.stats.ms, found: ref === first ? "first" : "finer" }; res.stats.ms = now() - tStart; return res;
   };
   try { // (a refinement that goes wrong must never cost the person their picture)
-    const second = finishTrace(ctx, ctx.a.redo(boxes));
+    const second = yield* within(0.8, 0.9, finishSteps(ctx, ctx.a.redo(boxes)));
     const ok = confirmedBoxes(ref.lettering, second, boxes, { mmPerPx: o.mmPerPx, options: ropt });
     if (ok.every(Boolean)) return used(second, boxes);
     const kept = boxes.filter((_, i) => ok[i]);
     if (kept.length) {
-      const third = finishTrace(ctx, ctx.a.redo(kept));
+      const third = yield* within(0.9, 1, finishSteps(ctx, ctx.a.redo(kept)));
       if (confirmedBoxes(ref.lettering, third, kept, { mmPerPx: o.mmPerPx, options: ropt }).every(Boolean)) return used(third, kept);
     }
     first.stats.refine = { used: false, boxes: boxes.length, why: "the second tracing did not find the letters again" };
@@ -949,7 +997,7 @@ export function traceImage(image, opts = {}) {
  * The first half of a tracing: the picture read, its kind found, its colours found and its label map cleaned (`analyse`). `relax`: the boxes (picture pixels) inside which the cleaning is
  * relaxed at once (refine.js), null for none; a first tracing of a logo or artwork instead keeps what `a.redo(boxes)` needs to do that later without starting over.
  */
-function startTrace(image, opts, relax) {
+function* startSteps(image, opts, relax) {
   const tStart = now();
   checkImage(image);
   const o0 = normalizeOptions(opts);
@@ -963,12 +1011,13 @@ function startTrace(image, opts, relax) {
   // (a person's small shapes are the eyes, brows and wrinkles: read half a step higher up the Detail slider than a logo, as detail.js does for a portrait; measured on 8
   // portraits with the person cut out: 24 % more shapes, 3 % more stitches, the face's structure match 0.691 to 0.698, colour error 8.40 to 8.35)
   const o = { ...withKind(cut && o0.detail === null ? { ...o0, detail: o0.fineDetail } : o0, kind), personClasses: cut ? cut.classes : null, personSize: cut ? [pic.width, pic.height] : null, relaxBoxes: relax, refineReady: !relax && o0.refineLettering && (kind === "logo" || kind === "art") };
-  const a = analyse(pic, o, workSide(pic, o));
+  yield 0.06;
+  const a = yield* within(0.06, 1, analyseSteps(pic, o, workSide(pic, o)));
   return { tStart, image, opts, o, pic, cut, unframed, kind, info, a };
 }
 
-/** The second half: outlines, shapes, fine details and lettering of the analysis `a` (the one `startTrace` made, or a `redo` of it). */
-function finishTrace(ctx, a) {
+/** The second half: outlines, shapes, fine details and lettering of the analysis `a` (the one `startSteps` made, or a `redo` of it). */
+function* finishSteps(ctx, a) {
   const { tStart, image, opts, o, pic, cut, unframed, kind, info } = ctx;
   const { w, h, labels, lab2, soft, K } = a;
   let t = now();
@@ -982,6 +1031,7 @@ function finishTrace(ctx, a) {
   for (const lp of loops) for (const hc of lp.halves) usedChain[hc >> 1] = 1;
   for (let c = 0; c < chains.length; c++) chains[c].skip = !usedChain[c];
   a.stages.chains = now() - t;
+  yield 0.2;
   t = now();
   const simplifyPx = o.simplifyMm / o.mmPerPx / a.scale;
   // a noisy source (JPEG) cannot be trusted to better than a fraction of a pixel: a piece of outline that stays within
@@ -1002,6 +1052,7 @@ function finishTrace(ctx, a) {
     },
   );
   a.stages.curves = now() - t;
+  yield 0.4;
   t = now();
   const repairs = repairCrossings(loops, chains, pts);
   a.stages.repair = now() - t;
@@ -1097,6 +1148,7 @@ function finishTrace(ctx, a) {
     shapes.push({ id: shapes.length, color: cc.label[comp], contours, area, bbox: [x0, y0, x1, y1] });
   }
   a.stages.assemble = now() - t;
+  yield 0.55;
 
   const palette = publicPalette(a, W0 * H0);
   // sewing order, bottom to top: the biggest colour first, small detail colours last
@@ -1112,6 +1164,7 @@ function finishTrace(ctx, a) {
   const hairlines = (a.cleaned.hairlines || []).map((c) => ({ color: c.label, under: c.under, rgb: c.rgb.map(Math.round), pts: c.pts.map((p) => [p[0] * a.wk.sx, p[1] * a.wk.sy]), lengthMm: +(c.lenPx * a.scale * o.mmPerPx).toFixed(2) }));
   const details = o.details && kind !== "logo" ? findFineDetails(pic, o, kind, a, shapes, hairlines) : null;
   const fineMs = now() - tFine;
+  yield 0.95;
 
   // runs of lettering among the shapes (a logo or artwork: a photograph is all small patches and has none): the converter marks the letters, the page says how big they are
   const tLet = now();
@@ -1167,6 +1220,6 @@ function finishTrace(ctx, a) {
 
 /** One whole tracing (the two halves). `relax`: the boxes inside which the cleaning is relaxed (refine.js), null for none. */
 function traceOnce(image, opts, relax) {
-  const ctx = startTrace(image, opts, relax);
-  return finishTrace(ctx, ctx.a);
+  const ctx = toEnd(startSteps(image, opts, relax));
+  return toEnd(finishSteps(ctx, ctx.a));
 }

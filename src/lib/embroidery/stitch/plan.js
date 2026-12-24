@@ -16,6 +16,7 @@ export const PLAN_DEFAULTS = {
   shortMm: 0.3, // a stitch shorter than this inside a run is merged into its neighbour (0 = never) ...
   shortTol: 0.05, // ... when the path moves by no more than this (mm); corners, run ends and tie stitches stay
   shortMax: 7, // mm: ... and the merged stitch is no longer than this
+  shortest: 0, // mm: no stitch shorter than this anywhere, corners included, except tie stitches and the ends of runs (0: only what `shortMm` says)
   travelMax: 25, // mm: a move to the next run that lies under layers sewn later (the engine says so) is stitched when it is no longer than this, not jumped (and not cut)
   travelStep: 2.5, // mm: the stitch length of such a move
 };
@@ -60,7 +61,28 @@ function dropShortStitches(list, keep, minLen, tol, maxLen) {
   return result;
 }
 
+/** Take out every needle hole that is nearer than `minLen` to the one before it (`keep` as above: of two that are too near, the one that must stay stays). */
+function dropNearHoles(list, keep, minLen, maxLen = 12 * UNITS_PER_MM) {
+  const out = [], held = [], stitch = (s) => !!s && s[2] === CMD.STITCH, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  list.forEach((s, i) => {
+    if (stitch(s)) {
+      while (stitch(out[out.length - 1]) && stitch(out[out.length - 2]) && far(s, out[out.length - 1]) < minLen) {
+        if (!keep[i]) { if (stitch(list[i + 1]) && far(out[out.length - 1], list[i + 1]) > maxLen) break; return; }
+        if (held[held.length - 1] || far(s, out[out.length - 2]) > maxLen) break;
+        out.pop();
+        held.pop();
+      }
+    }
+    out.push(s);
+    held.push(keep[i]);
+  });
+  return [out, held];
+}
+
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** The shortest stitch (mm) of a design by the new rules when none is asked for: shorter ones break thread and wear a hole in the cloth. */
+export const SHORTEST = 0.3;
 
 export function createPlan(options = {}) {
   const opt = { ...PLAN_DEFAULTS, ...options };
@@ -71,6 +93,9 @@ export function createPlan(options = {}) {
   let colorKey = null;
   let started = false; // is a thread running (a stitch has been sewn since the last cut or colour change)?
   const blocks = []; // { color, from, to } index ranges in `out`
+  // How the shape being sewn is tied and left ({ tieIn, tieOff: "none" | "firm", after: "cut" | "keep" }, all of them optional), and the same of the shape that comes next.
+  const USUAL = {};
+  let now = USUAL, next = USUAL;
 
   // (a 4th number of 1 marks a stitch that must stay: a tie stitch, the needle drop that starts a thread, the first and last stitch of a run)
   const push = (p, cmd, keep = false) => { out.push(keep ? [p[0], p[1], cmd, 1] : [p[0], p[1], cmd]); };
@@ -108,10 +133,11 @@ export function createPlan(options = {}) {
 
   /** Back and forth over the last stitch so the thread cannot pull out. */
   const tieOff = () => {
-    if (!opt.lock || !started || !cur || !prevDir) return;
+    if (!opt.lock || !started || !cur || !prevDir || now.tieOff === "none") return;
     const q = [cur[0] - prevDir[0] * opt.lockLen, cur[1] - prevDir[1] * opt.lockLen];
     const e = cur;
     stitchTo(q, true); stitchTo(e, true); stitchTo(q, true);
+    if (now.tieOff === "firm") { stitchTo(e, true); stitchTo(q, true); }
     // The needle is left at q: where the thread is cut.
   };
 
@@ -121,13 +147,14 @@ export function createPlan(options = {}) {
     push(p, CMD.STITCH, true);
     started = true;
     prevDir = null;
-    if (!opt.lock || !next) return;
+    if (!opt.lock || !next || now.tieIn === "none") return;
     const d = dist(p, next);
     if (d < 1e-6) return;
     const u = [(next[0] - p[0]) / d, (next[1] - p[1]) / d];
     if (d < 2 * opt.shortMm) { prevDir = u; return; } // a run shorter than 0.6 mm is no more than its own stitches: tie stitches of a tenth of a millimetre would only pile thread up
     const q = [p[0] + u[0] * Math.min(opt.lockLen, d * 0.5), p[1] + u[1] * Math.min(opt.lockLen, d * 0.5)];
     stitchTo(q, true); stitchTo(p, true);
+    if (now.tieIn === "firm") { stitchTo(q, true); stitchTo(p, true); }
     prevDir = u;
   };
 
@@ -140,12 +167,15 @@ export function createPlan(options = {}) {
   };
 
   return {
+    /** How the shape that comes next is tied and left (nothing: as usual). */
+    manner(own) { next = own || USUAL; },
+
     /** Begin a block of a new colour (a COLOR_CHANGE after the first). `color` is { r, g, b, ... }. */
     colour(color) {
       const key = `${color.r},${color.g},${color.b}`;
       if (key === colorKey) return;
       if (cur) {
-        tieOff();
+        tieOff(); // (not after a stop: that thread is tied off already)
         push(cur, CMD.COLOR_CHANGE);
         started = false;
         prevDir = null;
@@ -161,12 +191,18 @@ export function createPlan(options = {}) {
      */
     run(pts, { join = false, connectMax = 3, travel = false } = {}) {
       if (!pts || pts.length < 2) return;
-      const p0 = pts[0];
+      const p0 = pts[0], leave = now !== next ? now.after : null;
       if (!cur || !started) {
+        now = next;
         startAt(p0, pts[1], pts);
       } else {
         const gap = dist(cur, p0);
-        if (gap < 0.15) {
+        if (leave === "cut") {
+          tieOff();
+          push(cur, CMD.TRIM);
+          now = next;
+          startAt(p0, pts[1], pts);
+        } else if (gap < 0.15) {
           // already there
         } else if (join && gap <= connectMax) {
           stitchTo(p0, false, true);
@@ -175,7 +211,7 @@ export function createPlan(options = {}) {
           const a = cur;
           const n = Math.max(1, Math.ceil(gap / opt.travelStep));
           for (let i = 1; i <= n; i++) stitchTo([a[0] + ((p0[0] - a[0]) * i) / n, a[1] + ((p0[1] - a[1]) * i) / n], false, true);
-        } else if (gap <= opt.trimOver) {
+        } else if (gap <= opt.trimOver || leave === "keep") {
           // A short move: the thread is not cut, the frame just jumps and the needle comes down.
           push(leadPoint(p0, wayPoint(p0, pts, 2 * opt.shortMm)), CMD.JUMP);
           cur = p0;
@@ -184,10 +220,25 @@ export function createPlan(options = {}) {
         } else {
           tieOff();
           push(cur, CMD.TRIM);
+          now = next;
           startAt(p0, pts[1], pts);
         }
+        now = next;
       }
       for (let i = 1; i < pts.length; i++) stitchTo(pts[i], false, i === pts.length - 1);
+    },
+
+    /**
+     * Stop the machine for a person's hands (to lay cloth, or to trim it). The thread is tied off, and what follows starts anew. Before the first stitch there is nothing to stop.
+     * Returns whether a stop was put in (false: nothing sewn yet, or it stands still already).
+     */
+    stop() {
+      if (!cur || !started) return false;
+      tieOff();
+      push(cur, CMD.STOP);
+      started = false;
+      prevDir = null;
+      return true;
     },
 
     /** Where the needle is now ([x, y]) or null. */
@@ -206,8 +257,7 @@ export function createPlan(options = {}) {
       if (blocks.length) blocks[blocks.length - 1].to = out.length;
       for (let i = 0; i < blocks.length - 1; i++) blocks[i].to = blocks[i + 1].from;
       // To integer units from absolute positions; drop a stitch that lands on the same unit as the one before it.
-      let stitches = [];
-      const keep = [];
+      let stitches = [], keep = [];
       let px = null, py = null, pc = -1;
       for (const [x, y, c, k] of out) {
         const ix = Math.round(x * UNITS_PER_MM), iy = Math.round(y * UNITS_PER_MM);
@@ -217,6 +267,7 @@ export function createPlan(options = {}) {
         px = ix; py = iy; pc = c;
       }
       // Stitches of 0.1 or 0.2 mm (and the ones the rounding makes) are needle holes that only pile thread up: take out the ones a straight run does not need.
+      if (opt.shortest > opt.minStitch) [stitches, keep] = dropNearHoles(stitches, keep, Math.min(2, opt.shortest) * UNITS_PER_MM);
       if (opt.shortMm > 0) stitches = dropShortStitches(stitches, keep, opt.shortMm * UNITS_PER_MM, opt.shortTol * UNITS_PER_MM, opt.shortMax * UNITS_PER_MM);
       return createPattern({ name, threads, stitches });
     },

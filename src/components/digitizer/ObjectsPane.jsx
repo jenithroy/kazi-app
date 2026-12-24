@@ -21,6 +21,13 @@ const Lock = ({ on }) => (
   </svg>
 );
 
+/** The colour beside a name in the list: the shape's own, or the threads of a photograph side by side. */
+const dotOf = (o) => {
+  const c = o.photo && o.photo.colours;
+  if (c && c.length > 1) return `linear-gradient(90deg, ${c.map((x, i) => `${x} ${(i * 100) / c.length}% ${((i + 1) * 100) / c.length}%`).join(", ")})`;
+  return o.photo ? o.photo.ink : o.fill.type === "none" ? "transparent" : o.fill.color;
+};
+
 export default function ObjectsPane({ api }) {
   const { design, selection, setSelection } = api;
   const [dragId, setDragId] = useState(null);
@@ -105,7 +112,7 @@ export default function ObjectsPane({ api }) {
                 <span className="dz-onum" aria-hidden="true">{i + 1}</span>
                 {editing === o.id ? (
                   <span className="dz-oname dz-oname--edit">
-                    <span className="dz-dot" style={{ background: o.fill.type === "none" ? "transparent" : o.fill.color }} />
+                    <span className="dz-dot" style={{ background: dotOf(o) }} />
                     <input
                       className="dz-rename"
                       aria-label={`Rename ${o.name}`}
@@ -119,7 +126,7 @@ export default function ObjectsPane({ api }) {
                   </span>
                 ) : (
                   <button type="button" className="dz-oname" aria-pressed={on} onClick={(e) => pick(e, o.id, i)} onDoubleClick={() => setEditing(o.id)} onKeyDown={(e) => { if (e.key === "F2") setEditing(o.id); }} title="Click to select. Drag to change when it is sewn. Double-click (or F2) to rename.">
-                    <span className="dz-dot" style={{ background: o.fill.type === "none" ? "transparent" : o.fill.color, borderColor: o.fill.type === "none" ? o.stroke.color : undefined }} />
+                    <span className="dz-dot" style={{ background: dotOf(o), borderColor: o.fill.type === "none" ? o.stroke.color : undefined }} />
                     <span className="dz-oname-t">{o.name}</span>
                     {o.kind === "text" && <span className="dz-badge">Aa</span>}
                   </button>

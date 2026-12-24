@@ -77,7 +77,7 @@ export function shapeWidthMm(shape, mmPerPx) {
  * lines and lettering are kept and widened to something a needle can follow. Detail 0.75 is the starting point: on 95 test pictures each step up the slider
  * (0.25, 0.5, 0.75, 1) kept more of the small things and made the stitched picture closer to the source, at a few per cent more stitches.
  */
-export const CONVERT_DEFAULTS = { colors: "auto", maxColors: 12, detail: 0.75, background: "auto", snap: false, kind: "auto", details: true, detailThick: false, people: true, threads: [], useThreads: true };
+export const CONVERT_DEFAULTS = { colors: "auto", maxColors: 12, detail: 0.75, background: "auto", snap: false, kind: "auto", details: true, detailThick: false, people: true, threads: [], useThreads: true, light: 0, contrast: 0, vivid: 0, joins: [] };
 
 /**
  * The threads the person has, as the list `snap` can be: the settings' `threads` (hex colours) while "use only my threads" is on and there is
@@ -144,6 +144,7 @@ export function traceOptions(settings, mmPerPx) {
     fineDetail: s.detail, // ... as many and as faint as the Detail slider says
     ...(s.fineParams ? { fineParams: s.fineParams } : {}),
     ...(KIND_AWARE_DETAIL ? { detail: s.detail } : {}), // with this the tracer knows the slider too, and gives a portrait or a photograph more once it has found the kind
+    ...(s.joins && s.joins.length ? { joins: s.joins.map((j) => [j.from, j.to].map((h) => { const c = hexToRgb(h); return [c.r, c.g, c.b]; })) } : {}), // colours the person made one
     look: lookOptions(s), // how the shapes are sewn (rows' angles, edge lines); the tracer carries it to objectsFromTrace
   };
 }
@@ -476,9 +477,11 @@ function tagLettering(objects, shapes, traced, mmPerPx, options = null) {
     if (!blocks.length) return;
     const blockOf = new Map();
     for (const b of blocks) for (const id of b.shapes) blockOf.set(id, b);
+    const sizeOf = new Map(); // (how big the letters of its line are)
+    for (const b of blocks) for (const r of b.runs || []) for (const id of r.shapes) sizeOf.set(id, r.sizeMm);
     shapes.forEach((s, k) => {
       const b = blockOf.get(s.id);
-      if (b) objects[k].letters = { block: b.id, stroke: +b.strokeMm.toFixed(3), cap: +b.capMm.toFixed(2), n: Number.isFinite(b.letters) ? +b.letters.toFixed(1) : b.count, ...(b.refined ? { refined: 1 } : {}) };
+      if (b) objects[k].letters = { block: b.id, stroke: +b.strokeMm.toFixed(3), cap: +b.capMm.toFixed(2), n: Number.isFinite(b.letters) ? +b.letters.toFixed(1) : b.count, ...(b.refined ? { refined: 1 } : {}), ...(sizeOf.get(s.id) > 0 ? { size: +sizeOf.get(s.id).toFixed(2) } : {}) };
     });
   } catch (e) {
     for (const o of objects) delete o.letters;
@@ -548,7 +551,7 @@ export function objectsFromTrace(traced, { originX, originY, mmPerPx, skip = new
     const clothOnly = sameAsCloth && !include.has(index);
     const fineOnly = clothOnly && !p.background && !skip.has(index) && traced.shapes.some((s) => s.color === index && isFine(s));
     const skipped = !!p.background || skip.has(index) || (clothOnly && !fineOnly);
-    return { index, hex, name: threadName(hex), fraction: p.fraction ?? 0, background: !!p.background, enclosed: !!p.enclosedBackground, skipped, sameAsCloth, fineOnly };
+    return { index, hex, own: rgbToHex(p.r, p.g, p.b), name: threadName(hex), fraction: p.fraction ?? 0, background: !!p.background, enclosed: !!p.enclosedBackground, skipped, sameAsCloth, fineOnly };
   });
   const rank = new Map((traced.order || traced.palette.map((_, i) => i)).map((c, i) => [c, i]));
   const shapes = traced.shapes
@@ -576,6 +579,7 @@ export function objectsFromTrace(traced, { originX, originY, mmPerPx, skip = new
         fill: { type: "auto", color: palette[s.color].hex },
         source: "image",
       }),
+      ...(isLogo ? { flat: true } : {}), // (the engine looks for strokes in it, to sew them as satin: stitch/strokes.js)
       pal: s.color,
     };
   });

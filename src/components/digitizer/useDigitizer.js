@@ -9,15 +9,40 @@ import { createEngine } from "../../lib/digitizer/engineClient";
 import { findPerson, disposePersonFinder } from "../../lib/digitizer/segmentClient";
 import { mainFaces, paintFeatureClasses, faceMeasures, faceCropBox } from "../../lib/digitizer/faces";
 import {
+  objectMatrix,
   newDesign, makeObject, boxOfObjects, objectBox, objectCorners, moveObject, setObjectSize, setObjectCentre, withTransform, scaleObjectAbout, flipObject,
-  breakApart, fillHoles, cloneObjects, engineDesign, serializeDesign, parseDesign, DEFAULT_FILL, DEFAULT_CLOTH, newId, centreRings, followsPicture,
+  breakApart, fillHoles, cloneObjects, engineDesign, serializeDesign, parseDesign, DEFAULT_FILL, DEFAULT_STROKE, DEFAULT_CLOTH, newId, centreRings, followsPicture,
 } from "../../lib/digitizer/model";
+import { Areas, placeFor } from "../../lib/digitizer/areas";
+import { pictureAsPhoto, usePhoto } from "./usePhoto";
+import { usePoints } from "./usePoints";
+import { wordsOnLine } from "./stagePoints";
+import { useShapes } from "./useShapes";
+import { useArt } from "./useArt";
+import { useHandle } from "./useHandle";
+import { useDraw } from "./useDraw";
+import { useFiles } from "./useFiles";
+import { useLetters } from "./useLetters";
+import { useNames } from "./useNames";
+import { useWays } from "./useWays";
+import { dressed, foldText } from "../../lib/digitizer/words";
+import { TUNE, tunePixels } from "../../lib/digitizer/tune";
+import { asLine, choicesOf, placesOf, sewColourAs } from "../../lib/digitizer/colourWays";
+import { withSew } from "../../lib/digitizer/sewing";
+import { invertMatrix } from "../../lib/embroidery/geometry/poly.js";
+import { bringArt } from "../../lib/digitizer/myArt";
+import { useHoopings } from "./useHoopings";
 import { traceRing, tracePolyline, crossesItself, nextTraceName, sampleRingColour } from "../../lib/digitizer/trace";
 import { loadPicture, extractImage, downloadBlob, fileSafe } from "../../lib/digitizer/image";
 import { mergeTraceObjects, CONVERT_DEFAULTS, traceOptions, clothFromTrace, contentBox, fillScale, snapOf, threadPicker } from "../../lib/digitizer/convert";
-import { drawText, textRings, DEFAULT_TEXT } from "../../lib/digitizer/text";
+import { lettersKey, ringsOf, DEFAULT_TEXT, outlineText, textRings } from "../../lib/digitizer/text";
+import { bringLetters } from "../../lib/digitizer/myLetters";
+import { follow } from "../../lib/digitizer/around";
+import { cutterDrawing } from "../../lib/digitizer/cloth";
+import { keepLetters, layText, openLetters, plainText, readingRings } from "../../lib/digitizer/lettering";
 import { summarize } from "../../lib/digitizer/stats";
-import { buildFile, buildPreview, productionSheetHtml, printSheet, loadFormats, centreStitches } from "../../lib/digitizer/exporter";
+import { bringForward, buildFile, buildPreview, loadFormats, centreStitches, partStitches } from "../../lib/digitizer/exporter";
+import { productionSheetHtml, printSheet } from "../../lib/digitizer/sheet";
 import { flatten } from "../../lib/digitizer/flat";
 import { checkStitches, checkMessages } from "../../lib/embroidery/stitch/checks";
 import { FABRICS } from "../../lib/embroidery/stitch/presets";
@@ -119,7 +144,8 @@ export function useDigitizer() {
   const [selection, setSelectionState] = useState([]);
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
-  const [tool, setTool] = useState("select"); // select | hand | rect | ellipse | text | trace
+  const splitWordsRef = useRef(async () => null); // (set where the letters are kept)
+  const [tool, setTool] = useState("select"); // letters | select | points | knife | hand | rect | ellipse | text | trace | pick | stamp | begin | end | measure | free
   const [mode, setMode] = useState("design"); // picture | design | stitches
   const [crop, setCrop] = useState(false);
   const [view, setView] = useState({ k: 4, ox: 0, oy: 0 });
@@ -177,6 +203,7 @@ export function useDigitizer() {
     clearTimeout(convertTimer.current);
     clearTimeout(fabricTimer.current);
     convertToken.current++;
+    for (const key of ["picture", "remake"]) engine.current.giveUp(key);
     lastTrace.current = null;
     setTraceInfo(null);
     showPalette([]);
@@ -187,6 +214,7 @@ export function useDigitizer() {
   useEffect(() => () => { clearTimeout(convertTimer.current); clearTimeout(fabricTimer.current); }, []);
 
   const [stitches, setStitches] = useState(null); // { flat, threads, warnings, ms, for: design, imported? }
+  const openedFile = useRef(null); // that file, to bring its stitches into the design as shapes (changeOpened)
   const importedRef = useRef(false); // the stitches came from a machine file the person opened, not from the design's shapes
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState(null);
@@ -196,7 +224,10 @@ export function useDigitizer() {
 
   const engine = useRef(null);
   if (!engine.current) engine.current = createEngine();
-  useEffect(() => () => { engine.current?.dispose(); disposePersonFinder(); }, []);
+  useEffect(() => {
+    const early = setTimeout(() => engine.current?.warm(), 400); // (once the page is drawn)
+    return () => { clearTimeout(early); engine.current?.dispose(); disposePersonFinder(); };
+  }, []);
   /** Let the worker forget tracer answers nobody can ask for any more. */
   const releaseTokens = useCallback((list) => {
     if (!list.length) return;
@@ -323,6 +354,9 @@ export function useDigitizer() {
   const setSelection = useCallback((ids) => setSelectionState(ids), []);
   const selected = useMemo(() => design.objects.filter((o) => selection.includes(o.id)), [design.objects, selection]);
 
+  const relayRef = useRef((o) => o); // (set where the letters are kept)
+  const pointTool = usePoints({ hist, force, commit, coalesced, flush, design, selection, selectionRef, tool, mode, view, notify, relay: relayRef });
+
   /** The ids that may be changed: a locked object is left alone (it is unlocked from the list first). */
   const movable = useCallback((ids) => {
     const locked = new Set(hist.current.present.objects.filter((o) => o.locked).map((o) => o.id));
@@ -333,18 +367,38 @@ export function useDigitizer() {
 
   const mapObjects = useCallback((ids, fn, how = "commit") => {
     const set = new Set(ids);
-    const apply = (d) => ({ ...d, objects: d.objects.map((o) => (set.has(o.id) ? fn(o) : o)) });
+    // (a pattern of the person's own comes into the design together with the first shape that uses it)
+    const apply = (d) => { const next = { ...d, objects: d.objects.map((o) => (set.has(o.id) ? fn(o) : o)) }; return bringArt(next, next.objects.filter((o) => set.has(o.id))); };
     (how === "coalesce" ? coalesced : commit)(apply);
   }, [coalesced, commit]);
 
   const patchFill = useCallback((ids, patch, how = "coalesce") => mapObjects(ids, (o) => ({ ...o, fill: { ...o.fill, ...patch } }), how), [mapObjects]);
+  /** Make shapes appliqué or cutwork. One without an outline gets a satin one, wide enough to cover the edge of the cloth. */
+  const setClothFill = useCallback((ids, type) => mapObjects(ids, (o) => ({ ...o, fill: { ...o.fill, type }, ...(o.stroke.type === "none" && !o.open ? { stroke: { ...o.stroke, type: "satin", width: 3.2, corner: "mitre", position: "center", color: o.fill.color } } : {}) }), "commit"), [mapObjects]);
   const patchStroke = useCallback((ids, patch, how = "coalesce") => mapObjects(ids, (o) => ({ ...o, stroke: { ...o.stroke, ...patch } }), how), [mapObjects]);
   /** Change satin settings, keeping every selected object's own other satin settings (not the first one's for all). */
   const patchSatin = useCallback((ids, patch, how = "coalesce") => mapObjects(ids, (o) => ({ ...o, fill: { ...o.fill, satin: { ...(o.fill.satin || {}), ...patch } } }), how), [mapObjects]);
+  /** Change settings of one of the added stitches: `part` is "fill" or "stroke", `type` the stitch they belong to. Every object keeps its own other settings, also those of stitches it does not use now. */
+  const patchParams = useCallback((ids, part, type, patch, how = "coalesce") => mapObjects(ids, (o) => {
+    const all = o[part].params || {};
+    // (how thick thread letters are is kept with the words, as a share of their height, so that it follows when they are made bigger)
+    const thick = type === "column" && patch.width > 0 && o.text && openLetters(o.text) ? { text: { ...o.text, weight: Math.round((patch.width / o.text.size) * 1000) / 10 } } : null;
+    return { ...o, ...thick, [part]: { ...o[part], ...(thick ? { width: patch.width } : {}), params: { ...all, [type]: { ...(all[type] || {}), ...patch } } } };
+  }, how), [mapObjects]);
+  /** How shapes are begun, tied and left (lib/digitizer/sewing.js). */
+  const patchSew = useCallback((ids, patch) => mapObjects(ids, (o) => withSew(o, patch)), [mapObjects]);
+  /** A click of the "begins here" or "ends here" tool: the place is kept in the frame of the one chosen shape. */
+  const setSewPlace = useCallback((which, x, y) => {
+    const id = selectionRef.current[0], o = hist.current.present.objects.find((q) => q.id === id), m = o && invertMatrix(objectMatrix(o));
+    if (m) patchSew([id], { [which]: [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]] });
+    setTool("select");
+  }, [hist, patchSew, setTool]);
   const patchObject = useCallback((ids, patch, how = "coalesce") => mapObjects(ids, (o) => ({ ...o, ...patch }), how), [mapObjects]);
 
+  const stitchSamples = useCallback(() => engine.current.samples(), []);
+
   const addObjects = useCallback((objs, { select = true } = {}) => {
-    commit((d) => ({ ...d, objects: [...d.objects, ...objs] }));
+    commit((d) => bringArt({ ...d, objects: [...d.objects, ...objs] }, objs));
     if (select) setSelectionState(objs.map((o) => o.id));
   }, [commit]);
 
@@ -388,15 +442,16 @@ export function useDigitizer() {
     });
   }, [commit]);
 
-  const doBreakApart = useCallback((all) => {
-    const ids = movable(all);
+  const doBreakApart = useCallback(async (all) => {
+    const ids = movable(all), words = new Map(); // (words come apart letter by letter, with the dots and accents that belong to each)
+    for (const o of hist.current.present.objects) if (ids.includes(o.id) && o.text) { const one = await splitWordsRef.current(o).catch(() => null); if (one) words.set(o.id, one); }
     const cur = hist.current.present.objects;
     const made = [];
     commit((d) => ({
       ...d,
       objects: d.objects.flatMap((o) => {
         if (!ids.includes(o.id)) return [o];
-        const parts = breakApart(o);
+        const parts = words.get(o.id) || breakApart(o);
         if (parts.length > 1) made.push(...parts);
         return parts;
       }),
@@ -427,7 +482,7 @@ export function useDigitizer() {
     }));
   }, [commit, movable]);
 
-  const setSize = useCallback((ids, w, h, keepAspect) => mapObjects(movable(ids), (o) => setObjectSize(o, w, h, keepAspect), "coalesce"), [mapObjects, movable]);
+  const setSize = useCallback((ids, w, h, keepAspect) => mapObjects(movable(ids), (o) => foldText(setObjectSize(o, w, h, keepAspect)), "coalesce"), [mapObjects, movable]);
   const setCentre = useCallback((all, x, y) => {
     const ids = movable(all);
     const objs = hist.current.present.objects.filter((o) => ids.includes(o.id));
@@ -436,37 +491,17 @@ export function useDigitizer() {
     const dx = x == null ? 0 : x - (b[0] + b[2]) / 2, dy = y == null ? 0 : y - (b[1] + b[3]) / 2;
     mapObjects(ids, (o) => moveObject(o, dx, dy), "coalesce");
   }, [mapObjects, movable]);
-  const setRotation = useCallback((ids, deg) => mapObjects(movable(ids), (o) => withTransform(o, { rot: deg }), "coalesce"), [mapObjects, movable]);
+  // (about the middle of its box: after an edit of its points that is not the middle of its own frame any more)
+  const setRotation = useCallback((ids, deg) => mapObjects(movable(ids), (o) => { const c = objectCorners(o).centre; return setObjectCentre(withTransform(o, { rot: deg }), c[0], c[1]); }, "coalesce"), [mapObjects, movable]);
 
   /** Put the selection's box on the hoop's centre line(s), or line the objects up with each other. */
-  const align = useCallback((all, how) => {
-    const ids = movable(all);
-    const objs = hist.current.present.objects.filter((o) => ids.includes(o.id));
-    if (!objs.length) return;
-    const hoop = hist.current.present.hoop;
-    const group = boxOfObjects(objs);
-    const frame = objs.length === 1 ? [-hoop.w / 2, -hoop.h / 2, hoop.w / 2, hoop.h / 2] : group;
-    commit((d) => ({
-      ...d,
-      objects: d.objects.map((o) => {
-        if (!ids.includes(o.id)) return o;
-        const b = objectBox(o);
-        let dx = 0, dy = 0;
-        if (how === "left") dx = frame[0] - b[0];
-        if (how === "right") dx = frame[2] - b[2];
-        if (how === "centerX") dx = (frame[0] + frame[2]) / 2 - (b[0] + b[2]) / 2;
-        if (how === "top") dy = frame[1] - b[1];
-        if (how === "bottom") dy = frame[3] - b[3];
-        if (how === "centerY") dy = (frame[1] + frame[3]) / 2 - (b[1] + b[3]) / 2;
-        return dx || dy ? moveObject(o, dx, dy) : o;
-      }),
-    }));
-  }, [commit, movable]);
+  const handle = useHandle({ hist, commit, mapObjects, movable, notify, selectionRef, setSelection, setTool, removeObjects });
 
   const nudge = useCallback((ids, dx, dy) => mapObjects(movable(ids), (o) => moveObject(o, dx, dy), "coalesce"), [mapObjects, movable]);
 
   const recolor = useCallback((from, to) => {
-    commit((d) => ({ ...d, objects: d.objects.map((o) => ({ ...o, fill: o.fill.color === from ? { ...o.fill, color: to } : o.fill, stroke: o.stroke.color === from ? { ...o.stroke, color: to } : o.stroke })) }));
+    const swap = (p) => ({ ...p, hand: true, ink: p.ink === from ? to : p.ink, colours: p.colours && p.colours.map((c) => (c === from ? to : c)) });
+    commit((d) => ({ ...d, objects: d.objects.map((o) => ({ ...o, fill: o.fill.color === from ? { ...o.fill, color: to } : o.fill, stroke: o.stroke.color === from ? { ...o.stroke, color: to } : o.stroke, ...(o.photo ? { photo: swap(o.photo) } : {}) })) }));
   }, [commit]);
 
   const setDesign = useCallback((patch, how = "commit") => (how === "coalesce" ? coalesced : commit)((d) => ({ ...d, ...patch })), [coalesced, commit]);
@@ -500,76 +535,132 @@ export function useDigitizer() {
 
   const ellipseRings = (w, h) => Array.from({ length: 72 }, (_, i) => [(w / 2) * Math.cos((i / 72) * 2 * Math.PI), (h / 2) * Math.sin((i / 72) * 2 * Math.PI)]);
   const lastColor = useRef(DEFAULT_FILL.color);
+  // How the next shape that is drawn is stitched. The colours follow the last ones used until one is picked for it.
+  const [nextStyle, setNextStyleState] = useState({ fill: { type: "auto" }, stroke: { type: "none" } });
+  const nextRef = useRef(nextStyle); nextRef.current = nextStyle;
+  const setNextStyle = useCallback((patch) => {
+    if (patch.fill?.color) lastColor.current = patch.fill.color;
+    // (a pattern chosen for the next shape goes with its own stitch: another stitch keeps nothing of it)
+    setNextStyleState((s) => ({ fill: { ...s.fill, ...patch.fill, color: undefined }, stroke: { ...s.stroke, ...patch.stroke } }));
+  }, []);
+  const styled = () => { const { type, angle, params } = nextRef.current.fill; return { fill: { type, color: lastColor.current, ...(params && params[type] ? { params, ...(angle == null ? {} : { angle }) } : {}) }, stroke: nextRef.current.stroke }; };
+  const monogram = useRef(null); // (createMonogram below puts a frame round its letters)
+  const shapeTool = useShapes({ hist, commit, coalesced, flush, selection, selectionRef, setSelection: setSelectionState, movable, notify, lastColor });
+  monogram.current = shapeTool.tools.make;
+  const artTool = useArt({ hist, engine, commit, flush, notify, movable, selectionRef, setSelection: setSelectionState, setTool, tool, mode, lastColor, setNextStyle });
+
+  const drawTool = useDraw({ hist, engine, commit, addObjects, notify, movable, prefs, styled, lastColor, selectionRef, setSelection: setSelectionState, setTool, traceRef, setTraceNow, setPrefs });
 
   const createShape = useCallback((tool2, rect, point) => {
     let w, h, cx, cy;
     if (rect) { w = rect[2] - rect[0]; h = rect[3] - rect[1]; cx = (rect[0] + rect[2]) / 2; cy = (rect[1] + rect[3]) / 2; }
     else { w = h = 20; cx = point?.[0] ?? 0; cy = point?.[1] ?? 0; }
     const rings = tool2 === "ellipse" ? ellipseRings(w, h) : [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
-    const o = makeObject({ name: tool2 === "ellipse" ? "Ellipse" : "Rectangle", kind: tool2 === "ellipse" ? "ellipse" : "rect", rings: [rings.map((p) => [p[0] + cx, p[1] + cy])], fill: { color: lastColor.current } });
+    const o = makeObject({ name: tool2 === "ellipse" ? "Ellipse" : "Rectangle", kind: tool2 === "ellipse" ? "ellipse" : "rect", rings: [rings.map((p) => [p[0] + cx, p[1] + cy])], ...styled() });
     addObjects([o]);
     setTool("select");
   }, [addObjects]);
 
+  const [textRequest, setTextRequest] = useState(0); // goes up when words are made or opened: the next thing the person does is type
   const textToken = useRef(new Map());
+  const letters = useRef(new Map()); // the outlines of the letters of the texts edited last (text.js lettersKey -> lines), so that a new shape needs no new drawing
+  /** Give a text its letters: { rings, fixed } as layText makes them. */
+  const placeText = useCallback((id, text, { rings, fixed }) => {
+    const used = JSON.stringify(text), centred = fixed ? rings : centreRings(rings).rings;
+    // The letters belong to every state of the history that has these same text settings, so undo and redo never show
+    // some words with other words' letters, and drawing them is not an undo step of its own.
+    hist.current.patchAll((d) => {
+      let hit = false;
+      const objects = d.objects.map((x) => {
+        if (x.id !== id || !x.text || JSON.stringify(x.text) !== used) return x;
+        hit = true;
+        return dressed({ ...x, rings: centred });
+      });
+      return hit ? follow(bringLetters({ ...d, objects }), [id]) : d; // (a frame round the letters is made again)
+    });
+    force();
+  }, []);
+
+  /** An object with its letters laid again for the text settings it has now, when they are at hand (a drawn line is being dragged). */
+  const relay = useCallback((o) => { const kept = letters.current.get(lettersKey(o.text)); return kept ? { ...o, rings: layText(kept, o.text).rings } : o; }, []);
+  relayRef.current = relay;
+
   /** Draw and trace an object's text again, then swap the new letters in (keeping where the object is and how it is turned). */
   const retext = useCallback(async (id) => {
     const o = hist.current.present.objects.find((x) => x.id === id);
     if (!o || !o.text) return;
-    const used = JSON.stringify(o.text); // the letters drawn below are for exactly these text settings
     const token = (textToken.current.get(id) || 0) + 1;
     textToken.current.set(id, token);
     try {
-      const drawn = await drawText(o.text, 14);
-      const ctx = drawn.canvas.getContext("2d");
-      const img = ctx.getImageData(0, 0, drawn.width, drawn.height);
-      const traced = await engine.current.trace({ width: drawn.width, height: drawn.height, data: img.data }, { colors: 2, mmPerPx: 1 / drawn.pxPerMm, background: "auto", minFeatureMm: 0.15, minAreaMm2: 0.05, simplifyMm: 0.03 }, `text-${id}`);
+      const plain = plainText(o.text), kept = !plain && letters.current.get(lettersKey(o.text));
+      if (kept) { placeText(id, o.text, layText(kept, o.text)); return; }
+      const laid = await ringsOf(o.text, hist.current.present.alphabets), { rings, lines, missing } = laid;
       if (textToken.current.get(id) !== token) return;
-      const rings = textRings(traced, drawn.pxPerMm);
+      if (lines) {
+        if (letters.current.size > 12) letters.current.delete(letters.current.keys().next().value);
+        letters.current.set(lettersKey(o.text), lines);
+        if (missing.length) notify(`These letters do not have ${missing.slice(0, 6).map((ch) => `“${ch}”`).join(", ")}${missing.length > 6 ? " and others" : ""}: left out.`);
+      }
       if (!rings.length) { notify("There is nothing to stitch in that text.", "error"); return; }
-      const { rings: centred } = centreRings(rings);
-      // The letters belong to every state of the history that has these same text settings, so undo and redo never show
-      // some words with other words' letters, and drawing them is not an undo step of its own.
-      hist.current.patchAll((d) => {
-        let hit = false;
-        const objects = d.objects.map((x) => {
-          if (x.id !== id || !x.text || JSON.stringify(x.text) !== used) return x;
-          hit = true;
-          return { ...x, rings: centred };
-        });
-        return hit ? { ...d, objects } : d;
-      });
-      force();
+      placeText(id, o.text, laid);
     } catch (e) {
       if (!e.stale) notify(`The text could not be drawn: ${e.message}`, "error");
     }
-  }, [notify]);
+  }, [notify]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const createText = useCallback(async (x, y) => {
-    const text = { ...DEFAULT_TEXT };
-    const o = makeObject({ name: "Text", kind: "text", rings: [[[-5, -3], [5, -3], [5, 3], [-5, 3]]], text, fill: { color: lastColor.current, type: "auto" }, transform: { x, y, sx: 1, sy: 1, rot: 0 } });
+  // (`more`: other settings than the usual ones, for words that begin with something, like letters just made)
+  const createText = useCallback(async (x, y, more) => {
+    const text = { ...DEFAULT_TEXT, ...more };
+    const o = makeObject({ name: more?.value || "Text", kind: "text", rings: [[[-5, -3], [5, -3], [5, 3], [-5, 3]]], text, fill: { color: lastColor.current, type: "auto" }, transform: { x, y, sx: 1, sy: 1, rot: 0 } });
     addObjects([o]);
     setTool("select");
+    setTextRequest((n) => n + 1);
     await retext(o.id);
   }, [addObjects, retext]);
 
+  /** Initials in a round form with a frame, in the middle of the hoop. The letters stay chosen, so that the right ones can be typed at once. */
+  const createMonogram = useCallback(async () => {
+    const { hoop } = hist.current.present, text = { ...DEFAULT_TEXT, value: "ABC", font: "serif", size: Math.max(12, Math.round(Math.min(hoop.w, hoop.h) * 0.5)), shape: "seal" };
+    const o = makeObject({ name: "ABC", kind: "text", rings: [[[-5, -3], [5, -3], [5, 3], [-5, 3]]], text, fill: { color: lastColor.current, type: "auto" }, transform: { x: 0, y: 0, sx: 1, sy: 1, rot: 0 } });
+    addObjects([o]);
+    setTool("select");
+    await retext(o.id);
+    monogram.current("frame", [o.id], { form: "circle", owns: {}, as: "line", margin: 3, count: 2, gap: 3, width: 1.6 });
+    setSelection([o.id]);
+    setTextRequest((n) => n + 1);
+  }, [addObjects, retext, setSelection]);
+
   const editText = useCallback((id, patch) => {
+    if (Object.keys(patch).length === 1 && "order" in patch) { // (only the order the letters are sewn in: they stay as they are drawn)
+      mapObjects([id], (o) => ({ ...o, text: { ...o.text, order: patch.order || undefined }, rings: plainText(o.text) ? readingRings(o.rings, o.text) : o.rings }));
+      return;
+    }
+    const now = hist.current.present.objects.find((o) => o.id === id);
+    if (now && now.text && now.text.letters && !("letters" in patch) && ("value" in patch || "font" in patch)) patch = { ...patch, letters: keepLetters(now.text, { ...now.text, ...patch }) };
+    const next = now && now.text ? { ...now.text, ...patch } : null, kept = next && !plainText(next) && letters.current.get(lettersKey(next));
     mapObjects([id], (o) => ({ ...o, text: { ...o.text, ...patch }, name: patch.value != null ? (String(patch.value).split("\n")[0].slice(0, 24) || "Text") : o.name }), "coalesce");
     clearTimeout(editText.timer);
-    editText.timer = setTimeout(() => retext(id), 250);
-  }, [mapObjects, retext]);
+    if (kept) { textToken.current.set(id, (textToken.current.get(id) || 0) + 1); placeText(id, next, layText(kept, next)); } // (the letters are there: only their places change, at once)
+    else editText.timer = setTimeout(() => retext(id), 60);
+  }, [mapObjects, retext, placeText]);
+
+  const letterTool = useLetters({ hist, kept: letters, commit: coalesced, live, begin, end, force, notify, selection, setSelection, tool, setTool, retext, flush });
+  splitWordsRef.current = letterTool.tools.split;
 
   /* ── tracing by hand ──────────────────────────────────────────────── */
 
-  const traceAdd = useCallback((pt) => setTraceNow({ pts: [...(traceRef.current?.pts || []), pt] }), [setTraceNow]);
+  // (`of`: the line these points go on with; it stays until the points are finished or thrown away)
+  const traceAdd = useCallback((pt) => setTraceNow({ ...traceRef.current, pts: [...(traceRef.current?.pts || []), pt] }), [setTraceNow]);
   const traceBack = useCallback(() => {
     const pts = traceRef.current?.pts || [];
-    setTraceNow(pts.length > 1 ? { pts: pts.slice(0, -1) } : null);
+    setTraceNow(pts.length > 1 ? { ...traceRef.current, pts: pts.slice(0, -1) } : null);
   }, [setTraceNow]);
   const traceCancel = useCallback(() => setTraceNow(null), [setTraceNow]);
 
   /** Close the shape being traced and make it a shape of the design, in the colour the picture has under it. */
-  const traceFinish = useCallback(() => {
+  const traceFinish = useCallback((round) => {
+    const as = traceRef.current?.of ? "line" : prefs.traceAs || "shape";
+    if (as !== "shape") return drawTool.finish(as, round === true);
     const pts = traceRef.current?.pts || [];
     const ring = traceRing(pts);
     if (!ring) {
@@ -583,15 +674,15 @@ export function useDigitizer() {
     const rgb = seen ? hexToRgb(seen) : null;
     const snap = snapOf(settings);
     const color = rgb ? (snap ? threadPicker(snap)(rgb.r, rgb.g, rgb.b) : seen) : lastColor.current;
-    addObjects([makeObject({ name: nextTraceName(d.objects), kind: "shape", rings: [ring], fill: { color }, source: d.reference ? "hand" : undefined })]);
+    addObjects([makeObject({ name: nextTraceName(d.objects), kind: "shape", rings: [ring], ...styled(), fill: { ...styled().fill, color }, source: d.reference ? "hand" : undefined })]);
     setTraceNow(null);
     return true;
-  }, [notify, addObjects, settings, setTraceNow]);
+  }, [notify, addObjects, settings, setTraceNow, prefs.traceAs, drawTool]);
 
-  // Leaving the tool, or the Design step, throws away a shape that was not finished.
+  // Leaving the tool, or the drawing for the picture or the player, throws away a shape that was not finished.
   useEffect(() => { if (tool !== "trace" || mode !== "design") setTraceNow(null); }, [tool, mode, setTraceNow]);
 
-  /** From the Picture step: draw the shapes yourself over the picture. */
+  /** From the Picture tab: draw the shapes yourself over the picture. */
   const startTracing = useCallback(() => { setCrop(false); setMode("design"); setTool("trace"); }, []);
 
   /* ── the right-click menu ─────────────────────────────────────────── */
@@ -602,7 +693,7 @@ export function useDigitizer() {
       const ids = cur.includes(info.id) ? cur : [info.id];
       if (ids !== cur) setSelectionState(ids);
       setMenu({ x: info.x, y: info.y, kind: "object", ids });
-    } else setMenu({ x: info.x, y: info.y, kind: "picture" });
+    } else setMenu({ x: info.x, y: info.y, kind: info.kind === "cloth" ? "cloth" : "picture" });
   }, []);
   const closeMenu = useCallback(() => setMenu(null), []);
   // The menu is about the design as it was when it opened: a change, or another step or tool, closes it.
@@ -625,6 +716,7 @@ export function useDigitizer() {
     const promise = (async () => {
       try {
         const again = extractImage(img.canvas, lt.recipe.crop, 1600);
+        tunePixels(again.image.data, lt.recipe.tune);
         await engine.current.trace(again.image, lt.recipe.options, "remake", lt.token);
         return epoch === convertToken.current;
       } finally {
@@ -636,6 +728,98 @@ export function useDigitizer() {
     return promise;
   }, [busy]);
 
+  /* ── making shapes from the areas of the picture that are clicked ─── */
+
+  const [areas, setAreas] = useState(null); // { token, set: Areas } of the last reading of the picture
+  const areasRef = useRef(null);
+  const loadAreas = useCallback(async () => {
+    const lt = lastTrace.current, epoch = convertToken.current;
+    if (!lt || (areasRef.current && areasRef.current.token === lt.token)) return;
+    try {
+      let out = await engine.current.areas(lt.token);
+      if (out.gone && (await remakeTrace(lt, epoch))) out = await engine.current.areas(lt.token);
+      if (out.gone || lastTrace.current !== lt) return;
+      areasRef.current = { token: lt.token, set: new Areas(out.list, out.near) };
+      setAreas(areasRef.current);
+    } catch (e) {
+      if (!e.stale) notify(`The areas of the picture could not be read: ${e.message}`, "error");
+    }
+  }, [remakeTrace, notify]);
+  useEffect(() => { if (tool === "pick" && mode === "design" && hasImage && !converting) loadAreas(); }, [tool, mode, hasImage, converting, design.reference, loadAreas]);
+  useEffect(() => { if (tool === "pick" && !hasImage) setTool("select"); }, [tool, hasImage]);
+  const areaView = areas && design.reference && lastTrace.current && lastTrace.current.token === areas.token ? { set: areas.set, reach: prefs.pickReach || 0, ...placementOf(design.reference, lastTrace.current) } : null;
+
+  const picked = useRef(null); // the shape the last click made: { id, ids, as }
+  const pickStyle = useRef({}); // for each way of picking, the id of the last shape made that way: the next one is stitched like it
+  /** Make a shape of these areas of the picture. `join`: add them to the shape the last click made. */
+  const pickAreas = useCallback(async (ids, join) => {
+    const a = areasRef.current, lt = lastTrace.current, d = hist.current.present;
+    if (!a || !ids.length || !lt || a.token !== lt.token || !d.reference) return;
+    const as = prefs.pickAs || "fill";
+    const old = join && picked.current && picked.current.as === as ? d.objects.find((o) => o.id === picked.current.id) : null;
+    const all = old ? [...new Set([...picked.current.ids, ...ids])] : ids;
+    const at = placementOf(d.reference, lt);
+    let rings = a.set.rings(all).map((r) => r.map((p) => [at.x + p[0] * at.mmPerPx, at.y + p[1] * at.mmPerPx]));
+    const c = paletteRef.current[a.set.colour(all)];
+    const color = old ? old.fill.color : (c && c.hex) || lastColor.current;
+    const like = d.objects.find((o) => o.id === pickStyle.current[as]);
+    const name = `${c ? c.name.replace(/ \(close\)$/, "") : "Area"} ${d.objects.filter((o) => o.source === "hand").length + 1}`;
+    let fill = { ...(like ? like.fill : as === "turn" ? { type: "turning" } : {}), color }, stroke = { ...(like ? like.stroke : {}), color };
+    let open = false;
+    if (as === "middle") {
+      let m;
+      try { m = await engine.current.middle(rings); } catch (e) { if (!e.stale) notify(e.message, "error"); return; }
+      if (!m.lines.length) { notify("That area has no middle line to follow. It is for thin shapes: a line, a stem, a letter."); return; }
+      rings = m.lines;
+      open = true;
+      fill = { type: "none", color };
+      if (!like) stroke = { ...stroke, ...(m.width >= 1 ? { type: "satin", corner: "mitre", width: Math.round(Math.min(7, m.width) * 10) / 10 } : { type: "bean", len: 2 }) };
+    } else if (as === "edge") {
+      fill = { type: "none", color };
+      if (!like) stroke = { ...stroke, type: "satin", corner: "mitre", width: 1.5 };
+    } else if (as === "solid") rings = fillHoles({ rings }).rings;
+    if (as !== "middle" && as !== "edge" && !like) stroke = { ...stroke, type: "none" };
+    let o = { ...makeObject({ name, rings, fill, stroke, source: "hand" }), ...(open ? { open: true } : {}) };
+    if (old) o = { ...old, rings: o.rings, transform: o.transform };
+    commit((now) => {
+      if (old) return { ...now, objects: now.objects.map((x) => (x.id === old.id ? o : x)) };
+      const list = now.objects.slice();
+      list.splice(placeFor(list, o, objectBox), 0, o);
+      return { ...now, objects: list };
+    });
+    picked.current = { id: o.id, ids: all, as };
+    pickStyle.current[as] = o.id;
+    setSelectionState([o.id]);
+  }, [prefs.pickAs, commit, notify]);
+  const startPicking = useCallback(() => { setCrop(false); setMode("design"); setTool("pick"); }, []);
+  /** Take away the shapes the picture was turned into, to make them by hand instead. */
+  const clearPictureShapes = useCallback(() => {
+    const ids = hist.current.present.objects.filter((o) => o.source === "image").map((o) => o.id);
+    if (!ids.length) return;
+    commit((d) => ({ ...d, objects: d.objects.filter((o) => o.source !== "image") }));
+    sanitize();
+    notify(`${ids.length} shapes taken away. Click the areas you want. Ctrl+Z brings the shapes back.`);
+  }, [commit, sanitize, notify]);
+  /** Choose every shape the picture gave in one of its colours. */
+  const selectColour = useCallback((index) => {
+    const ids = hist.current.present.objects.filter((o) => o.source === "image" && o.pal === index && !o.locked).map((o) => o.id);
+    if (!ids.length) { notify("No shape of the design has that colour."); return; }
+    setCrop(false); setMode("design"); setTool("select"); setSelectionState(ids);
+  }, [notify]);
+
+  /** Choose everything that is sewn in one thread, inside or line. */
+  const chooseThread = useCallback((hex) => {
+    const same = (c) => String(c).toLowerCase() === hex.toLowerCase(), is = (part) => part.type !== "none" && same(part.color);
+    const ids = hist.current.present.objects.filter((o) => o.visible && !o.locked && (o.photo ? [...(o.photo.colours || []), o.photo.ink].some(same) : is(o.fill) || is(o.stroke))).map((o) => o.id);
+    if (!ids.length) { notify("No shape that can be changed is sewn in that thread."); return; }
+    setTool("select"); setSelectionState(ids);
+  }, [notify]);
+
+  /* ── the picture sewn as a photograph ─────────────────────────────── */
+  const showShapes = useCallback((ids) => { setCrop(false); setMode("design"); setTool("select"); setSelectionState(ids); }, []);
+  const unstamp = useCallback((d) => stampMadeFor(d, undefined), []); // (the colour list belongs to shapes: a photograph has none)
+  const photo = usePhoto({ hist, engine, refImage, lastTrace, paletteRef, settingsRef, traceInfo, crop, design, commit, coalesced, notify, show: showShapes, placeShapes, unstamp });
+
   /**
    * The shapes of a trace for these colour choices, made in the worker (it holds the tracer's answer; the page holds only where it came
    * from, `lt`: the last conversion's unless another is given). Resolves to the palette to show and `change(design)`, which puts the
@@ -643,7 +827,7 @@ export function useDigitizer() {
    * edits to the other shapes, and the order everything is sewn in, are left alone). Resolves to null when nothing is to be put in: no
    * trace, or a newer request, another conversion or another picture came first, so this answer is old.
    */
-  const traceUpdate = useCallback(async (skipSet, includeSet, snap, fabric, fresh, lt = lastTrace.current, amend = false) => {
+  const traceUpdate = useCallback(async (skipSet, includeSet, snap, fabric, fresh, lt = lastTrace.current, amend = false, lined = null) => {
     const ref = hist.current.present.reference;
     if (!lt || !ref) return null;
     const epoch = convertToken.current;
@@ -682,7 +866,8 @@ export function useDigitizer() {
         if (!d.reference) return d;
         // The picture may have been moved or resized while the shapes were made: they go where it is by now (as the shapes already there did).
         const now = placementOf(d.reference, lt);
-        const objects = now.x === at.x && now.y === at.y && now.mmPerPx === at.mmPerPx ? made : placeShapes(made, at, now);
+        const placed = now.x === at.x && now.y === at.y && now.mmPerPx === at.mmPerPx ? made : placeShapes(made, at, now);
+        const objects = lined && lined.size ? placed.map((o) => (lined.has(o.pal) && o.layer !== "detail" ? asLine(o) : o)) : placed; // (colours that are sewn as lines)
         const list = mergeTraceObjects(d.objects, objects, { fresh, before, after: pal, rank });
         let next = list === d.objects ? d : { ...d, objects: list };
         // A new conversion takes the cloth from the picture (a white logo on black is for a black shirt), unless the person chose the cloth.
@@ -698,8 +883,8 @@ export function useDigitizer() {
    * `amend`: the shapes are for the cloth alone, so they are no step of their own: they go into the design as it is (with the cloth change that
    * asked for them), and one undo takes back both. Otherwise they are a step.
    */
-  const applyTrace = useCallback(async (skipSet, includeSet, snap, fabric, fresh = false, lt = lastTrace.current, onLand = null, amend = false) => {
-    const u = await traceUpdate(skipSet, includeSet, snap, fabric, fresh, lt, amend);
+  const applyTrace = useCallback(async (skipSet, includeSet, snap, fabric, fresh = false, lt = lastTrace.current, onLand = null, amend = false, lined = null) => {
+    const u = await traceUpdate(skipSet, includeSet, snap, fabric, fresh, lt, amend, lined);
     if (!u) return false;
     // The cloth was changed while these shapes were made: they are for the old one. Make them again for the new one.
     if (!fresh && hist.current.present.fabricColor !== u.fabric) { syncSoon(); return false; }
@@ -744,7 +929,8 @@ export function useDigitizer() {
   syncShapesRef.current = syncShapes;
 
   /**
-   * `fit`: a picture that has just been placed is made as big as the hoop allows (what is stitched, not the picture's margins), then converted again at that size.
+   * `fit`: a picture that has just been placed is made as big as the hoop allows (what is stitched, not the picture's margins), and read at that size. A quick look at a
+   * small copy finds the size (and whether to look for a person in it), so the picture is read once, not once for every thing that is found out about it.
    * `fit === "hoop"` is the person pressing "Make it fill the hoop": the same, but the picture may also be made smaller (it was bigger than the hoop) and bigger
    * than a new picture is ever made (up to 10 times; a hoop picked after the picture can be many times its size).
    */
@@ -754,6 +940,8 @@ export function useDigitizer() {
     const img = refImage.current;
     if (!ref0 || !img) return;
     const s = { ...settings, ...override };
+    // What was chosen for each colour (left out, sewn as a line) stays, when the same picture is read again. Taken now: the list is another one when the reading is done.
+    const chosen = fit === true ? { off: [], on: [], line: [] } : choicesOf(paletteRef.current, chosenRef.current.skip, chosenRef.current.include, d.objects);
     const token = ++convertToken.current;
     clearTimeout(fabricTimer.current); // the shapes about to be made are for the cloth as it is when they land
     busy(true);
@@ -766,6 +954,11 @@ export function useDigitizer() {
       let ref = ref0;
       const first = extractImage(img.canvas, ref0.crop, 1600);
       const scale = first.scale;
+      let unused = first.image;
+      const plain = () => { const c = unused || extractImage(img.canvas, ref0.crop, 1600).image; unused = null; return c; }, tune = { light: s.light, contrast: s.contrast, vivid: s.vivid };
+      const copy = () => { const c = plain(); tunePixels(c.data, tune); return c; }; // (with the light and contrast that were set; a person is looked for in the picture as it is)
+      // (a copy goes to the worker, its memory moves over: each job takes a new one)
+      const late = () => token !== convertToken.current;
       let mmPerPx = ref.mmPerPx / scale;
       // A person found in a photograph (this crop of it) is cut out of its background, and its hair, skin and clothes get colours of their own: the tracer
       // is given the region map the finder made. What was found is kept with the picture, so a slider moved later does not look again.
@@ -775,75 +968,86 @@ export function useDigitizer() {
         const at = lookForPerson && img.person && img.person.key === seekKey ? personAt(img.person, mm) : null;
         return at ? { ...o, regions: at.regions, ...(at.anchors ? { regionAnchors: at.anchors } : {}) } : o;
       };
-      let opts = withPerson(traceOptions(s, mmPerPx), mmPerPx);
-      let tok = newToken();
-      let res = await engine.current.trace(first.image, opts, "picture", tok);
-      if (token !== convertToken.current) return;
-      // The first look at a photograph: is there a person in it? If so it is read again with the person cut out (a few seconds more, once for this picture).
-      if (lookForPerson && res.stats?.kind === "photo" && !(img.person && img.person.key === seekKey)) {
-        const found = await findPerson(extractImage(img.canvas, ref0.crop, 1600).image);
-        if (token !== convertToken.current) return;
-        img.person = { key: seekKey, regions: found ? found.regions : null, faces: found ? found.faces : [], anchors: found ? found.anchors : [] };
-        if (found) {
-          const again = extractImage(img.canvas, ref0.crop, 1600);
-          opts = withPerson(traceOptions(s, mmPerPx), mmPerPx);
-          tok = newToken();
-          res = await engine.current.trace(again.image, opts, "picture", tok);
-          if (token !== convertToken.current) return;
-        }
-      }
+      const unasked = () => lookForPerson && !(img.person && img.person.key === seekKey);
+      /** Is there a person in this photograph? (A few seconds, once for this picture.) */
+      const seekPerson = async () => {
+        const busyWith = newId(), { progress } = engine.current;
+        progress.set(busyWith, "person");
+        try {
+          const found = await findPerson(plain());
+          if (late()) return false;
+          img.person = { key: seekKey, regions: found ? found.regions : null, faces: found ? found.faces : [], anchors: found ? found.anchors : [] };
+          return !!found;
+        } finally { progress.end(busyWith); }
+      };
       // the cloth the picture was made for: a dark or coloured background means that garment, unless the person chose the cloth
       const now0 = hist.current.present;
       const clothOf = (r) => (now0.fabricAuto === false ? now0.fabricColor : clothFromTrace(r) || DEFAULT_CLOTH);
-      if (fit) {
-        const box = contentBox(res, { originX: ref0.x, originY: ref0.y, mmPerPx, fabric: clothOf(res) });
-        const k = fillScale(box, now0.hoop, fit === "hoop" ? { most: 10, shrink: true } : undefined);
-        if (k !== 1) {
-          // bigger, with what is stitched in the middle of the hoop; then look at the picture again at that size (thin lines and
-          // small lettering keep more of themselves in a bigger design, so the shapes are made afresh, not stretched)
-          const cx = (box.x0 + box.x1) / 2 - ref0.x, cy = (box.y0 + box.y1) / 2 - ref0.y;
-          const next = { ...ref0, mmPerPx: ref0.mmPerPx * k, x: -cx * k, y: -cy * k };
-          const again = extractImage(img.canvas, ref0.crop, 1600); // the first copy went to the worker (its memory moved over): take another
-          const mm2 = next.mmPerPx / again.scale;
-          const opts2 = withPerson(traceOptions(s, mm2), mm2);
-          const tok2 = newToken();
-          const res2 = await engine.current.trace(again.image, opts2, "picture", tok2);
-          if (token !== convertToken.current) return;
-          // a bigger picture can keep fine strokes the smaller one dropped, so the stitched part may now reach a little further than
-          // measured: if it does not fit, scale the picture down a touch (no new trace is needed for that) and put it in the middle
-          let fitted = next;
-          const box2 = contentBox(res2, { originX: next.x, originY: next.y, mmPerPx: mm2, fabric: clothOf(res2) });
-          if (box2) {
-            const k2 = Math.min(1, (now0.hoop.w * 0.94) / (box2.x1 - box2.x0), (now0.hoop.h * 0.94) / (box2.y1 - box2.y0));
-            const mx = next.x + ((box2.x0 + box2.x1) / 2 - next.x) * k2, my = next.y + ((box2.y0 + box2.y1) / 2 - next.y) * k2;
-            fitted = { ...next, mmPerPx: next.mmPerPx * k2, x: next.x - mx, y: next.y - my };
-          }
-          // only when the person has not changed the picture (crop, move, size) while it was being looked at: theirs wins
-          if (sameReference(hist.current.present.reference, ref0)) {
-            commit((dd) => ({ ...dd, reference: fitted, objects: placeShapes(dd.objects, ref0, fitted) })); // a shape traced by hand meanwhile goes with the picture
-            if (traceRef.current) {
-              // ...and so do the points of one that is not finished yet
-              const sc = fitted.mmPerPx / ref0.mmPerPx;
-              setTraceNow({ ...traceRef.current, pts: traceRef.current.pts.map((p) => [fitted.x + (p[0] - ref0.x) * sc, fitted.y + (p[1] - ref0.y) * sc, ...p.slice(2)]) });
-            }
-            ref = fitted;
-            res = res2;
-            opts = opts2;
-            tok = tok2;
-            mmPerPx = fitted.mmPerPx / again.scale;
-            stepped = true;
-          }
+
+      // The quick look, for a new size or for a photograph nobody has looked for a person in.
+      let next = ref0;
+      if (fit || (unasked() && (s.kind === "photo" || img.kept?.info?.kind === "photo"))) {
+        const look = () => engine.current.look(copy(), withPerson(traceOptions(s, mmPerPx), mmPerPx), "picture");
+        let seen = await look();
+        if (late()) return;
+        if (unasked() && seen.stats.kind === "photo") {
+          const found = await seekPerson();
+          if (late()) return;
+          if (found && fit) { seen = await look(); if (late()) return; } // (what is stitched is the person, then)
+        }
+        if (fit) {
+          const box = contentBox(seen, { originX: ref0.x, originY: ref0.y, mmPerPx, fabric: clothOf(seen) });
+          const k = fillScale(box, now0.hoop, fit === "hoop" ? { most: 10, shrink: true } : undefined);
+          // bigger, with what is stitched in the middle of the hoop
+          if (k !== 1) next = { ...ref0, mmPerPx: ref0.mmPerPx * k, x: -((box.x0 + box.x1) / 2 - ref0.x) * k, y: -((box.y0 + box.y1) / 2 - ref0.y) * k };
         }
       }
+
+      // The reading, at the size it will be sewn at: thin lines and small lettering keep more of themselves in a bigger design.
+      const mm = next.mmPerPx / scale;
+      let opts, tok, res;
+      const read = async () => {
+        opts = withPerson(traceOptions(s, mm), mm);
+        tok = newToken();
+        res = await engine.current.trace(copy(), opts, "picture", tok);
+      };
+      await read();
+      if (late()) return;
+      if (unasked() && res.stats?.kind === "photo") { // (it was not taken for a photograph before)
+        const found = await seekPerson();
+        if (late()) return;
+        if (found) { await read(); if (late()) return; }
+      }
+      // only when the person has not changed the picture (crop, move, size) while it was being looked at: theirs wins
+      if (next !== ref0 && sameReference(hist.current.present.reference, ref0)) {
+        // the small copy may have missed something thin at the edge, so the stitched part may reach a little further than
+        // measured: if it does not fit, scale the picture down a touch (no new trace is needed for that) and put it in the middle
+        let fitted = next;
+        const box2 = contentBox(res, { originX: next.x, originY: next.y, mmPerPx: mm, fabric: clothOf(res) });
+        if (box2) {
+          const k2 = Math.min(1, (now0.hoop.w * 0.94) / (box2.x1 - box2.x0), (now0.hoop.h * 0.94) / (box2.y1 - box2.y0));
+          const mx = next.x + ((box2.x0 + box2.x1) / 2 - next.x) * k2, my = next.y + ((box2.y0 + box2.y1) / 2 - next.y) * k2;
+          fitted = { ...next, mmPerPx: next.mmPerPx * k2, x: next.x - mx, y: next.y - my };
+        }
+        commit((dd) => ({ ...dd, reference: fitted, objects: placeShapes(dd.objects, ref0, fitted) })); // a shape traced by hand meanwhile goes with the picture
+        if (traceRef.current) {
+          // ...and so do the points of one that is not finished yet
+          const sc = fitted.mmPerPx / ref0.mmPerPx;
+          setTraceNow({ ...traceRef.current, pts: traceRef.current.pts.map((p) => [fitted.x + (p[0] - ref0.x) * sc, fitted.y + (p[1] - ref0.y) * sc, ...p.slice(2)]) });
+        }
+        ref = fitted;
+        mmPerPx = fitted.mmPerPx / scale;
+        stepped = true;
+      }
       used = tok;
-      const lt = { token: tok, scale, crop: { x: Math.round(ref.crop.x), y: Math.round(ref.crop.y) }, holder: img, maxColors: typeof s.colors === "number" ? Math.min(s.colors, s.maxColors) : s.maxColors, thick: !!s.detailThick, recipe: { crop: { x: ref0.crop.x, y: ref0.crop.y, w: ref0.crop.w, h: ref0.crop.h }, options: opts } };
+      const lt = { token: tok, scale, crop: { x: Math.round(ref.crop.x), y: Math.round(ref.crop.y) }, holder: img, maxColors: typeof s.colors === "number" ? Math.min(s.colors, s.maxColors) : s.maxColors, thick: !!s.detailThick, recipe: { crop: { x: ref0.crop.x, y: ref0.crop.y, w: ref0.crop.w, h: ref0.crop.h }, options: opts, tune } };
       const perWorkPx = mmPerPx * (res.stats?.scale || 1); // millimetres a pixel of the tracer's own (maybe shrunk) copy is
       const droppedMm2 = ((res.stats?.removedSliverPixels || 0) + (res.stats?.removedSpeckPixels || 0)) * perWorkPx * perWorkPx;
       // the face the person finder found: how wide it and one eye are, in the picture's own pixels (the panel multiplies by the picture's size NOW), and a crop that frames it
       const faceNow = lookForPerson && img.person && img.person.key === seekKey ? faceOf(img.person, scale) : null;
       const faceCrop = faceNow && faceNow.box ? { x: Math.round(ref0.crop.x + faceNow.box[0] / scale), y: Math.round(ref0.crop.y + faceNow.box[1] / scale), w: Math.round((faceNow.box[2] - faceNow.box[0]) / scale), h: Math.round((faceNow.box[3] - faceNow.box[1]) / scale) } : null;
       const info = { kind: res.stats?.kind || "logo", lettering: res.stats?.lettering || null, person: res.stats?.person ?? null, widenedMm2: (res.stats?.widenedPixels || 0) * perWorkPx * perWorkPx, letters: res.stats?.strokeCount || 0, letterMm: res.stats?.strokeMedianMm || 0, widthMm: ref.crop.w * ref.mmPerPx, face: faceNow ? faceNow.face : null, faceCrop };
-      const nextSkip = new Set(), nextInclude = new Set();
+      const nextSkip = placesOf(res.palette, chosen.off), nextInclude = placesOf(res.palette, chosen.on), lined = placesOf(res.palette, chosen.line);
       cloth = clothOf(res);
       // The shapes are made in the worker. What was found out, the colour list and the shapes land together, in one step.
       landed = await applyTrace(nextSkip, nextInclude, snapOf(s), cloth, true, lt, (u) => {
@@ -852,7 +1056,7 @@ export function useDigitizer() {
         setTraceInfo(done);
         // The picture remembers its last reading, so that undo and redo past the conversion (or past the picture) can give the colour tools back.
         img.kept = { trace: lt, palette: paletteRef.current, skip: nextSkip, include: nextInclude, info: done, dropped: droppedMm2 };
-      }, fit === "hoop" && stepped); // "Make it fill the hoop" is ONE step to undo: the bigger picture and its new shapes together (a new picture keeps its two)
+      }, fit === "hoop" && stepped, lined); // "Make it fill the hoop" is ONE step to undo: the bigger picture and its new shapes together (a new picture keeps its two)
     } catch (e) {
       if (!e.stale) setConvertError(e.message || "The picture could not be converted.");
     } finally {
@@ -888,7 +1092,8 @@ export function useDigitizer() {
    * With no reading to go on (a conversion is running, a design opened from a file, shapes from an older reading) the picture is read again.
    */
   const remapThreads = useCallback(async (patch) => {
-    const d = hist.current.present, lt = lastTrace.current;
+    const d = hist.current.present, lt = lastTrace.current, asPhoto = pictureAsPhoto(d);
+    if (asPhoto) { if (!asPhoto.photo.hand) photo.setPhotoColours(asPhoto.id, asPhoto.photo.n || 8); return; } // (the picture is sewn as a photograph: only its threads are chosen again)
     const made = madeFor(d);
     if (convertingRef.current || !lt || !d.reference || !made || made.token !== lt.token) { runConvertRef.current({ ...patch }); return; }
     const s = { ...settingsRef.current, ...patch };
@@ -903,7 +1108,7 @@ export function useDigitizer() {
   }, [applyTrace, busy, notify]);
   remapRef.current = remapThreads;
   /** Make the picture (and the shapes made from it) as big as the hoop allows and read it again at that size: where the extra detail of a bigger hoop comes from. */
-  const fitToHoop = useCallback(() => runConvertRef.current({}, "hoop"), []);
+  const fitToHoop = useCallback(() => { if (!photo.fitPhoto()) runConvertRef.current({}, "hoop"); }, [photo.fitPhoto]);
 
   /**
    * Crop the picture to the head and shoulders round the face the person finder found (traceInfo.faceCrop, in the picture's own pixels), then make the result
@@ -940,6 +1145,16 @@ export function useDigitizer() {
     syncShapes();
   }, [palette, syncShapes]);
 
+  /** The shapes of a colour of the picture filled, or sewn as lines. */
+  const colourAs = useCallback((index, way) => commit((d) => ({ ...d, objects: sewColourAs(d.objects, index, way) })), [commit]);
+  /** Make two colours of the picture one: the first becomes the second, and the picture is read again (no seam is left where they met). */
+  const joinColours = useCallback((from, to) => {
+    const at = (i) => paletteRef.current.find((p) => p.index === i), a = at(from), b = at(to);
+    if (!a || !b || a === b || !a.own || !b.own) return;
+    changeSettings({ joins: [...(settingsRef.current.joins || []), { from: a.own, to: b.own, names: [a.name, b.name] }] });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const splitColours = useCallback((k) => changeSettings({ joins: (settingsRef.current.joins || []).filter((_, i) => i !== k) }), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Change the colour of the cloth: it is how the design is shown, and picture colours that match it are not stitched. */
   const setFabricColor = useCallback((hex) => {
     // The cloth changes on screen at once. Dragging through the colours is one undo step, not one for every colour passed.
@@ -949,10 +1164,11 @@ export function useDigitizer() {
     if (lastTrace.current) syncSoon();
   }, [coalesced, syncSoon]);
 
+  const [pictureCount, setPictureCount] = useState(0); // goes up when a picture is put on the table
   const loadPictureFile = useCallback(async (file) => {
     try {
       const pic = await loadPicture(file);
-      const holder = { canvas: pic.canvas, name: pic.name };
+      const holder = { canvas: pic.canvas, name: pic.name, svg: pic.svg };
       const picId = newId();
       const inUse = hist.current.present.reference?.pic;
       const inUseHolder = inUse && pictures.current.get(inUse);
@@ -981,8 +1197,10 @@ export function useDigitizer() {
         reference,
       }));
       setMode("picture");
+      setPictureCount((n) => n + 1);
       setCrop(false);
-      setTimeout(() => runConvertRef.current({}, true), 0);
+      setSettings((s) => ({ ...s, ...TUNE, joins: [] })); // (they were for the picture before)
+      setTimeout(() => runConvertRef.current({ ...TUNE, joins: [] }, true), 0);
     } catch (e) {
       notify(e.message || "That file could not be opened.", "error");
     }
@@ -1052,6 +1270,7 @@ export function useDigitizer() {
 
   /* ── the stitch engine ────────────────────────────────────────────── */
 
+  const lastMs = useRef(350); // how long the last stitching took
   const wantStitches = design.objects.some((o) => o.visible);
   useEffect(() => {
     if (dragging) return undefined;
@@ -1064,28 +1283,31 @@ export function useDigitizer() {
         const res = await engine.current.generate(engineDesign(design), {});
         if (cancelled) return;
         setStitches({ ...res, for: design });
+        lastMs.current = res.ms;
         setGenError(null);
       } catch (e) {
         if (!cancelled && !e.stale) setGenError(e.message || "The stitches could not be made.");
       } finally {
         if (!cancelled) setGenerating(false);
       }
-    }, 350);
+    }, Math.min(350, Math.max(70, lastMs.current * 1.5))); // (only what changed is sewn again, so most changes can show at once; a slow one waits until the person pauses)
     return () => { cancelled = true; clearTimeout(t); };
   }, [design, dragging, wantStitches]);
 
-  const summary = useMemo(() => (stitches ? summarize(stitches.flat, stitches.threads, { standIn: !!stitches.standIn }) : null), [stitches]);
+  const summary = useMemo(() => (stitches ? summarize(stitches.flat, stitches.threads, { standIn: !!stitches.standIn, stops: stitches.stops }) : null), [stitches]);
   const stale = !!stitches && !stitches.imported && stitches.for !== design;
+  const hoopings = useHoopings({ engine, design, stitches, stale, soon: mode === "stitches", commit }), { parts, inParts, partsReady } = hoopings;
+  const sewn = (mode === "stitches" && hoopings.part) || stitches; // what is on the stage and in the player: the whole design, or one part of it
 
   /* ── simulation ───────────────────────────────────────────────────── */
 
   const simRef = useRef(sim);
   simRef.current = sim;
   useEffect(() => {
-    if (!sim.playing || !stitches) return undefined;
+    if (!sim.playing || !sewn) return undefined;
     let raf = 0;
     let last = performance.now();
-    const total = stitches.flat.length / 3;
+    const total = sewn.flat.length / 3;
     const tick = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -1097,9 +1319,9 @@ export function useDigitizer() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [sim.playing, stitches]);
+  }, [sim.playing, sewn]);
 
-  const playSim = useCallback(() => setSim((s) => ({ ...s, playing: true, pos: s.pos == null || s.pos >= (stitches?.flat.length || 0) / 3 ? 0 : s.pos })), [stitches]);
+  const playSim = useCallback(() => setSim((s) => ({ ...s, playing: true, pos: s.pos == null || s.pos >= (sewn?.flat.length || 0) / 3 ? 0 : s.pos })), [sewn]);
   const pauseSim = useCallback(() => setSim((s) => ({ ...s, playing: false })), []);
   const stopSim = useCallback(() => setSim((s) => ({ ...s, playing: false, pos: null })), []);
   const seekSim = useCallback((pos) => setSim((s) => ({ ...s, playing: false, pos })), []);
@@ -1108,16 +1330,25 @@ export function useDigitizer() {
   /* ── files ────────────────────────────────────────────────────────── */
 
   // Files and sheets are made from the stitches centred on the hoop's middle, unless the person turned that off.
-  const forFile = useCallback((st) => (hist.current.present.settings?.centre === false ? st : centreStitches(st)), []);
+  const forFile = useCallback((st) => {
+    const { settings, hoop } = hist.current.present, placed = settings?.centre === false ? st : centreStitches(st);
+    return settings?.hoopOut ? bringForward(placed, hoop) : placed;
+  }, []);
+  /** The files a design is saved as: one, or one for every part of it. Each: { name, stitches, label (the name inside the file, of at most 16 letters) }. */
+  const filesOf = useCallback(() => {
+    const { name, settings } = hist.current.present;
+    if (!inParts) return [{ name, stitches: forFile(stitches) }];
+    return parts.places.map((p, i) => ({ name: `${name}-${i + 1}`, label: `${fileSafe(name).slice(0, 13)}-${i + 1}`, stitches: settings?.hoopOut ? bringForward(partStitches(p), parts.hoop) : partStitches(p) }));
+  }, [forFile, stitches, inParts, parts]);
 
   const exportFormats = useCallback(async (formatIds, options = {}) => {
     if (!stitches || !summary?.stitches) { notify("There are no stitches to save yet.", "error"); return false; }
+    if (!partsReady) { notify("The parts for the smaller hoop are still being worked out. Try again in a moment.", "error"); return false; }
     setExporting(true);
     const names = [];
     try {
-      const out = forFile(stitches);
-      for (const id of formatIds) {
-        const f = await buildFile(id, hist.current.present, out, options);
+      for (const part of filesOf()) for (const id of formatIds) {
+        const f = await buildFile(id, { ...hist.current.present, name: part.name }, part.stitches, { ...(part.label ? { title: part.label } : {}), ...options });
         downloadBlob(f.blob, f.filename);
         names.push(f.filename);
         await new Promise((r) => setTimeout(r, 250)); // browsers ask before more than one download in a burst
@@ -1130,7 +1361,7 @@ export function useDigitizer() {
     } finally {
       setExporting(false);
     }
-  }, [stitches, summary, notify, forFile]);
+  }, [stitches, summary, notify, filesOf, partsReady]);
 
   const exportPreview = useCallback(async () => {
     if (!stitches) return;
@@ -1140,15 +1371,28 @@ export function useDigitizer() {
     } catch (e) { notify(`Could not make the picture: ${e.message}`, "error"); }
   }, [stitches, notify, forFile]);
 
-  const printProduction = useCallback(async (fileNames = []) => {
-    if (!stitches || !summary) return;
+  const printProduction = useCallback(async (ext = "dst") => {
+    if (!stitches || !summary || !partsReady) return;
     try {
       const p = await buildPreview(hist.current.present, forFile(stitches), { fabricColor: "#ffffff", pxPerMm: 8 });
       const url = p.canvas.toDataURL("image/png");
-      const html = productionSheetHtml(hist.current.present, summary, url, { fabricLabel: (FABRICS[hist.current.present.fabric] || {}).label, fileNames, centred: hist.current.present.settings?.centre !== false });
+      const html = productionSheetHtml(hist.current.present, summary, url, { fabricLabel: (FABRICS[hist.current.present.fabric] || {}).label, fileNames: filesOf().map((f) => `${fileSafe(f.name)}.${ext}`), centred: hist.current.present.settings?.centre !== false, parts: inParts ? parts : null, pictureBox: p.box });
       if (!printSheet(html)) notify("Your browser blocked the print window. Allow pop-ups for this site and try again.", "error");
     } catch (e) { notify(`Could not make the sheet: ${e.message}`, "error"); }
-  }, [stitches, summary, notify, forFile]);
+  }, [stitches, summary, notify, forFile, filesOf, inParts, parts, partsReady]);
+
+  /** The pieces of cloth for the appliqués as a drawing in real size, for a cutting machine. */
+  const exportPieces = useCallback(() => {
+    const d = cutterDrawing(hist.current.present);
+    if (!d) { notify("There is no appliqué in this design.", "error"); return; }
+    downloadBlob(new Blob([d.svg], { type: "image/svg+xml" }), d.filename);
+    notify(`Saved ${d.count === 1 ? "the piece of cloth" : `${d.count} pieces of cloth`} in real size.`);
+  }, [notify]);
+
+  const files = useFiles({ hist, loadFormats, flatten, put: handle.put, addDesign: handle.addDesign, commit, notify, refImage, unstamp, show: showPalette, setSelection: setSelectionState, setMode });
+
+  const names = useNames({ hist, engine, forFile, notify, createText });
+  const ways = useWays({ hist, engine, design, commit, coalesced, flush, forFile, notify, selectionRef });
 
   const saveDesignFile = useCallback(() => {
     const d = hist.current.present;
@@ -1178,6 +1422,7 @@ export function useDigitizer() {
       dropPictures();
       setSelectionState([]);
       importedRef.current = true;
+      openedFile.current = file;
       const checks = checkStitches(flat);
       const warnings = [{ kind: "opened", message: pattern.colorsFromFile === false ? `${file.name} does not store thread colours, so stand-in colours are shown. The stitches are exactly as in the file, moved to the middle of the hoop.` : `${file.name} opened. The stitches are exactly as in the file, moved to the middle of the hoop.` }, ...checkMessages(checks)];
       setStitches({ flat, threads: pattern.threads, warnings, checks, imported: true, standIn: pattern.colorsFromFile === false, for: hist.current.present });
@@ -1190,6 +1435,9 @@ export function useDigitizer() {
     }
   }, [flush, notify, cancelConversion, markSaved, dropPictures]);
   const openStitchFile = useCallback((file) => ask("open that file", () => openStitchFileNow(file)), [ask, openStitchFileNow]);
+
+  /** The stitches of the opened file as lines of the design, every needle hole where it was: they can then be moved, recoloured and taken out. */
+  const changeOpened = useCallback(async () => { if (openedFile.current) await files.addFile(openedFile.current); }, [files]);
 
   const openDesignFileNow = useCallback(async (file) => {
     try {
@@ -1208,6 +1456,27 @@ export function useDigitizer() {
     }
   }, [flush, notify, cancelConversion, markSaved, dropPictures]);
   const openDesignFile = useCallback((file) => ask("open that file", () => openDesignFileNow(file)), [ask, openDesignFileNow]);
+
+  /** One of the designs to sew before the first real order (testSheet.js), for the fabric that is chosen now. */
+  const openTestSheet = useCallback((id) => ask("open the sewing test", async () => {
+    try {
+      const { testSheet } = await import("../../lib/digitizer/testSheet");
+      const d = await testSheet(id, async (text) => { const { drawn, found } = await outlineText(text); return textRings(found, drawn.pxPerMm, text); }, hist.current.present.fabric);
+      flush();
+      cancelConversion();
+      hist.current.reset(d);
+      dropPictures();
+      setSelectionState([]);
+      importedRef.current = false;
+      setStitches(null);
+      setMode("stitches");
+      setCrop(false);
+      markSaved();
+      force();
+    } catch (e) {
+      notify(`The sewing test could not be opened: ${e.message}`, "error");
+    }
+  }), [ask, flush, notify, cancelConversion, markSaved, dropPictures]);
 
   // Keep the last design on this computer so a closed tab does not lose the work (lib/digitizer/store.js: IndexedDB, which takes a big design
   // where localStorage, at about 5 MB, did not). A big design is megabytes of text, so it is made when the browser is idle and a little less often.
@@ -1256,11 +1525,18 @@ export function useDigitizer() {
   const stageHooks = useMemo(() => ({
     begin: () => hist.current.begin(),
     live: (fn) => { hist.current.live(fn); force(); },
-    end: () => { hist.current.end(); force(); },
+    end: () => { if (hist.current.dragging && hist.current.present.objects.some((o) => o.text && openLetters(o.text))) hist.current.live((d) => ({ ...d, objects: d.objects.map(foldText) })); hist.current.end(); force(); },
     cancel: () => { hist.current.cancel(); force(); },
     onSelect: (ids) => setSelectionState(ids),
+    mates: handle.mates,
     onView: (v) => setView(v),
-    onOpen: (id) => { setSelectionState([id]); setOpenRequest((n) => n + 1); },
+    onOpen: (id) => {
+      setSelectionState([id]);
+      setOpenRequest((n) => n + 1);
+      const o = hist.current.present.objects.find((x) => x.id === id);
+      if (o && o.text) setTextRequest((n) => n + 1);
+      if (o && (!o.text || wordsOnLine(o)) && !o.photo && !o.locked) setTool("points"); // a double click opens the words of a text, and the points of any other shape
+    },
     onCreateShape: (t, rect, point) => createShapeRef.current(t, rect, point),
     onCreateText: (x, y) => createTextRef.current(x, y),
     onRefStart: () => hist.current.begin(),
@@ -1270,31 +1546,46 @@ export function useDigitizer() {
     onCropLive: (ref) => cropRefRef.current(ref),
     onCropEnd: () => { hist.current.end(); force(); },
     onTraceAdd: (pt) => traceAdd(pt),
-    onTraceFinish: () => traceFinishRef.current(),
+    onTraceFinish: (round) => traceFinishRef.current(round),
+    onFree: drawTool.onFree,
+    drawEnd: drawTool.endsOfChosen,
+    onPick: (ids, join) => pickRef.current(ids, join),
+    points: pointTool.hooks,
+    letters: letterTool.hooks,
+    onKnife: shapeTool.knife,
+    onStamp: artTool.tools.stampAt,
+    onSewPlace: setSewPlace,
+    knifeHits: shapeTool.target,
     onMenu: (info) => openMenu(info),
-  }), [traceAdd, openMenu]);
+  }), [traceAdd, openMenu, pointTool.hooks, shapeTool.knife, shapeTool.target, artTool.tools.stampAt, setSewPlace, handle.mates, drawTool, letterTool.hooks]);
   const [openRequest, setOpenRequest] = useState(0);
   const createShapeRef = useRef(createShape); createShapeRef.current = createShape;
   const createTextRef = useRef(createText); createTextRef.current = createText;
   const placeRefRef = useRef(placeReference); placeRefRef.current = placeReference;
   const cropRefRef = useRef(cropReference); cropRefRef.current = cropReference;
   const traceFinishRef = useRef(traceFinish); traceFinishRef.current = traceFinish;
+  const pickRef = useRef(pickAreas); pickRef.current = pickAreas;
 
   // The last colour used is the next shape's colour.
   useEffect(() => { if (selected.length) lastColor.current = selected[0].fill.color; }, [selected]);
 
   return {
     design, selection, selected, tool, mode, crop, view, prefs, notice, hasImage, refImage, settings, palette, skip, converting, convertError, dropped, traceInfo,
-    stitches, generating, genError, exporting, summary, stale, sim, restorable, openRequest, stageHooks,
+    stitches, generating, genError, exporting, summary, stale, sim, restorable, openRequest, stageHooks, progress: engine.current.progress, whenQuiet: engine.current.whenQuiet,
+    sewn, parts, inParts, partsReady, partsError: hoopings.partsError, shownPart: hoopings.shownPart, setShownPart: hoopings.setShownPart, partSettings: hoopings.partSettings,
     canUndo: hist.current.canUndo, canRedo: hist.current.canRedo, dragging,
     setTool, setMode, setCrop, setPrefs, setSelection, notify, dismissNotice: () => setNotice(null),
     undo, redo, commit, coalesced, begin, live, end, flush, setFabricColor, include,
-    patchFill, patchStroke, patchSatin, patchObject, addObjects, removeObjects, duplicate, reorder, stepOrder, breakApart: doBreakApart, fillHoles: doFillHoles,
-    flip, setSize, setCentre, setRotation, align, nudge, recolor, setDesign, setHoop, newFile, editText, retext,
+    patchFill, patchStroke, setClothFill, patchSatin, patchParams, patchObject, stitchSamples, addObjects, removeObjects, duplicate, reorder, stepOrder, breakApart: doBreakApart, fillHoles: doFillHoles,
+    letterView: letterTool.view, letterTool: letterTool.tools, names, ways, hoops: hoopings.byHand,
+    flip, setSize, setCentre, setRotation, nudge, recolor, setDesign, setHoop, newFile, editText, createMonogram, retext,
     runConvert, fitToHoop, cropToFace, changeSettings, toggleSkip, loadPictureFile, setReference, setReferenceWidth, removeReference, replacing, confirmReplace, cancelReplace,
-    trace, traceBack, traceCancel, traceFinish, startTracing, menu, openMenu, closeMenu,
+    trace, traceBack, traceCancel, traceFinish, startTracing, areas: areaView, startPicking, clearPictureShapes, selectColour, menu, openMenu, closeMenu,
+    photoFromPicture: photo.photoFromPicture, threadsFor: photo.threadsFor, sewAsPhoto: photo.sewAsPhoto, patchPhoto: photo.patchPhoto, setPhotoColours: photo.setPhotoColours, setPhotoColour: photo.setPhotoColour, setPhotoLook: photo.setPhotoLook, photoLooks: photo.photoLooks,
+    points: pointTool.points, pointActions: pointTool.actions, making: shapeTool.making, makingName: shapeTool.makingName, shapeTools: shapeTool.tools,
     playSim, pauseSim, stopSim, seekSim, setSimSpeed,
-    exportFormats, exportPreview, printProduction, saveDesignFile, openDesignFile, openStitchFile, restore,
-    newId, threadName,
+    exportFormats, exportPreview, exportPieces, printProduction, saveDesignFile, openDesignFile, openStitchFile, changeOpened, openTestSheet, restore,
+    newId, threadName, nextStyle: { fill: { ...nextStyle.fill, color: lastColor.current }, stroke: { ...DEFAULT_STROKE, ...nextStyle.stroke } }, setNextStyle, textRequest, pictureCount, chooseThread,
+    art: artTool.tools, stamp: artTool.stamp, maker: artTool.maker, patchSew, handle, align: handle.align, draw: drawTool, sewLinked: drawTool.sewLinked, addFile: files.addFile, pickToAdd: files.pickToAdd, useOutlines: files.useOutlines, isDrawing: !!(hasImage && refImage.current && refImage.current.svg), colourAs, joinColours, splitColours,
   };
 }

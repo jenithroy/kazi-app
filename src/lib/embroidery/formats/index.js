@@ -80,7 +80,8 @@ import * as jef from "./jef.js";
 import * as pes from "./pes.js";
 import * as u01 from "./u01.js";
 import * as vp3 from "./vp3.js";
-import * as xxx from "./xxx.js";
+// (Not called after its ending: ad blockers refuse a script with that name, and then no format could be saved.)
+import * as xxx from "./singer.js";
 import { toBytes } from "./util.js";
 
 /**

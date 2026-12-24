@@ -4,6 +4,7 @@
  * design (the editor itself draws the same thing on a canvas). Positions are 0.1 mm units as in a pattern.
  */
 import { CMD, UNITS_PER_MM } from "../pattern.js";
+import { patchPainter } from "./paint.js";
 
 const hexToRgb = (t) => [t.r | 0, t.g | 0, t.b | 0];
 
@@ -63,7 +64,10 @@ export function rasterizePattern(pattern, o = {}) {
     }
   };
 
-  for (const [x, y, c] of st) {
+  const patch = patchPainter({ width, height, data }, o.patches, ([x, y]) => [(x - originX) * pxPerMm, (y - originY) * pxPerMm]);
+  for (let i = 0; i < st.length; i++) {
+    const [x, y, c] = st[i];
+    patch(i);
     const sx = (x / UNITS_PER_MM - originX) * pxPerMm, sy = (y / UNITS_PER_MM - originY) * pxPerMm;
     if (c === CMD.COLOR_CHANGE) {
       thread = Math.min(thread + 1, pattern.threads.length - 1);

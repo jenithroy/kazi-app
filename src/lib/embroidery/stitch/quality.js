@@ -13,10 +13,11 @@ import { offsetRings } from "../geometry/clip.js";
 /**
  * @param {number[][][]} paths  runs of [x, y] points (every step is a thread)
  * @param {number[][][]} rings  the shape (even-odd)
- * @param {object} o  threadMm (drawn thread width, default 0.5), res (grid pixels per mm, default 8), slackMm
- * @returns {{ covered: number, spill: number, dense: number }}  dense = the share of the shape lying under four or more threads at once
+ * @param {object} o  threadMm (drawn thread width, default 0.5), res (grid pixels per mm, default 8), slackMm, deep (this many threads
+ *   at once count as piled up: 4 when stitches lie 0.3 mm apart, more when they are closer)
+ * @returns {{ covered: number, spill: number, dense: number }}  dense = the share of the shape lying under that many threads at once
  */
-export function coverageOf(paths, rings, { threadMm = 0.5, res = 8, slackMm } = {}) {
+export function coverageOf(paths, rings, { threadMm = 0.5, res = 8, slackMm, deep = 4 } = {}) {
   const slack = slackMm ?? threadMm / 2 + 0.15;
   const g = rasterizeRings(rings, res, Math.ceil(slack * res) + 6);
   const { w, h, ox, oy, mask } = g;
@@ -49,7 +50,7 @@ export function coverageOf(paths, rings, { threadMm = 0.5, res = 8, slackMm } = 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      if (mask[i]) { inside++; if (paint[i]) covered++; if (paint[i] >= 4) dense++; } else if (paint[i] && !gAt(x, y)) spill++;
+      if (mask[i]) { inside++; if (paint[i]) covered++; if (paint[i] >= deep) dense++; } else if (paint[i] && !gAt(x, y)) spill++;
     }
   }
   return { covered: inside ? covered / inside : 1, spill: inside ? spill / inside : 0, dense: inside ? dense / inside : 0 };

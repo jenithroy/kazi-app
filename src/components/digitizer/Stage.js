@@ -17,9 +17,23 @@
 import {
   hitObject, objectBox, boxOfObjects, objectCorners, objectsInRect, moveObject, resizeByHandle, rotateObjectAbout, scaleObjectAbout,
   worldRings, localBox,
+  objectMatrix,
 } from "../../lib/digitizer/model.js";
 import { CMD } from "../../lib/embroidery/pattern.js";
+import { ThreadGL } from "./threadGL.js";
+import { HOLE, patchesOf, piecesOf } from "../../lib/digitizer/cloth.js";
 import { tracePolyline } from "../../lib/digitizer/trace.js";
+import { column } from "../../lib/digitizer/draw";
+import { lineStitch, settingsFor } from "../../lib/embroidery/stitch/types/index.js";
+import { motifOf } from "../../lib/embroidery/stitch/types/art/motifs.js";
+import { unpackBytes } from "../../lib/embroidery/stitch/photo/picture.js";
+import { bboxOf } from "../../lib/embroidery/geometry/poly.js";
+import { canPull, dragHoops, drawHoopings, dropHoops, hoverHoops, pressHoops } from "./stageHoopings";
+import { dragKnife, drawKnife, dropKnife, pressKnife } from "./stageKnife";
+import { dragMeasure, drawMeasure, pressMeasure } from "./stageMeasure";
+import { dragFree, drawFree, dropFree, pressFree } from "./stageFree";
+import { dragLetters, drawLetters, dropLetters, hoverLetters, pressLetters } from "./stageLetters";
+import { doublePoint, dragPoints, drawPoints, dropPoints, hoverPoints, isPointDrag, pressPoints } from "./stagePoints";
 
 const HANDLE_PX = 7; // half the size of a handle square
 const ROTATE_OFFSET_PX = 26; // how far above the box the round handle sits
@@ -55,6 +69,8 @@ export class Stage {
     this.lastFit = "hoop"; // which fit that was: "hoop" or "design"
     this.themeCache = null;
     this.layer = null;
+    this.areaHover = []; // the areas of the picture under the pointer (the pick tool)
+    this.pointHover = null; // the point or the line under the pointer (the Edit points tool, stagePoints.js)
     this.layerTimer = 0;
 
     this.onPointerDown = this.onPointerDown.bind(this);
@@ -76,9 +92,10 @@ export class Stage {
     this.pointerInside = false; // the pointer is over the canvas: Space is for panning it (see onKeyDown)
     canvas.addEventListener("pointerenter", () => { this.pointerInside = true; });
     this.onLeave = () => {
+      if (this.stampAt) { this.stampAt = null; this.invalidate(); }
       this.pointerInside = false;
       if (this.cursorEl) this.cursorEl.textContent = "";
-      if (this.tracePointer) { this.tracePointer = null; this.invalidate(); } // the line to the pointer goes with the pointer
+      if (this.tracePointer || this.pointHover) { this.tracePointer = null; this.pointHover = null; this.invalidate(); } // the line to the pointer goes with the pointer
     };
     canvas.addEventListener("pointerleave", this.onLeave);
     window.addEventListener("keydown", this.onKeyDown);
@@ -117,8 +134,6 @@ export class Stage {
     // A different hoop (picked, typed, a new or opened design): show all of it. (Before, the view stayed as it was once it had been fitted,
     // so a bigger hoop was drawn mostly out of sight.)
     if (prev.design?.hoop !== props.design?.hoop) this.fitHoop();
-    // A panel opened or closed over the edge of the canvas: while the view is still the fitted one, fit it again in what is left.
-    else if (this.autoFit && (prev.insets?.l !== props.insets?.l || prev.insets?.r !== props.insets?.r || prev.insets?.b !== props.insets?.b)) this.refit();
     if (prev.theme !== props.theme) this.themeCache = null;
     this.invalidate();
   }
@@ -155,15 +170,9 @@ export class Stage {
   fitBox(box, pad = 36) {
     const { w, h } = this.size;
     if (!box || w < 10 || h < 10) return;
-    // Panels float over the left and right edges of the canvas, and the zoom chip and the player over the bottom (props.insets, in pixels): the
-    // box is fitted to, and centred in, what they leave free. (Never more than 45% of the width or 40% of the height, so a narrow or short
-    // window cannot leave nothing to draw in.)
-    const ins = this.props.insets || {};
-    const il = Math.max(0, Math.min(ins.l || 0, w * 0.45)), ir = Math.max(0, Math.min(ins.r || 0, w * 0.45)), ib = Math.max(0, Math.min(ins.b || 0, h * 0.4));
-    const aw = w - il - ir, ah = h - ib;
     const bw = Math.max(1, box[2] - box[0]), bh = Math.max(1, box[3] - box[1]);
-    const k = Math.max(0.5, Math.min((aw - 2 * pad) / bw, (ah - 2 * pad) / bh));
-    this.view = { k, ox: il + aw / 2 - ((box[0] + box[2]) / 2) * k, oy: ah / 2 - ((box[1] + box[3]) / 2) * k };
+    const k = Math.max(0.5, Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh));
+    this.view = { k, ox: w / 2 - ((box[0] + box[2]) / 2) * k, oy: h / 2 - ((box[1] + box[3]) / 2) * k };
     this.fitted = true;
     this.autoFit = true;
     this.emitView();
@@ -184,7 +193,7 @@ export class Stage {
     if (all) { this.lastFit = "design"; this.fitBox(all); } else this.fitHoop();
   }
 
-  /** Make the same fit again (the canvas or the room the panels leave changed size). */
+  /** Make the same fit again (the canvas changed size). */
   refit() { if (this.lastFit === "design") this.fitDesign(); else this.fitHoop(); }
 
   zoomAt(factor, sx, sy) {
@@ -287,8 +296,9 @@ export class Stage {
   }
 
   onDoubleClick(e) {
-    if (this.props.tool === "trace") return; // the second click of a double click already closed the shape
+    if (this.props.tool === "trace" || this.props.tool === "pick") return; // the second click of a double click already closed the shape (or picked the area)
     const [sx, sy] = this.pos(e);
+    if (this.props.tool === "points") { doublePoint(this, sx, sy); return; }
     const [x, y] = this.toWorld(sx, sy);
     const id = hitObject(this.props.design, x, y, 5 / this.view.k);
     if (id) this.props.hooks?.onOpen?.(id);
@@ -314,8 +324,26 @@ export class Stage {
 
     const [x, y] = this.toWorld(sx, sy);
 
-    // Picture step: the picture itself is what moves and scales (and crops).
+    if (canPull(this)) { pressHoops(this, x, y); return; }
+
+    // The Picture tab: the picture itself is what moves and scales (and crops).
     if (mode === "picture" && this.props.reference?.visible) { this.downPicture(e, sx, sy, x, y); return; }
+
+    // Pick tool: the area of the picture under the pointer becomes a shape.
+    if (tool === "pick" && mode === "design") {
+      this.hoverAreas(sx, sy, e);
+      if (this.areaHover.length) this.props.hooks?.onPick?.(this.areaHover.slice(), e.shiftKey);
+      this.drag = null;
+      return;
+    }
+
+    // Edit points tool: the points of the selected shape.
+    if (tool === "points" && mode === "design") { pressPoints(this, e, sx, sy, x, y); return; }
+
+    if (tool === "knife" && mode === "design") { pressKnife(this, sx, sy, x, y); return; }
+    if (tool === "measure" && mode === "design") { pressMeasure(this, x, y); return; }
+    if (tool === "free" && mode === "design") { pressFree(this, x, y); return; }
+    if (tool === "letters" && mode === "design") { pressLetters(this, e, sx, sy, x, y); return; }
 
     // Trace tool: a click puts a point (decided when the button comes up, so a finger that drags can move the view instead).
     if (tool === "trace" && mode === "design") {
@@ -329,6 +357,8 @@ export class Stage {
       return;
     }
     if (tool === "text") { this.props.hooks?.onCreateText?.(x, y); return; }
+    if ((tool === "begin" || tool === "end") && mode === "design") { this.props.hooks?.onSewPlace?.(tool === "begin" ? "start" : "end", x, y); return; }
+    if (tool === "stamp" && mode === "design") { this.props.hooks?.onStamp?.(x, y); return; }
 
     // Select tool.
     const handle = this.hitHandle(sx, sy);
@@ -342,15 +372,17 @@ export class Stage {
     const id = hitObject(this.props.design, x, y, 4 / this.view.k);
     const selected = new Set(this.props.selection || []);
     if (id) {
+      const mates = this.props.hooks?.mates?.([id], e.altKey) || [id]; // (its group, when it belongs to one; Alt: only the shape itself)
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
-        const next = new Set(selected);
-        if (next.has(id)) next.delete(id); else next.add(id);
+        const next = new Set(selected), out = next.has(id);
+        for (const m of mates) if (out) next.delete(m); else next.add(m);
         this.props.hooks?.onSelect?.([...next]);
         this.drag = null;
         return;
       }
-      if (!selected.has(id)) this.props.hooks?.onSelect?.([id]);
-      const ids = selected.has(id) ? [...selected] : [id];
+      const stays = selected.has(id) && !e.altKey;
+      if (!stays) this.props.hooks?.onSelect?.(mates);
+      const ids = stays ? [...selected] : mates;
       const start = this.props.design.objects.filter((o) => ids.includes(o.id));
       this.props.hooks?.begin?.();
       this.drag = { kind: "move", start, x0: x, y0: y, moved: false };
@@ -405,6 +437,7 @@ export class Stage {
     else if (d.kind === "create") hooks?.cancel?.();
     else if (d.kind === "refmove" || d.kind === "refscale") hooks?.onRefEnd?.();
     else if (d.kind === "crop") hooks?.onCropEnd?.();
+    else if (isPointDrag(d)) hooks?.points?.cancel();
     this.guides = [];
     this.marquee = null;
     this.drag = null;
@@ -426,7 +459,7 @@ export class Stage {
     if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, [sx, sy]);
     const d = this.drag;
     if (this.cursorEl) { const [cx, cy] = this.toWorld(sx, sy); this.cursorEl.textContent = `${cx.toFixed(1)}, ${cy.toFixed(1)} mm`; }
-    if (!d) { this.updateHover(sx, sy); return; }
+    if (!d) { this.updateHover(sx, sy, e); return; }
     const hooks = this.props.hooks;
     const [x, y] = this.toWorld(sx, sy);
 
@@ -472,6 +505,12 @@ export class Stage {
       hooks?.live?.((cur) => ({ ...cur, objects: cur.objects.map((o) => (ids.has(o.id) ? moveObject(ids.get(o.id), dx, dy) : o)) }));
       return;
     }
+    if (isPointDrag(d)) { dragPoints(this, d, sx, sy, x, y, e); return; }
+    if (d.kind === "knife") { dragKnife(this, d, x, y, e); return; }
+    if (d.kind === "measure") { dragMeasure(this, x, y, e); return; }
+    if (d.kind === "free") { dragFree(this, d, x, y); return; }
+    if (d.kind === "letters") { dragLetters(this, d, sx, sy, x, y, e); return; }
+    if (d.kind === "hoops") { dragHoops(this, d, x, y, e); return; }
     if (d.kind === "resize") { this.dragResize(d, x, y, e); return; }
     if (d.kind === "rotate") { this.dragRotate(d, x, y, e); return; }
     if (d.kind === "marquee") {
@@ -479,7 +518,7 @@ export class Stage {
       const rect = [Math.min(d.x0, x), Math.min(d.y0, y), Math.max(d.x0, x), Math.max(d.y0, y)];
       const inside = x >= d.x0;
       const ids = objectsInRect(this.props.design, rect, inside);
-      hooks?.onSelect?.([...new Set([...d.base, ...ids])]);
+      hooks?.onSelect?.([...new Set([...d.base, ...(hooks.mates?.(ids, e.altKey) || ids)])]);
       this.invalidate();
       return;
     }
@@ -603,6 +642,11 @@ export class Stage {
       else hooks?.onCreateShape?.(d.tool, null, [d.x0, d.y0]); // a click: the page makes a shape of its usual size there
     } else if (d.kind === "refmove" || d.kind === "refscale") hooks?.onRefEnd?.();
     else if (d.kind === "crop") hooks?.onCropEnd?.();
+    else if (d.kind === "knife") { if (e.type === "pointerup") dropKnife(this, d); }
+    else if (d.kind === "free") { if (e.type === "pointerup") dropFree(this, d); }
+    else if (d.kind === "letters") dropLetters(this);
+    else if (d.kind === "hoops") { if (e.type === "pointerup") dropHoops(this, d); }
+    else if (isPointDrag(d)) { if (e.type === "pointerup") dropPoints(this, d); else hooks?.points?.cancel(); }
     else if (d.kind === "tracepoint") { if (!d.moved && e.type === "pointerup") this.tracePress(d); }
     else if (d.kind === "pan" && d.click && !d.moved && e.type === "pointerup") this.openMenuAt(e, d.sx, d.sy);
     else if (d.kind === "pan" && d.click && d.moved) {
@@ -624,19 +668,24 @@ export class Stage {
     // The second click of a double click on the first point has just closed the shape: it does not start the next one.
     const c = this.lastClose;
     if (c && performance.now() - c.t < 400 && Math.hypot(c.sx - d.sx, c.sy - d.sy) <= 12) return;
-    if (pts.length >= 3 && (near(pts[0], TRACE_CLOSE_PX) || near(pts[pts.length - 1], CLICK_PX))) {
+    // A shape is closed at its first point; a line may be too, or it ends where it is clicked twice; satin by pairs ends there as well.
+    const as = this.traceKind(), least = as === "line" ? 2 : 3, round = pts.length >= 3 && as !== "pairs" && !this.props.trace?.of && near(pts[0], TRACE_CLOSE_PX);
+    if (round || (pts.length >= least && near(pts[pts.length - 1], CLICK_PX))) {
       this.lastClose = { t: performance.now(), sx: d.sx, sy: d.sy };
-      hooks?.onTraceFinish?.();
+      hooks?.onTraceFinish?.(round);
       return;
     }
     if (pts.length && near(pts[pts.length - 1], CLICK_PX)) return; // a second click on the same spot is not a second point
     hooks?.onTraceAdd?.([d.x, d.y, (this.props.traceCurve ? 1 : 0) ^ (d.alt ? 1 : 0)]); // Alt gives the other kind of point for this one click
   }
 
+  /** What the points make: "shape", "line" or "pairs". */
+  traceKind() { return this.props.trace?.of ? "line" : this.props.traceAs || "shape"; }
+
   /** A right-click that did not move: ask the page for the menu of what is under it (a shape, else the picture). */
   openMenuAt(e, sx, sy) {
     const p = this.props;
-    if (p.tool === "trace" || p.mode === "stitches") return;
+    if (p.tool === "trace" || p.tool === "pick" || p.mode === "stitches") return;
     const [x, y] = this.toWorld(sx, sy);
     let target = null;
     if (p.mode === "design") {
@@ -647,13 +696,47 @@ export class Stage {
       const box = this.refBox();
       if (box && x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) target = { kind: "picture" };
     }
+    if (!target && p.mode === "design") target = { kind: "cloth" };
     if (target) p.hooks?.onMenu?.({ ...target, x: e.clientX, y: e.clientY });
   }
 
-  updateHover(sx, sy) {
+  /** The areas of the picture a click here would take: the one under the pointer and the close colours joined to it, or (with Ctrl) every one of its colour. */
+  hoverAreas(sx, sy, e) {
+    const a = this.props.areas;
+    let ids = [];
+    if (a) {
+      const [x, y] = this.toWorld(sx, sy), i = a.set.at((x - a.x) / a.mmPerPx, (y - a.y) / a.mmPerPx);
+      ids = e && (e.ctrlKey || e.metaKey) ? a.set.alike(i) : a.set.group(i, a.reach);
+    }
+    if (ids.join() !== this.areaHover.join()) { this.areaHover = ids; this.invalidate(); }
+    return ids.length > 0;
+  }
+
+  drawAreas() {
+    const p = this.props, a = p.areas;
+    if (p.tool !== "pick" || p.mode !== "design" || !a || !this.areaHover.length) return;
+    const { ctx } = this, k = this.view.k * a.mmPerPx, [sx, sy] = this.toScreen(a.x, a.y);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(k, k);
+    ctx.lineJoin = "round";
+    ctx.fillStyle = this.theme().accent;
+    for (const i of this.areaHover) {
+      if (!a.set.list[i]) continue;
+      const path = a.set.path(i);
+      ctx.globalAlpha = 0.35; ctx.fill(path, "evenodd");
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3.5 / k; ctx.stroke(path);
+      ctx.strokeStyle = this.theme().accent; ctx.lineWidth = 1.5 / k; ctx.stroke(path);
+    }
+    ctx.restore();
+  }
+
+  updateHover(sx, sy, e) {
     const mode = this.props.mode;
     let cursor = "";
     if (this.spaceDown || this.props.tool === "hand") cursor = "grab";
+    else if (canPull(this)) cursor = hoverHoops(this, sx, sy);
     else if (mode === "picture") {
       const box = this.refBox();
       const h = box && this.hitBoxHandle(box, sx, sy, !this.props.crop);
@@ -665,8 +748,13 @@ export class Stage {
       const [fx, fy] = pts.length ? this.toScreen(pts[0][0], pts[0][1]) : [Infinity, Infinity];
       cursor = pts.length >= 3 && Math.hypot(fx - sx, fy - sy) <= TRACE_CLOSE_PX ? "pointer" : "crosshair";
       if (pts.length) this.invalidate();
-    } else if (this.props.tool === "rect" || this.props.tool === "ellipse") cursor = "crosshair";
+    } else if (this.props.tool === "pick") cursor = this.hoverAreas(sx, sy, e) ? "pointer" : "default";
+    else if (this.props.tool === "points" && mode === "design") cursor = hoverPoints(this, sx, sy);
+    else if (this.props.tool === "letters" && mode === "design") cursor = hoverLetters(this, sx, sy);
+    else if (this.props.tool === "rect" || this.props.tool === "ellipse") cursor = "crosshair";
     else if (this.props.tool === "text") cursor = "text";
+    else if (["begin", "end", "measure", "free"].includes(this.props.tool)) cursor = "crosshair";
+    else if (this.props.tool === "stamp") { cursor = "copy"; this.stampAt = this.toWorld(sx, sy); this.invalidate(); }
     else {
       const h = this.hitHandle(sx, sy);
       if (h?.kind === "rotate") cursor = "grab";
@@ -745,10 +833,12 @@ export class Stage {
     if (p.reference && p.reference.visible && p.refImage && p.mode !== "stitches") this.drawReference();
     // The shapes (see-through while tracing, so the picture shows through them).
     const mode = p.mode;
-    const tracing = p.tool === "trace" && mode === "design";
-    if (mode !== "stitches" || p.showShapes) this.drawObjects(mode === "stitches" ? 0.18 : mode === "picture" ? 0.55 : tracing ? 0.5 : 1, mode === "picture");
+    const tracing = (p.tool === "trace" || p.tool === "pick") && mode === "design";
+    // While designing, the stitches themselves stand for the shapes, as long as they lie where the shapes are.
+    const sewn = mode === "design" && p.showSewn && p.tool !== "trace" && this.stitchesFit();
+    if (!sewn && (mode !== "stitches" || p.showShapes)) this.drawObjects(mode === "stitches" ? 0.18 : mode === "picture" ? 0.55 : p.tool === "trace" && tracing ? 0.5 : 1, mode === "picture");
     // The stitches.
-    if (mode === "stitches" && p.stitches) this.drawStitches();
+    if ((mode === "stitches" && p.stitches) || sewn) this.drawStitches();
     ctx.restore();
 
     // The hoop's edge and centre marks.
@@ -763,12 +853,53 @@ export class Stage {
     ctx.stroke();
 
     if (p.showRulers) this.drawRulers(hoop);
+    if (p.parts) drawHoopings(this);
     if (mode === "picture") this.drawPictureHandles();
+    else if (mode === "design" && p.tool === "points") drawPoints(this);
+    else if (mode === "design" && p.tool === "letters") drawLetters(this);
+    else if (mode === "design" && p.tool === "knife") { this.drawSelection(); drawKnife(this); }
     else if (mode !== "stitches" && !tracing) this.drawSelection();
     this.drawGuides();
     this.drawMarquee();
     this.drawCreate();
     this.drawTrace();
+    this.drawAreas();
+    if (mode === "design" && p.stamp && this.stampAt) this.drawStamp(p.stamp, this.stampAt);
+    if (mode === "design") this.drawSewPlaces();
+    if (mode === "design" && p.tool === "free") drawFree(this);
+    if (mode === "design" && p.tool === "measure") drawMeasure(this); else this.measured = null;
+  }
+
+  /** Where the chosen shapes begin and end, when a person has said so. */
+  drawSewPlaces() {
+    const { ctx } = this, { design, selection } = this.props;
+    for (const o of design.objects) {
+      if (!o.sew || !selection.includes(o.id)) continue;
+      const m = objectMatrix(o);
+      for (const [key, word, color] of [["start", "Begin", "#1f7a4d"], ["end", "End", "#b3402a"]]) {
+        const p = o.sew[key];
+        if (!p) continue;
+        const [x, y] = this.toScreen(m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 2 * Math.PI);
+        ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+        ctx.font = "600 11px system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.lineWidth = 3; ctx.lineJoin = "round";
+        ctx.strokeText(word, x + 10, y); ctx.fillText(word, x + 10, y);
+        ctx.restore();
+      }
+    }
+  }
+
+  /** The drawing the stamp tool would put down, under the pointer. */
+  drawStamp({ art, size, turn }, at) {
+    const { ctx } = this, a = (turn * Math.PI) / 180, c = Math.cos(a) * size, s = Math.sin(a) * size;
+    ctx.save();
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.beginPath();
+    motifOf(this.props.drawing ? this.props.drawing(art) : art).pts.forEach(([u, v], i) => { const [px, py] = this.toScreen(at[0] + u * c - v * s, at[1] + u * s + v * c); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = this.theme().accent; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.restore();
   }
 
   drawGrid(hoop) {
@@ -830,11 +961,14 @@ export class Stage {
     const { ctx } = this;
     const r = this.props.reference;
     const img = this.props.refImage;
+    // (sewn as a photograph it has a shape of its own: behind the stitches it would only make them look better than they are)
+    if (this.props.mode === "design" && this.props.tool !== "pick" && this.props.tool !== "trace" && this.props.design.objects.some((o) => o.photo && o.source === "image" && o.visible)) return;
     const [x, y] = this.toScreen(r.x, r.y);
     const w = r.crop.w * r.mmPerPx * this.view.k, h = r.crop.h * r.mmPerPx * this.view.k;
     ctx.save();
-    // Faint behind the shapes, as clear as it was set in the Picture step while tracing over it.
-    ctx.globalAlpha = this.props.mode === "picture" || this.props.tool === "trace" ? r.opacity ?? 1 : Math.min(r.opacity ?? 1, 0.35);
+    // Faint behind the shapes, as clear as it was set in the Picture tab while tracing over it.
+    // (and half as clear while areas are picked from it, so what is stitched already stands out)
+    ctx.globalAlpha = this.props.tool === "pick" && this.props.mode === "design" ? (r.opacity ?? 1) * 0.5 : this.props.mode === "picture" || this.props.tool === "trace" ? r.opacity ?? 1 : Math.min(r.opacity ?? 1, 0.35);
     if (this.props.crop) {
       // While cropping, show all of the picture dimmed, and the part kept at full strength.
       const fx = r.x - r.crop.x * r.mmPerPx, fy = r.y - r.crop.y * r.mmPerPx;
@@ -872,6 +1006,8 @@ export class Stage {
       const r = (t.rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
       const m = [c * t.sx, s * t.sx, -s * t.sy, c * t.sy, t.x, t.y];
       const path = this.pathOf(o.rings, m, o.open);
+      if (o.photo) { this.drawPhoto(o, m, path, alpha, outlineOnly); continue; }
+      const piece = piecesOf(o).find((p) => p.what !== "cord"); // (cloth is shown as cloth, a hole as what is under it)
       if (o.fill.type !== "none" && !o.open) { // (open lines are only ever sewn along their outline: a fill is never drawn for them)
         if (outlineOnly) {
           // A dark line with a light one inside it shows on any picture, whatever the shape's own colour is.
@@ -884,18 +1020,44 @@ export class Stage {
           ctx.stroke(path);
         } else {
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = o.fill.color;
+          ctx.fillStyle = piece ? piece.color || HOLE : o.fill.color;
           ctx.fill(path, "evenodd");
         }
       }
       if (o.stroke && o.stroke.type !== "none" && !outlineOnly) {
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = o.stroke.color;
-        const widthMm = o.stroke.type === "satin" ? o.stroke.width : 0.5;
+        const more = lineStitch(o.stroke.type);
+        const widthMm = more ? more.extent(settingsFor(more, o.stroke.params && o.stroke.params[o.stroke.type])) : o.stroke.type === "satin" ? o.stroke.width : 0.5;
         ctx.lineWidth = Math.max(1, widthMm * this.view.k);
         ctx.stroke(path);
       }
     }
+    ctx.restore();
+  }
+
+  /** A photograph as the picture it is (its stitches are drawn elsewhere). */
+  drawPhoto(o, m, path, alpha, outlineOnly) {
+    const { ctx } = this, { k, ox, oy } = this.view, p = o.photo;
+    if (outlineOnly) return;
+    const pics = this.photos || (this.photos = new Map());
+    let c = pics.get(p.rgb);
+    if (!c) {
+      const rgb = unpackBytes(p.rgb), bare = p.bare ? unpackBytes(p.bare) : null, img = new ImageData(p.w, p.h);
+      for (let i = 0; i < p.w * p.h; i++) { for (let q = 0; q < 3; q++) img.data[i * 4 + q] = rgb[i * 3 + q]; img.data[i * 4 + 3] = bare && (bare[i >> 3] >> (i & 7)) & 1 ? 0 : 255; }
+      c = document.createElement("canvas");
+      c.width = p.w; c.height = p.h;
+      c.getContext("2d").putImageData(img, 0, 0);
+      pics.set(p.rgb, c);
+      if (pics.size > 4) pics.delete(pics.keys().next().value);
+    }
+    const b = bboxOf(o.rings);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.clip(path, "evenodd");
+    ctx.transform(k, 0, 0, k, ox, oy);
+    ctx.transform(...m);
+    ctx.drawImage(c, b[0], b[1], b[2] - b[0], b[3] - b[1]);
     ctx.restore();
   }
 
@@ -942,8 +1104,37 @@ export class Stage {
     return this.props.simPos != null ? Math.min(total, Math.max(0, Math.floor(this.props.simPos))) : total;
   }
 
-  /** Draw stitches `from` to `to` onto the layer (everything from the start when `full`), at the view as it is now. */
+  /** The cloth laid and cut while these stitches are sewn (lib/digitizer/cloth.js), worked out once for them. */
+  clothOf(st) {
+    if (!this.cloth || this.cloth.st !== st) this.cloth = { st, list: st.stops && st.stops.length && st.for ? patchesOf(st.for, st.stops) : [] };
+    return this.cloth.list;
+  }
+
+  /** Paint a piece of cloth (or a hole in it) on a canvas that is in hoop millimetres. */
+  paintCloth(ctx, { rings, color }) {
+    const path = new Path2D();
+    for (const r of rings) { r.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1]))); path.closePath(); }
+    ctx.fillStyle = color || HOLE;
+    ctx.fill(path, "evenodd");
+  }
+
+  /** Draw stitches `from` to `to` onto the layer, with the cloth that is laid among them. */
   paintStitches(L, st, from, to, full) {
+    let a = full ? 0 : from, first = full;
+    for (const piece of this.clothOf(st)) {
+      if (piece.at < a || piece.at >= to) continue;
+      if (piece.at > a || first) this.strokeStitches(L, st, a, piece.at, first);
+      const lctx = L.canvas.getContext("2d");
+      lctx.setTransform(L.dpr * L.k, 0, 0, L.dpr * L.k, L.dpr * L.ox, L.dpr * L.oy);
+      this.paintCloth(lctx, piece);
+      a = piece.at;
+      first = false;
+    }
+    this.strokeStitches(L, st, a, to, first);
+  }
+
+  /** Draw stitches `from` to `to` onto the layer (everything from the start when `full`), at the view as it is now. */
+  strokeStitches(L, st, from, to, full) {
     const lctx = L.canvas.getContext("2d");
     const { k, ox, oy } = this.view;
     const flat = st.flat;
@@ -1008,22 +1199,103 @@ export class Stage {
     }
   }
 
+  /** Whether the stitches still lie where the shapes are, in their colours. Right after a shape is moved, added or recoloured they do not, until new ones are made: the plain shapes are shown until then. */
+  stitchesFit() {
+    const { stitches: st, design } = this.props;
+    if (!st || !st.flat || !st.for || st.imported) return false;
+    if (this.drag && this.drag.kind !== "pan" && this.drag.kind !== "marquee") return false;
+    if (st.for === design) return true;
+    const m = this.fitMemo;
+    if (m && m.st === st && m.design === design) return m.fits;
+    const was = st.for.objects, now = design.objects;
+    const fits = was.length === now.length && now.every((o, i) => {
+      const a = was[i];
+      return a === o || (a.id === o.id && a.rings === o.rings && a.transform === o.transform && a.visible === o.visible && a.fill.color === o.fill.color && a.stroke.color === o.stroke.color);
+    });
+    this.fitMemo = { st, design, fits };
+    return fits;
+  }
+
+  /** The graphics card's thread drawer, or null where there is none (it is looked for once). */
+  cardThreads() {
+    if (this.card === undefined) this.card = ThreadGL.make();
+    if (this.card && this.card.lost) this.card = null;
+    return this.card;
+  }
+
+  /** The stitches as lit threads. Gives where the needle is after `upto` records. */
+  drawCardStitches(card, st, upto) {
+    const { ctx } = this;
+    const { w, h, dpr } = this.size;
+    const { k, ox, oy } = this.view;
+    card.load(st);
+    const d = card.drawn, cloth = this.clothOf(st).filter((p) => p.at < upto);
+    if (cloth.length) { // the stitches up to each piece of cloth, then the cloth, then the rest
+      let from = 0;
+      const go = (to) => { if (to > from) { card.draw({ w, h, dpr, k, ox, oy, from, upto: to, threadMm: THREAD_MM }); ctx.drawImage(card.canvas, 0, 0, w, h); from = to; } };
+      for (const piece of cloth) {
+        go(piece.at);
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.scale(k, k);
+        this.paintCloth(ctx, piece);
+        ctx.restore();
+      }
+      go(upto);
+    } else if (card.slow && d && d.w === w && d.h === h && d.upto === upto && (d.k !== k || d.ox !== ox || d.oy !== oy)) {
+      const s = k / d.k; // the old picture follows the view; the sharp one comes when it has stopped
+      ctx.drawImage(card.canvas, ox - d.ox * s, oy - d.oy * s, w * s, h * s);
+      clearTimeout(this.layerTimer);
+      this.layerTimer = setTimeout(() => { card.drawn = null; card.draw({ w: this.size.w, h: this.size.h, dpr: this.size.dpr, ...this.view, upto, threadMm: THREAD_MM }); card.slow = true; this.invalidate(); }, 140);
+    } else {
+      card.draw({ w, h, dpr, k, ox, oy, upto, threadMm: THREAD_MM });
+      ctx.drawImage(card.canvas, 0, 0, w, h);
+    }
+    if (this.props.showJumps) {
+      if (!this.jumps || this.jumps.flat !== st.flat || this.jumps.upto !== upto) {
+        const path = new Path2D(), f = st.flat;
+        let lx = null, ly = null;
+        for (let i = 0; i < upto; i++) {
+          const x = f[i * 3] / 10, y = f[i * 3 + 1] / 10, c = f[i * 3 + 2];
+          if (c === CMD.JUMP && lx !== null) { path.moveTo(lx, ly); path.lineTo(x, y); }
+          if (c === CMD.JUMP || c === CMD.STITCH) { lx = x; ly = y; }
+        }
+        this.jumps = { flat: st.flat, upto, path };
+      }
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(k, k);
+      ctx.lineWidth = 1 / k;
+      ctx.strokeStyle = "rgba(220,60,40,.8)";
+      ctx.setLineDash([3 / k, 3 / k]);
+      ctx.stroke(this.jumps.path);
+      ctx.restore();
+    }
+    for (let i = upto - 1; i >= 0; i--) { const c = st.flat[i * 3 + 2]; if (c === CMD.STITCH || c === CMD.JUMP) return { lastX: st.flat[i * 3] / 10, lastY: st.flat[i * 3 + 1] / 10 }; }
+    return { lastX: null, lastY: null };
+  }
+
   drawStitches() {
     const { ctx } = this;
     const st = this.props.stitches; // { flat: Int32Array, threads: [{r,g,b}] }
     if (!st || !st.flat) return;
     const upto = this.layerUpto(st);
-    const L = this.stitchLayer(st, upto);
     const { w, h } = this.size;
     const { k, ox, oy } = this.view;
-    const s = k / L.k;
+    const card = this.cardThreads();
     ctx.save();
-    ctx.drawImage(L.canvas, ox - L.ox * s, oy - L.oy * s, w * s, h * s);
+    let L;
+    if (card) L = { state: this.drawCardStitches(card, st, upto) };
+    else {
+      L = this.stitchLayer(st, upto);
+      const s = k / L.k;
+      ctx.drawImage(L.canvas, ox - L.ox * s, oy - L.oy * s, w * s, h * s);
+    }
     // Places where many needle holes crowd together: a ring round each, so they can be found and fixed.
-    if (this.props.showProblems && st.checks?.piledUp?.length) {
+    if (this.props.showProblems && st.checks?.crowded?.length) {
       ctx.strokeStyle = "#e23b2e";
       ctx.lineWidth = 2;
-      for (const p of st.checks.piledUp) {
+      for (const p of st.checks.crowded) {
         ctx.beginPath();
         ctx.arc(p.x * k + ox, p.y * k + oy, 8 + Math.min(10, p.holes / 3), 0, Math.PI * 2);
         ctx.stroke();
@@ -1195,9 +1467,11 @@ export class Stage {
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+    const as = this.traceKind();
+    if (as === "pairs") { this.drawPairs(pts, live, stroke, pathOf); ctx.restore(); return; }
     if (live) {
       const next = [...pts, [live[0], live[1], p.traceCurve ? 1 : 0]];
-      if (next.length >= 3) { ctx.fillStyle = "rgba(31,110,76,.16)"; ctx.fill(pathOf(tracePolyline(next, true), true), "evenodd"); }
+      if (as === "shape" && next.length >= 3) { ctx.fillStyle = "rgba(31,110,76,.16)"; ctx.fill(pathOf(tracePolyline(next, true), true), "evenodd"); }
       ctx.setLineDash([6, 5]);
       stroke(pathOf(tracePolyline(next, false)), 3, 1.2);
       ctx.setLineDash([]);
@@ -1206,7 +1480,7 @@ export class Stage {
     // The points: a square is a corner and a circle is a curve point. The first is larger, and rings when a click on it would close the shape.
     const [fx, fy] = this.toScreen(pts[0][0], pts[0][1]);
     const [lx, ly] = live ? this.toScreen(live[0], live[1]) : [Infinity, Infinity];
-    const closable = pts.length >= 3 && Math.hypot(lx - fx, ly - fy) <= TRACE_CLOSE_PX;
+    const closable = pts.length >= 3 && !p.trace?.of && Math.hypot(lx - fx, ly - fy) <= TRACE_CLOSE_PX;
     pts.forEach((pt, i) => {
       const [sx, sy] = this.toScreen(pt[0], pt[1]);
       const r = i === 0 ? 6 : 4.5;
@@ -1218,6 +1492,20 @@ export class Stage {
     });
     if (closable) { ctx.beginPath(); ctx.arc(fx, fy, 11, 0, Math.PI * 2); ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke(); }
     ctx.restore();
+  }
+
+  /** Satin by pairs while it is drawn: both sides, and the pairs across it. */
+  drawPairs(pts, live, stroke, pathOf) {
+    const { ctx } = this, th = this.theme(), all = live ? [...pts, [live[0], live[1], this.props.traceCurve ? 1 : 0]] : pts, made = all.length >= 3 ? column(all) : null;
+    if (made) { const path = pathOf(made.ring, true); ctx.fillStyle = "rgba(31,110,76,.16)"; ctx.fill(path, "evenodd"); stroke(path, 3.2, 1.4); }
+    ctx.setLineDash([5, 4]);
+    for (let i = 0; i + 1 < all.length; i += 2) stroke(pathOf([all[i], all[i + 1]]), 2.6, 1.1);
+    ctx.setLineDash([]);
+    pts.forEach((pt, i) => {
+      const [x, y] = this.toScreen(pt[0], pt[1]);
+      ctx.beginPath(); if (pt[2]) ctx.arc(x, y, 4.5, 0, Math.PI * 2); else ctx.rect(x - 4.5, y - 4.5, 9, 9);
+      ctx.strokeStyle = "rgba(10,28,20,.85)"; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = i % 2 ? "#ffffff" : th.accent; ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2; ctx.stroke();
+    });
   }
 }
 

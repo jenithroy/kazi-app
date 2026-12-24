@@ -1,23 +1,12 @@
 /* ══════════════════════════════════════════════════════════════════
-   EMBROIDERY DIGITIZER: a full-screen workspace (everything is `.dz-*`)
+   EMBROIDERY DIGITIZER: a full-screen workspace (everything is `.dz-*`; the places of its parts are in bench/bench.css, `.dzb-*`)
 
-   Laid out as on the Kazi website's digitizer (jenithroy/kazi-platform, app/components/Digitizer), in this app's own look: frosted
-   glass, the `--kb-*` tokens of the bento frame (bento.css), so light, dark and the other themes follow.
-
-   The canvas fills the page under the top bar. Everything else is small and floats over its edges:
-
-     left     a slim rail (the tools, undo and redo, the file buttons, the Objects switch) with the Objects list beside it
-     right    one panel: the three steps (Picture, Design, Stitches), what can be changed in each, and the two main buttons
-     bottom   the zoom chip, and while the stitches are on show, the player
-
-   `--dz-inset-l` / `--dz-inset-r` are set by pages/Digitizer.jsx to how much of the canvas's left and right edges the floating
-   columns cover, so what is centred "on the canvas" (notes, the empty-state card, the player) is centred in the room between them.
-
-   On a phone nothing floats: the canvas comes first and the rail, the panel and the Objects list stack around it.
+   It fills everything under the site's top bar, edge to edge, in this app's own look: the `--kb-*` tokens of the bento frame
+   (bento.css), so light, dark and the other themes follow.
 ══════════════════════════════════════════════════════════════════ */
 
 /* The pop-ups (colour chart, right-click menu, tour) live in <body>, outside `.kb`, so they carry the tokens themselves. */
-.dz-menu, .dz-pop, .dz-tour {
+.dz-menu, .dz-pop, .dz-tour, .dzm {
   --kb-surface: var(--card, #fff);
   --kb-well: rgba(15, 46, 34, .06);
   --kb-line: var(--line, rgba(15, 46, 34, .1));
@@ -31,7 +20,7 @@
   --kb-bad: #a8442c;
   --kb-shadow-hi: var(--shadow-pop, 0 16px 48px -12px rgba(15, 46, 34, .25));
 }
-:root[data-theme="dark"] .dz-menu, :root[data-theme="dark"] .dz-pop, :root[data-theme="dark"] .dz-tour {
+:root[data-theme="dark"] .dz-menu, :root[data-theme="dark"] .dz-pop, :root[data-theme="dark"] .dz-tour, :root[data-theme="dark"] .dzm {
   --kb-surface: #18211d;
   --kb-well: rgba(255, 255, 255, .07);
   --kb-line: rgba(255, 255, 255, .09);
@@ -47,7 +36,7 @@
 
 /* The roles the rules below are written in, mapped onto the tokens. (Written for the website's pine and bone: `pine` is what is chosen or
    strong, `bone` the face of a card, `paper` the fill of a field.) */
-.dz-page, .dz-menu, .dz-pop, .dz-tour {
+.dz-page, .dz-menu, .dz-pop, .dz-tour, .dzm {
   --dz-pine: var(--kb-accent);
   --dz-bone: var(--kb-surface);
   --dz-paper: var(--kb-well);
@@ -61,26 +50,23 @@
 
 /* ── the workspace ────────────────────────────────────────────── */
 
-/* `.kb` (bento.css) makes the page fill what the shell leaves under the top bar; the workspace is that box. `overflow: clip` (after
-   `hidden`, for browsers that do not know it) is not a scroll container at all: the browser scrolls a `hidden` one to bring a focused
-   control into view, which once slid the whole workspace up out of its frame. */
-.dz-page {
-  --dz-gap: 14px;
-  --dz-rail-w: 44px;
-  --dz-right-w: 300px;
-}
+/* `.kb` (bento.css) makes the page fill what the shell leaves under the top bar; the workspace is that box, so the shell's scroller keeps no
+   margin round it. `overflow: clip` (after `hidden`, for browsers that do not know it) is not a scroll container at all: the browser scrolls a
+   `hidden` one to bring a focused control into view, which once slid the whole workspace up out of its frame. */
+.kscroll:has(.dz-page) { padding: 0; gap: 0; }
+.kmain--native .kscroll:has(.dz-page) { padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)); } /* (the app's own bar lies over the bottom) */
 .kb.dz-page {
-  position: relative; display: block; min-width: 0; min-height: 520px; overflow: hidden; overflow: clip;
-  border-radius: var(--kb-r); border: 1px solid var(--kb-line-hi); background: var(--kb-well); color: var(--kb-ink);
+  position: relative; display: block; min-width: 0; min-height: 440px; overflow: hidden; overflow: clip;
+  border: 0; border-radius: 0; background: var(--kb-well); color: var(--kb-ink);
   font-family: var(--font); font-size: 13.5px; line-height: 1.35;
 }
 
-/* the canvas: the whole workspace; the Stage sizes itself to this box */
-.dz-canvas-wrap { position: absolute; inset: 0; overflow: hidden; overflow: clip; background: var(--kb-well); --dz-cx: calc(var(--dz-inset-l, 0px) + (100% - var(--dz-inset-l, 0px) - var(--dz-inset-r, 0px)) / 2); }
+/* the canvas: the Stage sizes itself to this box */
+.dz-canvas-wrap { position: absolute; inset: 0; overflow: hidden; overflow: clip; background: var(--kb-well); }
 .dz-canvas { position: absolute; inset: 0; display: block; touch-action: none; outline: none; }
 .dz-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--kb-accent); }
-/* the pointer's position in millimetres: bottom right of the room the panels leave */
-.dz-cursor { position: absolute; right: calc(var(--dz-inset-r, 0px) + 12px); bottom: 12px; padding: 2px 7px; border-radius: var(--dz-r); font: 500 11.5px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--kb-ink-2); background: color-mix(in srgb, var(--kb-surface) 85%, transparent); border: 1px solid var(--kb-line); pointer-events: none; }
+/* the pointer's position in millimetres: bottom right */
+.dz-cursor { position: absolute; right: 12px; bottom: 12px; padding: 2px 7px; border-radius: var(--dz-r); font: 500 11.5px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--kb-ink-2); background: color-mix(in srgb, var(--kb-surface) 85%, transparent); border: 1px solid var(--kb-line); pointer-events: none; }
 .dz-cursor:empty { display: none; }
 
 .dz-page.is-drop .dz-canvas-wrap { box-shadow: inset 0 0 0 2px var(--kb-accent); }
@@ -89,32 +75,11 @@
   background: color-mix(in srgb, var(--kb-accent) 12%, transparent); color: var(--kb-accent); font: 600 30px/1 var(--font);
 }
 
-/* ── the cards: the right-hand panel and the Objects list ─────── */
+/* ── panels ───────────────────────────────────────────────────── */
 
-.dz-card {
-  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; overflow: clip;
-  background: var(--dz-bone); border: 1px solid var(--dz-edge); border-radius: 12px; box-shadow: var(--dz-card-shadow);
-}
-.dz-card-hd { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--dz-edge); }
-.dz-card-hd h2 { flex: 1 1 auto; min-width: 0; margin: 0; font: 600 15px/1 var(--font); color: var(--kb-ink); }
-.dz-card-note { flex: none; font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--kb-ink-3); }
 .dz-card-x { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--kb-ink-3); cursor: pointer; }
 .dz-card-x:hover { background: var(--kb-well); color: var(--kb-ink); }
 .dz-card-x:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: -2px; }
-.dz-card-ft { flex: none; display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--dz-edge); }
-.dz-card-ft .kb-btn { flex: 1 1 0; min-width: 0; }
-
-/* left: the rail and the Objects list. The column stops above the zoom chip. It is only a frame: clicks pass through it to the canvas. */
-.dz-left {
-  position: absolute; z-index: 10; left: var(--dz-gap); top: var(--dz-gap); bottom: 60px; width: max-content;
-  display: flex; align-items: flex-start; gap: 8px; pointer-events: none;
-}
-.dz-left > * { pointer-events: auto; }
-.dz-objects-card { flex: none; width: 208px; max-height: 100%; }
-
-/* right: the steps and what can be changed. As tall as its contents, up to the window less its margins. */
-.dz-right { position: absolute; z-index: 10; right: var(--dz-gap); top: var(--dz-gap); width: var(--dz-right-w); max-height: calc(100% - 2 * var(--dz-gap)); }
-.dz-steps-hd { flex: none; padding: 8px 10px; }
 /* what the design comes to */
 .dz-stats {
   flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin: 0; padding: 0 14px 9px; border-bottom: 1px solid var(--dz-edge);
@@ -125,35 +90,13 @@
 .dz-stats b { margin-right: 4px; font: 600 16px/1 var(--font); letter-spacing: 0; text-transform: none; color: var(--kb-ink); }
 .dz-panel { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px; padding: 12px 14px 16px; }
 
-/* ── the rail and the view chip ──────────────────────────────── */
+/* ── the small buttons of the view ────────────────────────────── */
 
-.dz-rail {
-  flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; max-height: 100%; padding: 6px; overflow-y: auto; scrollbar-width: none;
-  background: var(--dz-bone); border: 1px solid var(--dz-edge); border-radius: 14px; box-shadow: var(--dz-card-shadow);
-}
-.dz-rail::-webkit-scrollbar { display: none; }
-.dz-rail-btn {
-  position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px;
-  background: transparent; color: var(--kb-ink-2); cursor: pointer; transition: background-color .15s, color .15s;
-}
-.dz-rail-btn:hover:not(:disabled):not(.is-on) { background: var(--kb-well); color: var(--kb-ink); }
-.dz-rail-btn.is-on { background: var(--kb-chip); color: var(--kb-accent); box-shadow: inset 0 0 0 1px var(--kb-line-hi); }
-.dz-rail-btn:disabled { opacity: .35; cursor: default; }
-.dz-rail-btn:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
-.dz-rail-sep { flex: none; width: 18px; height: 1px; margin: 4px 0; background: var(--kb-line-hi); }
-.dz-rail-badge { position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--kb-accent); color: var(--kb-on-accent); font: 700 9.5px/15px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
-
-.dz-chip {
-  position: absolute; z-index: 10; left: calc(var(--dz-gap) + var(--dz-rail-w) + 8px); bottom: var(--dz-gap); display: flex; align-items: center; gap: 1px; padding: 3px;
-  background: color-mix(in srgb, var(--dz-bone) 92%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  border: 1px solid var(--dz-edge); border-radius: 10px; box-shadow: var(--kb-shadow);
-}
 .dz-chip-btn { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 4px; border: 0; border-radius: 7px; background: transparent; color: var(--kb-ink-2); cursor: pointer; font: 700 12.5px/1 var(--font); transition: background-color .15s, color .15s; }
 .dz-chip-btn:hover:not(.is-on) { background: var(--kb-well); color: var(--kb-ink); }
 .dz-chip-btn.is-on { background: var(--kb-chip); color: var(--kb-accent); }
 .dz-chip-btn:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
 .dz-chip-btn--text { padding: 0 9px; letter-spacing: .04em; }
-.dz-chip-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--kb-line-hi); }
 .dz-zoom-pct { min-width: 40px; text-align: center; font: 500 12.5px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--kb-ink-2); }
 
 /* ── buttons: the bento frame's own `.kb-btn`; only what this page adds ── */
@@ -165,30 +108,26 @@
 /* ── messages and strips over the canvas ──────────────────────── */
 
 /* A message floats at the bottom of the canvas: it takes no room, so nothing under the pointer moves when it comes and goes.
-   Solid, because it lies over a picture. Centred in the room between the panels, and above the player when that is on show. */
+   Solid, because it lies over a picture. */
 .dz-note {
-  position: absolute; left: var(--dz-cx); bottom: 16px; transform: translateX(-50%); z-index: 3; width: max-content; max-width: calc(100% - var(--dz-inset-l, 0px) - var(--dz-inset-r, 0px) - 24px);
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 3; width: max-content; max-width: calc(100% - 24px);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 7px 6px 7px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.35; color: var(--kb-ink);
   background: var(--kb-surface); border: 1px solid var(--kb-line-hi); box-shadow: var(--kb-shadow);
 }
-.dz-page.has-player .dz-note { bottom: 76px; }
 .dz-note--error { color: var(--kb-bad); border-color: color-mix(in srgb, var(--kb-bad) 45%, transparent); }
 .dz-note button { border: 0; background: transparent; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 6px; }
 
 .dz-busy-bar {
-  position: absolute; left: var(--dz-cx); top: 16px; transform: translateX(-50%); padding: 7px 13px; border-radius: 10px;
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); padding: 7px 13px; border-radius: 10px; overflow: hidden; white-space: nowrap;
   background: var(--kb-surface); color: var(--kb-ink); font: 600 13px/1 var(--font); box-shadow: var(--kb-shadow); border: 1px solid var(--kb-line-hi);
 }
-.dz-hint-chip {
-  position: absolute; left: var(--dz-cx); top: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 13px; border-radius: 10px;
-  background: var(--kb-surface); color: var(--kb-ink); font: 600 13px/1.2 var(--font); box-shadow: var(--kb-shadow); border: 1px solid var(--kb-line-hi); z-index: 2;
-  max-width: calc(100% - var(--dz-inset-l, 0px) - var(--dz-inset-r, 0px) - 120px);
-}
-.dz-hint-chip button { height: 24px; padding: 0 10px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); background: transparent; color: var(--kb-ink-2); font: 700 12.5px/1 var(--font); cursor: pointer; }
+.dz-busy-bar b { display: inline-block; min-width: 2.7em; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--kb-ink-2); }
+/* how far it is, along the bottom edge */
+.dz-busy-bar i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--kb-accent); transform-origin: 0 50%; transition: transform .2s linear; }
 /* trace by hand: the strip over the canvas (what to do next, the kind of the next points, and the keys as buttons) */
 .dz-tracebar {
-  position: absolute; left: var(--dz-cx); top: 16px; transform: translateX(-50%); z-index: 2; width: max-content; max-width: calc(100% - var(--dz-inset-l, 0px) - var(--dz-inset-r, 0px) - 120px);
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 2; width: max-content; max-width: calc(100% - 120px);
   display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px 12px; padding: 5px 6px 5px 13px; border-radius: 10px;
   background: var(--kb-surface); color: var(--kb-ink); box-shadow: var(--kb-shadow); border: 1px solid var(--kb-line-hi);
 }
@@ -200,6 +139,8 @@
 .dz-tracebar .dz-tool--text { height: 28px; border-color: var(--kb-line-hi); }
 .dz-tracebar .dz-tool--text.is-on { border-color: var(--dz-pine); }
 .dz-tracebar .dz-seg button { height: 24px; }
+.dz-tracebar .dz-pickbar-reach { display: flex; align-items: center; gap: 8px; pointer-events: auto; font: 500 12.5px/1 var(--font); white-space: nowrap; }
+.dz-tracebar .dz-pickbar-reach > :last-child { width: 130px; }
 /* the "Reading the picture" bar goes to the bottom (above any message) while the strip is on top, so they never sit on each other */
 .dz-canvas-wrap.is-tracing .dz-busy-bar { top: auto; bottom: 60px; }
 
@@ -215,9 +156,8 @@
 .dz-tool:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
 .dz-tool--text { padding: 0 10px; }
 
-/* flex + `margin: auto` centres the card when there is room and lets it scroll from its top when there is not (a centred grid would cut its top off).
-   It is centred in the room between the panels. */
-.dz-empty-stage { position: absolute; inset: 0; display: flex; padding: 16px calc(var(--dz-inset-r, 0px) + 16px) 16px calc(var(--dz-inset-l, 0px) + 16px); overflow-y: auto; pointer-events: none; transition: opacity 0.12s; }
+/* flex + `margin: auto` centres the card when there is room and lets it scroll from its top when there is not (a centred grid would cut its top off). */
+.dz-empty-stage { position: absolute; inset: 0; display: flex; padding: 16px; overflow-y: auto; pointer-events: none; transition: opacity 0.12s; }
 /* While a file is dragged over the empty canvas the "Start with a picture" card steps back, so "Drop to open" is not printed over its text. */
 .dz-page.is-drop .dz-empty-stage { opacity: 0.1; }
 .dz-card-empty {
@@ -227,29 +167,8 @@
 .dz-card-empty h2 { margin: 10px 0 4px; font: 600 28px/1.1 var(--font); letter-spacing: 0; color: var(--kb-ink); }
 .dz-card-empty p { margin: 0 0 12px; font-size: 14px; color: var(--kb-ink-2); line-height: 1.4; }
 .dz-card-empty .dz-hint { margin: 12px 0 0; }
-.dz-card-chip { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: var(--kb-chip); color: var(--kb-accent); }
 
-/* ── the player: a small dock at the bottom, only while the stitches are on show ── */
-
-.dz-sim {
-  position: absolute; z-index: 10; left: max(var(--dz-inset-l, 0px), 292px); right: var(--dz-inset-r, 0px); bottom: var(--dz-gap);
-  display: flex; justify-content: center; padding: 0 var(--dz-gap); pointer-events: none;
-}
-.dz-sim-in {
-  pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; max-width: 100%; padding: 6px 14px 6px 8px;
-  background: var(--dz-bone); border: 1px solid var(--dz-edge); color: var(--kb-ink-2); border-radius: 14px; box-shadow: var(--dz-card-shadow); font-size: 12.5px;
-}
-.dz-sim-in input[type="range"] { flex: 1 1 140px; min-width: 100px; width: 160px; height: 18px; margin: 0; background: transparent; cursor: pointer; accent-color: var(--kb-accent); -webkit-appearance: none; appearance: none; --p: 100%; }
-.dz-sim-in input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--kb-accent) var(--p), var(--kb-line-hi) var(--p)); }
-.dz-sim-in input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 13px; height: 13px; margin-top: -4.5px; border: 0; border-radius: 50%; background: var(--kb-accent); }
-.dz-sim-in input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--kb-line-hi); }
-.dz-sim-in input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--kb-accent); }
-.dz-sim-in input[type="range"]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: var(--kb-accent); }
-.dz-sim-in input[type="range"]:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 3px; border-radius: 4px; }
-.dz-sim-in output { font-variant-numeric: tabular-nums; min-width: 96px; text-align: right; color: var(--kb-ink); }
-.dz-speed { display: inline-flex; align-items: center; gap: 6px; }
-
-/* ── the objects pane (inside its card) ───────────────────────── */
+/* ── the sewing order ─────────────────────────────────────────── */
 
 .dz-objects { --dz-row-h: 30px; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 8px; }
 @media (pointer: coarse) { .dz-objects { --dz-row-h: 40px; } }
@@ -290,10 +209,16 @@
 .dz-group + .dz-group { padding-top: 13px; border-top: 1px solid var(--kb-line); }
 
 .dz-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 3px 8px; }
-.dz-row--wide { grid-template-columns: minmax(0, 1fr); }
+.dz-row--wide, .dz-row--stack { grid-template-columns: minmax(0, 1fr); }
+.dz-row--stack { gap: 5px; }
+.dz-row--set { grid-template-columns: minmax(0, 1fr) 92px; }
 .dz-row-l { font: 600 12.5px/1.2 var(--font); color: var(--kb-ink-2); }
 .dz-row-c { min-width: 0; }
 .dz-hint { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.35; color: var(--kb-ink-3); }
+.dz-advice { margin: 0; padding: 8px 10px; border-radius: var(--dz-r); background: var(--kb-well); display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.35; }
+.dz-advice > div { display: grid; grid-template-columns: 58px 1fr; gap: 8px; }
+.dz-advice dt { color: var(--kb-ink-3); }
+.dz-advice dd { margin: 0; color: var(--kb-ink-2); }
 .dz-warn { margin: 0; padding: 8px 10px; border-radius: var(--dz-r); font-size: 12.5px; line-height: 1.35; color: var(--kb-warn); background: var(--kb-warn-bg); }
 .dz-warn p { margin: 0 0 7px; }
 .dz-warn .kb-btn { height: 28px; }
@@ -365,9 +290,8 @@
 .dz-seg button:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
 .dz-seg--wrap { display: flex; flex-wrap: wrap; }
 .dz-seg--wrap button { flex: 1 1 auto; }
-/* the three steps: a pill with a pine knob, like the Atelier's front / back switch */
-.dz-seg--step { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; width: 100%; padding: 3px; border-radius: 999px; background: var(--kb-well); border-color: var(--dz-edge); }
-.dz-seg--step button { height: 28px; padding: 0 6px; border-radius: 999px; font: 400 10px/1 var(--font); letter-spacing: .18em; text-transform: uppercase; }
+.dz-seg--tight { display: flex; width: 100%; box-sizing: border-box; }
+.dz-seg--tight button { flex: 1 1 auto; padding: 0 5px; }
 
 .dz-toggle { position: relative; display: inline-flex; align-items: center; gap: 8px; font: 400 13.5px/1.3 var(--font); color: var(--kb-ink-2); cursor: pointer; }
 /* The real checkbox is invisible, and `position: absolute`: it must sit inside its own label. Left to the nearest positioned ancestor (the
@@ -385,6 +309,32 @@
 .dz-color:focus-visible { outline: none; border-color: var(--dz-pine); box-shadow: 0 0 0 3px var(--kb-chip); }
 .dz-color-sw { flex: none; width: 22px; height: 22px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); }
 .dz-color-hex { font-variant-numeric: tabular-nums; text-transform: uppercase; color: var(--kb-ink-2); }
+
+/* choosing a stitch by its picture: the button in the panel, and the gallery it opens */
+.dz-stitch { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); background: var(--dz-paper); color: var(--kb-ink); text-align: left; cursor: pointer; }
+.dz-stitch:hover { border-color: var(--kb-ink-3); }
+.dz-stitch:focus-visible { outline: none; border-color: var(--dz-pine); box-shadow: 0 0 0 3px var(--kb-chip); }
+.dz-stitch-t { display: grid; gap: 3px; min-width: 0; justify-items: start; text-align: left; }
+.dz-stitch-t b { font: 700 13px/1.15 var(--font); }
+.dz-stitch .dz-stitch-t small { text-align: left; font: 400 11.5px/1.3 var(--font); color: var(--kb-ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dz-sample { display: block; width: 100%; aspect-ratio: 3 / 2; }
+.dz-sample--none { border-radius: 6px; background: linear-gradient(to top right, transparent calc(50% - .7px), var(--kb-line-hi) calc(50% - .7px), var(--kb-line-hi) calc(50% + .7px), transparent calc(50% + .7px)); }
+.dz-gallery section + section { margin-top: 12px; }
+.dz-picks { display: grid; gap: 6px; }
+.dz-pick { display: grid; gap: 4px; align-content: start; justify-items: center; padding: 6px 4px 7px; border-radius: var(--dz-r); border: 1px solid transparent; background: transparent; color: var(--kb-ink-2); cursor: pointer; }
+.dz-pick span:last-child { font: 600 11.5px/1.2 var(--font); text-align: center; }
+.dz-pick:hover { background: var(--kb-well); color: var(--kb-ink); }
+.dz-pick.is-on { background: var(--kb-chip); border-color: var(--kb-accent); color: var(--kb-accent); }
+.dz-pick:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
+
+/* the picture itself, sewn small in every photo style */
+.dz-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.dz-looks .dz-pick { padding: 5px 5px 7px; border-color: var(--kb-line-hi); }
+.dz-looks .dz-pick.is-on { border-color: var(--kb-accent); }
+.dz-looks .dz-pick:disabled { opacity: .5; cursor: default; }
+.dz-look { display: block; width: 100%; height: 92px; object-fit: contain; border-radius: 5px; }
+.dz-look--none { background: var(--kb-well); }
+.dz-inks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 
 /* the colour chart pop-up and the right-click menu live in <body> (see the token block at the top) */
 .dz-pop {
@@ -440,7 +390,25 @@
 .dz-pal li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 38px auto; align-items: center; gap: 8px; min-height: 30px; }
 .dz-threads li { display: grid; grid-template-columns: 18px 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; }
 .dz-pal li.is-bg { opacity: .6; }
+.dz-pal--ways li { grid-template: auto auto / 16px minmax(0, 1fr) auto auto; row-gap: 0; padding: 3px 0; }
+.dz-pal--ways li > * { grid-row: 1 / 3; }
+.dz-pal--ways li > .dz-pal-n { grid-area: 1 / 2; padding: 0; }
+.dz-pal--ways li > .dz-pal-p { grid-area: 2 / 2; text-align: left; font-size: 11.5px; color: var(--kb-ink-3); }
+.dz-pal.is-joining li:not(.is-bg) { cursor: pointer; }
+.dz-pal.is-joining li.is-from { background: var(--kb-accent-soft, rgba(31, 110, 76, .12)); border-radius: 6px; }
+.dz-seg--mini { padding: 1px; gap: 0; }
+.dz-seg--mini button { min-height: 24px; padding: 2px 7px; font-size: 12px; }
+.dz-joins { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.dz-joins li { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: center; gap: 6px; font: 500 12.5px/1.3 var(--font); color: var(--kb-ink-2); }
+.dz-joins-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz-link { min-height: 24px; padding: 2px 4px; border: 0; background: none; font: 600 12.5px/1.2 var(--font); color: var(--kb-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.dz-link:disabled { opacity: .5; cursor: default; }
+.dz-lightlook { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 8px; border-radius: 8px; border: 1px solid var(--kb-line); }
 .dz-pal-n { display: flex; flex-direction: column; min-width: 0; font: 500 13.5px/1.2 var(--font); color: var(--kb-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.dz-pal-n { display: block; padding: 5px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+button.dz-pal-n:hover:not(:disabled) { color: var(--kb-accent); text-decoration: underline; text-underline-offset: 3px; }
+button.dz-pal-n:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; border-radius: 4px; }
+button.dz-pal-n:disabled { cursor: default; }
 .dz-pal-n small { font: 500 11px/1.2 var(--font); color: var(--kb-ink-3); text-transform: uppercase; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
 .dz-pal-p { font: 500 12.5px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--kb-ink-2); text-align: right; }
 
@@ -466,33 +434,22 @@
 @media (prefers-reduced-motion: reduce) { .dz-swatch:hover { transform: none; } .dz-menu { animation: none; } }
 @media (pointer: coarse) {
   .dz-text, .dz-num input, .dz-textarea, .dz-page .ksel--field { font-size: 16px; }   /* 16px: iOS does not zoom the page when a field is focused */
-  .dz-rail-btn { width: 40px; height: 40px; }
   .dz-chip-btn { min-width: 36px; height: 36px; }
   .dz-tool { min-width: 38px; height: 38px; }
   .dz-orow { grid-template-columns: 18px minmax(0, 1fr) 36px 36px; }
   .dz-oicon { width: 36px; height: 36px; }
   .kb-btn, .dz-actions .kb-btn, .dz-obar .kb-btn, .dz-warn .kb-btn, .dz-fit .kb-btn, .dz-card-empty .dz-actions .kb-btn { height: 40px; }
   .dz-seg button { height: 34px; }
-  .dz-seg--step button { height: 36px; }
   .dz-tracebar .dz-tool--text { height: 36px; }
   .dz-tracebar .dz-seg button { height: 32px; }
   .dz-toggle-box { width: 22px; height: 22px; }
 }
 
-/* ── the help: a "?" button in the corner of the canvas, and a card with a video of every feature ── */
-
-.dz-help-btn {
-  position: absolute; z-index: 10; top: var(--dz-gap); right: calc(var(--dz-inset-r, 0px) + 12px); display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: 1px solid var(--dz-edge); border-radius: 999px; color: var(--kb-ink-2); cursor: pointer; box-shadow: var(--kb-shadow);
-  background: color-mix(in srgb, var(--dz-bone) 92%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background-color .15s, color .15s;
-}
-.dz-help-btn:hover { background: var(--dz-bone); color: var(--kb-ink); }
-.dz-help-btn.is-on { background: var(--kb-chip); border-color: var(--kb-line-hi); color: var(--kb-accent); }
-.dz-help-btn:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 2px; }
+/* ── the help: a card with every feature in a few words ────────── */
 
 .dz-help {
-  position: absolute; z-index: 30; left: calc(var(--dz-inset-l, 0px) + (100% - var(--dz-inset-l, 0px) - var(--dz-inset-r, 0px)) / 2); top: 50%; transform: translate(-50%, -50%);
-  width: min(860px, calc(100% - var(--dz-inset-l, 0px) - var(--dz-inset-r, 0px) - 32px)); max-height: calc(100% - 40px); display: flex; flex-direction: column;
+  position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(860px, calc(100% - 32px)); max-height: calc(100% - 40px); display: flex; flex-direction: column;
   background: var(--dz-bone); border: 1px solid var(--dz-edge); border-radius: 12px; box-shadow: var(--dz-card-shadow); overflow: hidden;
 }
 .dz-help-hd { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--dz-edge); }
@@ -537,7 +494,7 @@
 .dz-tour-dots i.is-on { background: var(--dz-pine); }
 @media (prefers-reduced-motion: reduce) { .dz-tour-hole, .dz-tour-card { transition: none; } }
 
-/* a narrower window: the help's list becomes a row of chips above the video */
+/* a narrower window: the help's list becomes a row of chips above the words */
 @media (max-width: 1100px) {
   .dz-help-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .dz-help-list { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--dz-edge); }
@@ -546,48 +503,185 @@
   .dz-help-item { width: auto; flex: none; white-space: nowrap; }
 }
 
-/* ── a smaller screen: a narrower panel, and the Objects list starts closed (DigitizerEditor.jsx) ── */
-@media (max-width: 1100px) {
-  .dz-page { --dz-right-w: 272px; }
-  .dz-objects-card { width: 190px; }
-}
-
-/* ── a short window (a small laptop, or the browser zoomed in): the rail's buttons are a little smaller, so all of it still shows ──
-   (Not for a touch screen, whose buttons stay big enough to hit.) */
-@media (min-width: 769px) and (max-height: 640px) and (pointer: fine) {
-  .dz-rail { padding: 5px; }
-  .dz-rail-btn { width: 28px; height: 28px; }
-  .dz-rail-sep { margin: 3px 0; }
-  .dz-left { bottom: 56px; }
-}
-
-/* ── a phone: nothing floats ──────────────────────────────────────
-   The page is as tall as it needs to be and scrolls: the rail, then the canvas, then the player and view chip, the panel and the
-   Objects list, one under the other. (`display: contents` on the left column lets its two children take their own place in the order.)
+/* ── a phone ──────────────────────────────────────────────────────
+   The page is as tall as it needs to be and scrolls: its parts stand one under the other (bench.css).
    After the rules they override, on purpose: equal weight, the later one wins. */
 @media (max-width: 768px) {
-  .kb.dz-page { display: flex; flex-direction: column; gap: 0; height: auto; min-height: 0; overflow: visible; padding: 0 0 24px; }
-  .dz-canvas-wrap { position: relative; inset: auto; order: 1; flex: none; height: min(68dvh, 520px); min-height: 340px; }
-  .dz-left { position: static; display: contents; }
-  .dz-rail { order: 0; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; max-height: none; overflow: visible; margin: 10px 12px; padding: 5px; border-radius: 14px; }
-  .dz-rail-sep { display: none; }   /* the buttons wrap onto two rows: a divider could end up dangling at the end of one */
-  .dz-chip { position: static; order: 2; align-self: center; margin: 10px 12px 0; }
-  .dz-sim { position: static; order: 2; padding: 10px 12px 0; }
-  .dz-sim-in { width: 100%; }
-  .dz-right { position: static; order: 3; width: auto; max-height: none; margin: 12px 12px 0; }
-  .dz-objects-card { order: 4; width: auto; max-height: none; margin: 12px 12px 0; }
+  .kmain:has(.dz-page) { overflow: clip; } /* (not a scroller of its own, or the row of tabs would not stay in sight under the top bar) */
+  .kb.dz-page { display: flex; flex-direction: column; gap: 0; height: auto; min-height: 0; overflow: visible; }
   .dz-panel { flex: none; overflow: visible; }
   .dz-objects { flex: none; }
   .dz-olist { flex: none; max-height: 280px; }
-  .dz-note, .dz-hint-chip, .dz-busy-bar, .dz-tracebar { left: 50%; }
-  .dz-note, .dz-hint-chip, .dz-tracebar { max-width: calc(100% - 24px); }
-  .dz-page.has-player .dz-note { bottom: 16px; }
+  .dz-tracebar { max-width: calc(100% - 24px); }
   .dz-cursor { right: 10px; }
   .dz-canvas-wrap.is-tracing .dz-busy-bar { bottom: 12px; }
   /* a phone has little canvas to spare: the buttons say it all, the sentence stays for screen readers only */
   .dz-tracebar { padding: 5px 6px; gap: 4px; }
   .dz-tracebar-msg { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .dz-skeleton { height: 420px; }
   .dz-help { position: fixed; z-index: 1400; left: 8px; right: 8px; bottom: 8px; top: auto; transform: none; width: auto; max-height: 82dvh; }
-  .dz-help-btn { right: 12px; }
 }
+
+/* The shapes of a text: a small picture each. */
+.dz-textshapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; }
+.dz-textshapes button { display: grid; place-items: center; height: 38px; padding: 0; border: 1px solid var(--kb-line-hi); border-radius: var(--dz-r); background: transparent; color: var(--kb-ink-2); cursor: pointer; }
+.dz-textshapes button:hover { color: var(--kb-ink); border-color: var(--kb-ink-3); }
+.dz-textshapes button.is-on { color: var(--kb-accent, #1f6f4a); border-color: currentColor; background: color-mix(in srgb, currentColor 10%, transparent); }
+.dz-textshapes button:focus-visible { outline: 2px solid var(--kb-accent, #1f6f4a); outline-offset: 1px; }
+.dz-textshapes svg { max-width: 100%; }
+
+/* What the person at the machine does before a thread is sewn. */
+.dz-stop { grid-column: 1 / -1; margin: 6px 0 2px; padding: 6px 8px; border-radius: var(--dz-r); background: color-mix(in srgb, #d9a441 18%, transparent); font-size: 12.5px; line-height: 1.35; }
+
+/* The nine places of an ornament round the design. */
+.dz-places { display: grid; grid-template-columns: repeat(3, 34px); gap: 5px; }
+.dz-places button { height: 26px; padding: 0; border: 1px solid var(--kb-line-hi); border-radius: var(--dz-r); background: transparent; }
+.dz-places button:hover { border-color: var(--kb-ink-3); }
+.dz-places button.is-on { border-color: var(--kb-accent, #1f6f4a); background: var(--kb-accent, #1f6f4a); }
+.dz-places button:focus-visible { outline: 2px solid var(--kb-accent, #1f6f4a); outline-offset: 1px; }
+
+/* ── patterns and small drawings ─────────────────────────────────── */
+
+.dz-artbar { position: sticky; top: -10px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -10px -10px 6px; padding: 10px; background: var(--kb-surface); border-bottom: 1px solid var(--kb-line); }
+.dz-artbar input[type="search"], .dzb-find { flex: 1 1 120px; min-width: 0; height: 30px; padding: 0 10px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); background: var(--dz-paper); color: var(--kb-ink); font: 400 13px/1 var(--font); }
+.dz-artbar input:focus-visible, .dzb-find:focus-visible { outline: none; border-color: var(--kb-accent); box-shadow: 0 0 0 3px var(--kb-chip); }
+.dz-artbar .kb-btn { flex: none; }
+.dz-artbar .dz-hint { flex-basis: 100%; margin: 0; }
+.dz-gallery section { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+.dz-stitch.is-small { grid-template-columns: 1fr; width: 58px; padding: 2px 4px; }
+.dz-stampbar .dz-tracebar-ctl { flex-wrap: wrap; justify-content: center; }
+.dz-stampbar .dz-num { width: 84px; }
+.dz-stampbar .dz-seg { flex: none; width: auto; }
+.dz-stampbar .dz-seg button { padding-inline: 10px; white-space: nowrap; }
+.dzm .dz-seg--mirror { display: grid; grid-template-columns: repeat(6, 1fr); }
+.dzm .dz-seg--mirror button { grid-column: span 3; padding-inline: 2px; }
+.dzm .dz-seg--mirror button:nth-child(n+5) { grid-column: span 2; }
+
+/* ── the pattern maker ───────────────────────────────────────────── */
+
+.dzm-back { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 16px; background: rgba(8, 20, 14, .46); animation: dzm-in .16s ease-out both; }
+@keyframes dzm-in { from { opacity: 0; } }
+.dzm {
+  display: grid; width: min(1120px, 100%); height: min(720px, 100%); min-height: 0; overflow: hidden; border-radius: 14px; border: 1px solid var(--kb-line-hi); background: var(--kb-surface); color: var(--kb-ink);
+  box-shadow: var(--kb-shadow-hi); font: 400 13.5px/1.35 var(--font); outline: none;
+  grid-template: "hd hd hd hd" auto "tools mid set views" minmax(0, 1fr) "ft ft ft ft" auto / auto minmax(0, 1fr) 232px 208px;
+}
+.dzm .kb-btn:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 2px; }
+.dzm .kb-btn:disabled { opacity: .45; cursor: default; }
+.dzm-hd { grid-area: hd; display: flex; align-items: baseline; gap: 12px; padding: 14px 14px 12px 18px; border-bottom: 1px solid var(--kb-line); }
+.dzm-hd h2 { margin: 0; font: 700 17px/1.2 var(--font); }
+.dzm-hd p { margin: 0; color: var(--kb-ink-3); }
+.dzm-hd .dz-card-x { margin-left: auto; align-self: center; }
+.dzm-tools { grid-area: tools; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow-y: auto; border-right: 1px solid var(--kb-line); }
+.dzm-tools > i { flex: none; height: 1px; margin: 6px 4px; background: var(--kb-line-hi); }
+.dzm-tool { display: grid; justify-items: center; gap: 3px; width: 60px; padding: 6px 2px 5px; border: 0; border-radius: var(--dz-r); background: transparent; color: var(--kb-ink-2); font: 600 11px/1.1 var(--font); cursor: pointer; }
+.dzm-tool:hover:not(:disabled) { background: var(--kb-well); color: var(--kb-ink); }
+.dzm-tool.is-on { background: var(--kb-chip); color: var(--kb-accent); }
+.dzm-tool:disabled { opacity: .35; cursor: default; }
+.dzm-tool:focus-visible, .dzm-view:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
+.dzm-mid { grid-area: mid; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; background: var(--kb-well); }
+.dzm-board { display: block; width: 100%; height: 100%; min-height: 0; touch-action: none; cursor: crosshair; user-select: none; }
+.dzm-board.is-move { cursor: default; }
+.dzm-board.is-rub { cursor: cell; }
+.dzm-board path, .dzm-board rect { fill: none; }
+.dzm-board .dzm-tile { fill: var(--kb-surface); }
+.dzm-grid { stroke: var(--kb-line-hi); }
+.dzm-edge { stroke: var(--kb-accent); }
+.dzm-near path { stroke: var(--kb-ink-3); opacity: .38; stroke-linecap: round; stroke-linejoin: round; }
+.dzm-ink { stroke: var(--kb-ink); stroke-linecap: round; stroke-linejoin: round; }
+.dzm-sel { stroke: var(--kb-accent); stroke-linecap: round; stroke-linejoin: round; }
+.dzm-box > * { stroke: var(--kb-accent); }
+.dzm-board .dzm-box .dzm-grip, .dzm-board .dzm-box circle { fill: var(--kb-surface); }
+.dzm-say { margin: 0; padding: 8px 14px; min-height: 35px; text-align: center; color: var(--kb-ink-2); background: var(--kb-surface); border-top: 1px solid var(--kb-line); }
+.dzm-say.is-warn { color: var(--kb-bad); font-weight: 600; }
+.dzm-set { grid-area: set; display: flex; flex-direction: column; gap: 14px; padding: 14px; overflow-y: auto; border-left: 1px solid var(--kb-line); }
+.dzm-start { display: grid; gap: 6px; }
+.dzm-views { grid-area: views; display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 14px 0; overflow-y: auto; }
+.dzm-view { display: grid; gap: 5px; padding: 5px 5px 7px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); background: transparent; color: var(--kb-ink-2); cursor: pointer; text-align: center; }
+.dzm-view b { font: 600 12px/1.2 var(--font); }
+.dzm-view:hover { color: var(--kb-ink); border-color: var(--kb-ink-3); }
+.dzm-view.is-on { background: var(--kb-chip); border-color: var(--kb-accent); color: var(--kb-accent); }
+.dzm-cloth { display: grid; place-items: center; aspect-ratio: 36 / 22; border-radius: 5px; background: var(--cloth, #f4f1ea); overflow: hidden; }
+.dzm-sewn { display: block; width: 100%; height: 100%; object-fit: contain; }
+.dzm-wait { color: #6b746f; font: 400 12px/1.2 var(--font); }
+.dzm-ft { grid-area: ft; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 14px 12px 18px; border-top: 1px solid var(--kb-line); }
+.dzm-ft > p { margin: 0 auto 0 0; font-weight: 600; }
+.dzm-name { display: flex; align-items: center; gap: 8px; margin-right: auto; min-width: 0; }
+.dzm-name input { width: 220px; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); background: var(--dz-paper); color: var(--kb-ink); font: 400 14px/1 var(--font); }
+.dzm-name input:focus-visible { outline: none; border-color: var(--kb-accent); box-shadow: 0 0 0 3px var(--kb-chip); }
+@media (max-width: 1020px) {
+  .dzm { grid-template: "hd hd hd" auto "tools mid set" minmax(0, 1fr) "views views views" auto "ft ft ft" auto / auto minmax(0, 1fr) 220px; }
+  .dzm-views { flex-direction: row; padding: 8px 14px; border-top: 1px solid var(--kb-line); }
+  .dzm-view { flex: 1 1 0; min-width: 0; }
+  .dzm-cloth { aspect-ratio: auto; height: 84px; }
+}
+@media (max-width: 700px) {
+  .dzm-back { padding: 0; }
+  .dzm { width: 100%; height: 100%; border: 0; border-radius: 0; overflow-y: auto; grid-template: "hd" auto "tools" auto "mid" auto "views" auto "set" auto "ft" auto / minmax(0, 1fr); }
+  .dzm-hd p { display: none; }
+  .dzm-tools { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--kb-line); }
+  .dzm-tool { flex: none; }
+  .dzm-tools > i { width: 1px; height: auto; margin: 4px 6px; }
+  .dzm-board { height: auto; aspect-ratio: 1; }
+  .dzm-views { display: grid; grid-template-columns: 1fr 1fr; }
+  .dzm-cloth { height: 110px; }
+  .dzm-set { border-left: 0; overflow: visible; }
+  .dzm-ft { position: sticky; bottom: 0; flex-wrap: wrap; background: var(--kb-surface); }
+  .dzm-name { flex-basis: 100%; }
+  .dzm-name input { flex: 1; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .dzm-back { animation: none; } }
+
+.dz-more { justify-self: start; align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--kb-accent); font: 600 12.5px/1.3 var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.dz-more:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 2px; border-radius: 4px; }
+.dz-layer { display: grid; gap: 8px; padding-left: 10px; border-left: 2px solid var(--kb-line-hi); }
+.dz-menu button:disabled { opacity: .5; cursor: default; }
+
+/* ── small windows: a list of names, shapes kept as letters ──────── */
+
+.dzm.dzd { width: min(680px, 100%); height: auto; max-height: min(640px, 100%); grid-template: "hd" auto "main" minmax(0, 1fr) "ft" auto / minmax(0, 1fr); }
+.dzd-main { grid-area: main; min-height: 0; overflow-y: auto; padding: 16px 18px; display: grid; gap: 14px; align-content: start; }
+.dzd-two { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 20px; }
+.dzd-list { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; min-width: 0; }
+.dzd-list > span, .dzd-all > span { font-weight: 600; }
+.dzd-list small { color: var(--kb-ink-3); font-size: 12.5px; }
+.dzd-list textarea, .dzd-all input, .dzd-pieces input, .dzd-set input.dzd-text {
+  min-width: 0; width: 100%; box-sizing: border-box; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); background: var(--dz-paper); color: var(--kb-ink); font: 400 14px/1.45 var(--font);
+}
+.dzd-list textarea { min-height: 250px; padding: 9px 11px; resize: vertical; }
+.dzd-all input, .dzd-set input.dzd-text { height: 34px; padding: 0 10px; }
+.dzd-list textarea:focus-visible, .dzd-all input:focus-visible, .dzd-pieces input:focus-visible, .dzd-set input.dzd-text:focus-visible { outline: none; border-color: var(--kb-accent); box-shadow: 0 0 0 3px var(--kb-chip); }
+.dzd-set { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.dzd-set .dz-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; box-sizing: border-box; }
+.dzd-set .dz-seg button { padding: 0 4px; }
+.dzd-notes { display: grid; gap: 5px; padding: 10px 12px; border-radius: var(--dz-r); background: var(--kb-chip); }
+.dzd-notes p { margin: 0; overflow-wrap: anywhere; }
+.dzd-notes .is-warn { color: var(--kb-bad); font-weight: 600; }
+.dzd-all { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.dzd-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dzd-pieces li { display: grid; gap: 5px; padding: 6px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); }
+.dzd-pieces li.is-twice { border-color: var(--kb-bad); }
+.dzd-pieces svg { display: block; width: 100%; height: 52px; }
+.dzd-pieces svg path { fill: var(--kb-ink); }
+.dzd-pieces input { height: 30px; padding: 0 4px; text-align: center; font-weight: 700; }
+.dzd-pieces small { color: var(--kb-bad); text-align: center; font-size: 11.5px; }
+@media (max-width: 700px) {
+  .dzm.dzd { width: 100%; height: 100%; max-height: none; }
+  .dzd-two { grid-template-columns: minmax(0, 1fr); }
+  .dzd-list textarea { min-height: 150px; }
+}
+.dz-letter { display: grid; gap: 8px; padding: 10px; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); }
+
+/* ── the colours of the whole design ─────────────────────────────── */
+
+.dz-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.dz-way { display: grid; gap: 4px; padding: 5px 5px 6px; min-width: 0; border-radius: var(--dz-r); border: 1px solid var(--kb-line-hi); background: transparent; color: var(--kb-ink-2); cursor: pointer; }
+.dz-way > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/1.25 var(--font); }
+.dz-way:hover { border-color: var(--kb-ink-3); color: var(--kb-ink); }
+.dz-way.is-on { border-color: var(--kb-accent); background: var(--kb-chip); color: var(--kb-accent); }
+.dz-way:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; }
+.dz-way-pic { display: block; width: 100%; height: 64px; border-radius: 5px; }
+.dz-used { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dz-used li { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 10px; }
+.dz-used li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--kb-ink-2); font-size: 13px; }
+.dz-find { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.dz-keep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }

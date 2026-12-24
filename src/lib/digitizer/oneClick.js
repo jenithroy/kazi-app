@@ -201,7 +201,7 @@ export async function digitizeLogo(source, o = {}) {
     if (!vector && smallSide < SMALL_PICTURE_PX) { reasons.push("small"); notes.push(`This picture is small (${pic.width} × ${pic.height} px). Sending a larger one will sew better.`); }
     if (summary.stitches < FEW_STITCHES) { reasons.push("few"); notes.push("Only a few stitches came out of this picture, so most of it was too fine or too faint to sew. A larger, bolder version will sew better."); }
     if (kind === "photo") { reasons.push("photo"); notes.push("This looks like a photograph, not a logo. A photograph turns into a poster-like patch of stitching; a flat-colour logo sews much better."); }
-    const warn = (gen.warnings || []).filter(Boolean);
+    const warn = (gen.warnings || []).filter((w) => w && !w.quiet); // (a quiet one is only for the digitizer's own page)
     return {
       empty: false, kind, quality: reasons.length ? "low" : "good", qualityReason: reasons[0] || null, notes,
       design, stitches: centred, summary, colours: colourList(summary),

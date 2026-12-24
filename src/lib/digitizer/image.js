@@ -32,7 +32,7 @@ export async function loadPicture(file, maxSide = 3200) {
     canvas.height = h;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, w, h);
-    return { canvas, width: w, height: h, name: file.name.replace(/\.[^.]+$/, "") };
+    return { canvas, width: w, height: h, name: file.name.replace(/\.[^.]+$/, ""), ...(isSvg ? { svg: await file.text() } : {}) }; // (a drawing also has outlines of its own: svgShapes.js)
   } finally {
     URL.revokeObjectURL(url);
   }

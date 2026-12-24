@@ -4,12 +4,13 @@
  * shapes in those threads alone (each colour of it goes to the nearest of them: lib/digitizer/convert.js, threadPicker); with none added it
  * keeps the colours it has. The list is remembered on this computer (useDigitizer.js), so it is not typed in again every visit.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Plus, X } from "./icons";
 import { Group, Toggle, popoverKeys } from "./Controls";
 import { useAnchoredPopover } from "../../hooks/useAnchoredPopover";
-import { THREADS, threadName, hexToRgb } from "../../lib/embroidery/thread/chart";
+import { hexToRgb } from "../../lib/embroidery/thread/chart";
+import { allCharts, nameOf, threadsNow, watchCharts } from "../../lib/digitizer/threadCharts";
 
 const isHex = (h) => /^#[0-9a-f]{6}$/i.test(h);
 /** A mark on a swatch is white on a dark colour and near-black on a light one. */
@@ -20,7 +21,9 @@ export default function ThreadsGroup({ api }) {
   const threads = settings.threads || [];
   const use = settings.useThreads !== false;
   const [open, setOpen] = useState(false);
-  const [hex, setHex] = useState("#2f6fb0");
+  const [hex, setHex] = useState("#2f6fb0"), [find, setFind] = useState("");
+  useSyncExternalStore(watchCharts, allCharts, allCharts); // (a chart of one's own: other threads to pick from)
+  const chart = threadsNow(), words = find.trim().toLowerCase(), listed = (words ? chart.filter((t) => t.name.toLowerCase().includes(words)) : chart).slice(0, 600);
   const trigger = useRef(null);
   const pop = useRef(null);
   const { pos } = useAnchoredPopover({ open, triggerRef: trigger, popRef: pop, onDismiss: () => setOpen(false), estimate: 440, exactWidth: 276, maxHeight: 480 });
@@ -41,7 +44,7 @@ export default function ThreadsGroup({ api }) {
     <Group title="My threads" data-tour="threads" action={threads.length ? <span className="dz-busy">{threads.length}</span> : null}>
       <div className="dz-threadlist" role="group" aria-label="The threads I have">
         {threads.map((h) => (
-          <button key={h} type="button" className="dz-thread" style={{ background: h, color: markOn(h) }} title={`${threadName(h)} ${h.toUpperCase()}: press to take it away`} aria-label={`Take away ${threadName(h)}`} onClick={() => take(h)}>
+          <button key={h} type="button" className="dz-thread" style={{ background: h, color: markOn(h) }} title={`${nameOf(h)} ${h.toUpperCase()}: press to take it away`} aria-label={`Take away ${nameOf(h)}`} onClick={() => take(h)}>
             <X size={11} weight="bold" aria-hidden="true" />
           </button>
         ))}
@@ -60,11 +63,12 @@ export default function ThreadsGroup({ api }) {
       {shown && createPortal(
         <div ref={pop} className="dz-pop dz-chart" role="dialog" aria-label="Add the threads I have" onKeyDown={popoverKeys(pop, close)} style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: pos.width, maxHeight: pos.maxH }}>
           <p className="dz-pop-h">Press the threads you have</p>
+          {chart.length > 80 && <input className="dz-text dz-find" type="search" value={find} placeholder="Number or name" aria-label="Find a thread" onChange={(e) => setFind(e.target.value)} />}
           <div className="dz-swatches">
-            {THREADS.map((t) => {
+            {listed.map((t) => {
               const on = threads.includes(t.hex);
               return (
-                <button key={t.hex} type="button" className={`dz-swatch dz-swatch--pick${on ? " is-on" : ""}`} style={{ background: t.hex, color: markOn(t.hex) }} title={t.name} aria-label={t.name} aria-pressed={on} onClick={() => pick(t.hex)} />
+                <button key={`${t.name}${t.hex}`} type="button" className={`dz-swatch dz-swatch--pick${on ? " is-on" : ""}`} style={{ background: t.hex, color: markOn(t.hex) }} title={t.name} aria-label={t.name} aria-pressed={on} onClick={() => pick(t.hex)} />
               );
             })}
           </div>

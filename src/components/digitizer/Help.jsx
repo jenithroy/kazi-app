@@ -1,13 +1,14 @@
 
 /**
- * The help, opened by the "?" button (or the ? key): every feature of the digitizer with a short video of it and a few plain words
- * (helpContent.js). A floating card over the canvas: the page behind stays usable, so a video can be followed on
+ * The help, opened by the Help button (or the ? key): every feature of the digitizer in a few plain words, with a short video of it once there
+ * are any (helpContent.js, helpClips.js). A floating card over the canvas: the page behind stays usable, so a video can be followed on
  * the real thing. The video repeats until the help is closed (Esc, or the cross); it has a pause button, and where the visitor has asked
  * for less motion it does not start by itself.
  */
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, X } from "./icons";
 import { HELP, HELP_ITEMS } from "./helpContent";
+import { TEST_SHEETS } from "../../lib/digitizer/testSheetList";
 import { HAS_CLIPS, VIDEOS, clips, stopWarming, warmAfter } from "./helpClips"; // (a clip already fetched into memory, and fetching the next ones early: see there)
 
 function FeatureVideo({ id, title, onPlaying }) {
@@ -52,7 +53,7 @@ function FeatureVideo({ id, title, onPlaying }) {
   );
 }
 
-export default function Help({ onClose, onTour, start }) {
+export default function Help({ onClose, onTour, onTestSheet, start }) {
   const [id, setId] = useState(HELP_ITEMS.some((i) => i.id === start) ? start : HELP_ITEMS[0].id);
   const item = HELP_ITEMS.find((i) => i.id === id) || HELP_ITEMS[0];
   const close = useRef(null);
@@ -87,9 +88,14 @@ export default function Help({ onClose, onTour, start }) {
           ))}
         </nav>
         <div className="dz-help-view">
-          {HAS_CLIPS && <FeatureVideo id={item.id} title={item.title} onPlaying={warmNext} />}
+          {HAS_CLIPS && item.video !== false && <FeatureVideo id={item.id} title={item.title} onPlaying={warmNext} />}
           <h3>{item.title}</h3>
           <p>{item.text}</p>
+          {item.sheets && (
+            <div className="dz-actions">
+              {TEST_SHEETS.map((t) => <button key={t.id} type="button" className="kb-btn kb-btn--ghost" onClick={() => onTestSheet(t.id)}>{t.label}</button>)}
+            </div>
+          )}
           {item.keys && (
             <ul className="dz-help-keys" aria-label="Keys">
               {item.keys.map((k) => {

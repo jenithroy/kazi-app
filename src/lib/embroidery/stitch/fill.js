@@ -14,6 +14,7 @@
 import { bboxOf, islandsOf, segmentInside, walkRing } from "../geometry/poly.js";
 import { offsetRings } from "../geometry/clip.js";
 import { runAlong } from "./path.js";
+import { planPieces } from "./sections.js";
 
 export const FILL_DEFAULTS = {
   angle: 45,
@@ -28,6 +29,10 @@ export const FILL_DEFAULTS = {
   travelMax: 2.5, // a direct join between row pieces longer than this is not made
   travelRun: 14, // a run along the outline to reach the next piece is made when it is no longer than this (mm), else a jump
   runStep: 2.2, // stitch length of that run
+  zigzag: false, // true: the thread turns round in one needle hole, so it runs from edge to edge and back as in production files. A row then lies every `spacing` as before, but its first hole is only
+  // made where the edge steps by `turn` or more. Before, every row had a hole at both ends, and the stitch between two of them was as short as the rows are close
+  turn: 0.7, // mm
+  plan: false, // true: the pieces are sewn in an order that needs no cut and no run over sewn rows (sections.js), ending as near as can be to `goal` ([x, y], where the needle goes next)
 };
 
 /**
@@ -35,7 +40,7 @@ export const FILL_DEFAULTS = {
  * cells round a point and not every edge. Gives the same answer as walkRing whenever both ends are within `reach` mm of the ring, and null when
  * one is further (the caller does not want that way). For a field cut by hundreds of holes the plain walk looked at tens of thousands of edges per join.
  */
-function ringWalker(ring, reach) {
+export function ringWalker(ring, reach) {
   const n = ring.length;
   const cum = [0];
   for (let i = 0; i < n; i++) cum.push(cum[i] + Math.hypot(ring[(i + 1) % n][0] - ring[i][0], ring[(i + 1) % n][1] - ring[i][1]));
@@ -290,6 +295,27 @@ export function tatamiFill(rings, o = {}) {
     return holes.slice(1, -1);
   };
 
+  const finish = (paths) => ({
+    paths: paths
+      .map((p) => p.filter((q, i) => i === 0 || d2(q, p[i - 1]) > 1e-8))
+      .filter((p) => p.length >= 2)
+      .map((p) => p.map((q) => back(q[0], q[1]))),
+    rows: n,
+  });
+  const steps = opt.plan && !opt.lite ? planPieces(byRow, { lo: (p) => p.a, hi: (p) => p.b, at: (p, u) => [u, p.y], beside: overlaps, start: opt.start ? fwd(opt.start) : null, goal: opt.goal ? fwd(opt.goal) : null }) : null;
+  if (steps) {
+    const paths = [];
+    let path = null;
+    for (const { p, side, way } of steps) {
+      const pts = walk(p, side);
+      if (!way) paths.push((path = []));
+      else for (const q of way) path.push(q);
+      const last = path[path.length - 1];
+      for (let i = last && opt.zigzag && Math.sqrt(d2(last, pts[0])) < opt.turn ? 1 : 0; i < pts.length; i++) path.push(pts[i]);
+    }
+    return finish(paths);
+  }
+
   // Begin at the end of the first or last row that is nearest the needle, then sweep the other way.
   const firstK = segs[0].k, lastK = segs[segs.length - 1].k;
   const startAt = opt.start ? fwd(opt.start) : [box[0], box[1]];
@@ -304,7 +330,8 @@ export function tatamiFill(rings, o = {}) {
     const pts = walk(pick.seg, pick.side);
     remaining--;
     if (!path) { path = []; paths.push(path); }
-    for (const p of pts) path.push(p);
+    const from = path.length && opt.zigzag && pts.length > 1 && Math.sqrt(d2(path[path.length - 1], pts[0])) < opt.turn ? 1 : 0;
+    for (let i = from; i < pts.length; i++) path.push(pts[i]);
     const cur = pts[pts.length - 1];
     const seg = pick.seg;
     if (remaining === 0) break;
@@ -340,11 +367,7 @@ export function tatamiFill(rings, o = {}) {
     pick = next;
   }
 
-  const out = paths
-    .map((p) => p.filter((q, i) => i === 0 || d2(q, p[i - 1]) > 1e-8))
-    .filter((p) => p.length >= 2)
-    .map((p) => p.map((q) => back(q[0], q[1])));
-  return { paths: out, rows: n };
+  return finish(paths);
 }
 
 /** Fill every island of a shape (several letters, a letter and its dot) one after another, nearest island first. */

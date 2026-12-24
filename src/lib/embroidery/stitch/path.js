@@ -125,6 +125,23 @@ export function curveRun(line, { len = 2.0, dev = 0.07, closed = false } = {}) {
 }
 
 /**
+ * A run of stitches of `len` mm that bends with its line: no stitch cuts across it by more than `dev` mm, so a run under the narrow stroke of a small letter does not cross the hole of the
+ * letter. The line may have its points anywhere. A last stitch that would be tiny shares its length with the one before it.
+ */
+export function bendRun(line, { len = 2.5, dev = 0.15 } = {}) {
+  const fine = densify(dedupe(line), 0.25), out = curveRun(fine, { len, dev }), n = out.length;
+  if (n < 3) return out;
+  const [a, b, c] = out.slice(-3), last = Math.hypot(c[0] - b[0], c[1] - b[1]), both = last + Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (last > 0.4 * len || last > 0.45 * both) return out;
+  const at = fine.lastIndexOf(b), from = fine.lastIndexOf(a), mid = fine[Math.round((from + fine.length - 1) / 2)];
+  if (at <= from || !mid) return out;
+  let far = 0;
+  for (let i = Math.round((from + fine.length - 1) / 2); i < fine.length; i++) far = Math.max(far, Math.abs((fine[i][0] - mid[0]) * (c[1] - mid[1]) - (fine[i][1] - mid[1]) * (c[0] - mid[0])) / (Math.hypot(c[0] - mid[0], c[1] - mid[1]) || 1));
+  if (far <= dev) out[n - 2] = mid;
+  return out;
+}
+
+/**
  * A bean stitch: every stretch is sewn forward, back and forward again, a bold line that looks like a single heavy thread.
  * `len` is the length of one stretch. With `dev` the stretches follow the line's curves (see curveRun) instead of being cut at
  * a fixed length.
@@ -135,6 +152,13 @@ export function beanAlong(line, { len = 2.0, closed = false, dev = 0 } = {}) {
   const out = [pts[0]];
   for (let i = 1; i < pts.length; i++) out.push(pts[i], pts[i - 1], pts[i]);
   return out;
+}
+
+/** The point `s` mm along a line, and the unit vector to the left of the line there. */
+function frameAt(pts, cum, s) {
+  const p = pointAlong(pts, cum, s), a = pts[Math.min(p.i, pts.length - 2)], b = pts[Math.min(p.i + 1, pts.length - 1)];
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+  return { base: p, nx: dy / l, ny: -dx / l };
 }
 
 /**
@@ -150,7 +174,8 @@ export function beanAlong(line, { len = 2.0, closed = false, dev = 0 } = {}) {
  *   (s = mm along the line, base = {x, y} the station, (nx, ny) the unit vector pointing left; or pass `half` for a constant half width
  *   on both sides), pullComp (mm added to the whole width,
  *   half each side), maxMiter (a corner's miter is at most this times the half width), start ("left" | "right", the side the first
- *   stitch begins on), densityJitter (0..0.3: spread the stations by up to this fraction so a long column is not a perfect comb)
+ *   stitch begins on), densityJitter (0..0.3: spread the stations by up to this fraction so a long column is not a perfect comb), closer (a function: what `spacing` is
+ *   multiplied with where the column is so many mm wide, see density.js)
  * @returns {number[][]} the needle points, alternating between the two edges
  */
 export function satinAlong(line, o = {}) {
@@ -168,8 +193,20 @@ export function satinAlong(line, o = {}) {
   // Stations: even steps along the line, plus one at each real corner.
   const cornerCos = Math.cos((30 * Math.PI) / 180);
   const stations = [];
-  const nSteps = Math.max(1, Math.round(total / spacing));
-  for (let k = 0; k <= nSteps; k++) stations.push({ s: (total * k) / nSteps, corner: -1 });
+  let nSteps = Math.max(1, Math.round(total / spacing));
+  if (o.closer) {
+    // the width every half millimetre says how many stitches belong there; the stations then share the whole evenly
+    const m = Math.max(1, Math.ceil(total / 0.5)), sum = [0], rate = (s) => { const f = frameAt(pts, cum, s), [l, r] = widthAt(s, f.base, f.nx, f.ny, false); return 1 / (spacing * o.closer(l + r + 2 * pull)); };
+    let last = rate(0);
+    for (let i = 1; i <= m; i++) { const now = rate((total * i) / m); sum.push(sum[i - 1] + ((last + now) / 2) * (total / m)); last = now; }
+    nSteps = Math.max(1, Math.round(sum[m]));
+    let i = 0;
+    for (let k = 0; k <= nSteps; k++) {
+      const want = (sum[m] * k) / nSteps;
+      while (i < m - 1 && sum[i + 1] < want) i++;
+      stations.push({ s: Math.min(total, ((i + (want - sum[i]) / (sum[i + 1] - sum[i] || 1)) * total) / m), corner: -1 });
+    }
+  } else for (let k = 0; k <= nSteps; k++) stations.push({ s: (total * k) / nSteps, corner: -1 });
   const jitter = o.densityJitter || 0;
   if (jitter > 0) {
     for (let k = 1; k < nSteps; k++) stations[k].s += (Math.sin(k * 12.9898) * 43758.5453 % 1) * jitter * (total / nSteps) * 0.5;
@@ -205,13 +242,7 @@ export function satinAlong(line, o = {}) {
         nx = mx / ml; ny = my / ml;
         scale = Math.min(maxMiter, 1 / Math.max(0.2, (n1[0] * nx + n1[1] * ny)));
       }
-    } else {
-      const p = pointAlong(pts, cum, st.s);
-      const a = pts[Math.min(p.i, pts.length - 2)], b = pts[Math.min(p.i + 1, pts.length - 1)];
-      const dx = b[0] - a[0], dy = b[1] - a[1];
-      const l = Math.hypot(dx, dy) || 1;
-      nx = dy / l; ny = -dx / l;
-    }
+    } else ({ nx, ny } = frameAt(pts, cum, st.s));
     const base = st.corner >= 0 ? { x: pts[st.corner][0], y: pts[st.corner][1] } : pointAlong(pts, cum, st.s);
     // widthAt may measure the stroke itself: it is told where the station is and which way "left" points.
     const [wl, wr] = widthAt(st.s, base, nx, ny, st.corner >= 0);

@@ -11,6 +11,8 @@ import { strokeCenterlines, findCorners } from "../geometry/skeleton.js";
 import { cumulativeLength, bboxOf, islandsOf, ringArea } from "../geometry/poly.js";
 import { offsetRings } from "../geometry/clip.js";
 import { satinAlong, runAlong, beanAlong, dedupe } from "./path.js";
+import { ownLayers } from "./underlay.js";
+import { branchColumns } from "./branch.js";
 
 export const SATIN_DEFAULTS = {
   spacing: 0.3, // mm between stitches along the column (the holes on one edge are twice this apart: any more and cloth shows between them)
@@ -21,6 +23,9 @@ export const SATIN_DEFAULTS = {
   underlayLen: 2.5, // stitch length of the underlay
   inset: 0.35, // how far the edge underlay sits inside the edge
   throughDeg: 150, // two strokes meeting at a junction run through as one when they are at least this far from folding back
+  branch: false, // true: one way through all the columns without cutting the thread (branch.js), and every column has its own widths whichever end it is begun at. Before, a column begun at
+  // its far end read its widths as if begun at the start (see `sewing` in engine.js)
+  closer: null, // a function: how much closer the stitches lie where the column is so many mm wide (density.js). Without it they lie `spacing` apart everywhere
   minStroke: 0.4, // parts of a shape thinner than this (mm) are left out of the column layout (a hairline is made about 0.5 mm wide by the tracer, and is kept)
 };
 
@@ -355,9 +360,9 @@ function rails(line, closed, step, widthAt, inset) {
  * Stitch an island as satin columns.
  *
  * @param {number[][][]} rings  one island (outer ring and its holes)
- * @param {object} o  see SATIN_DEFAULTS, plus start: [x, y] where the needle is
- * @returns {null | { paths: number[][][], tops: number[][][], topLength: number, columns: number, maxWidth: number, meanWidth: number, length: number }}
- *   `paths` is everything sewn (underlay and top), `tops` only the top stitches, `topLength` their total length
+ * @param {object} o  see SATIN_DEFAULTS, plus start: [x, y] where the needle is and goal: [x, y] where it goes afterwards (with `branch`)
+ * @returns {null | { paths: number[][][], parts: { top: boolean, pts: number[][] }[][], tops: number[][][], topLength: number, columns: number, maxWidth: number, meanWidth: number, length: number }}
+ *   `paths` is everything sewn (underlay and top), `parts` the runs and the satins each path is made of, `tops` only the top stitches, `topLength` their total length
  *   null when the shape has no stroke to follow (a dot, a blob)
  */
 export function satinIsland(rings, o = {}) {
@@ -365,7 +370,7 @@ export function satinIsland(rings, o = {}) {
   // Parts thinner than a thread can be sewn (hairline serifs, spiky tips) are dropped before the columns are laid out: they
   // would only make stitches fly out sideways. The coverage check still looks at the shape as it was.
   const core = openShape(rings, opt.minStroke / 2);
-  const sk = strokeCenterlines(core);
+  const sk = strokeCenterlines(core, { stairs: opt.branch });
   if (!sk.chains.length) return null;
   const ray = makeRay(core);
 
@@ -391,7 +396,8 @@ export function satinIsland(rings, o = {}) {
       const h = halfAt(s);
       const hi = Math.min(opt.maxWidth / 2 + 0.6, 1.3 * h + 0.15), lo = 0.6 * h;
       const wl = ray(base.x, base.y, nx, ny, hi), wr = ray(base.x, base.y, -nx, -ny, hi);
-      return [Math.max(lo, wl), Math.max(lo, wr)];
+      // (with `branch`: a line that runs close to an edge may not throw its stitches more than a thread's width past it)
+      return opt.branch ? [Math.max(Math.min(lo, wl + 0.2), wl), Math.max(Math.min(lo, wr + 0.2), wr)] : [Math.max(lo, wl), Math.max(lo, wr)];
     };
     let mean = 0;
     for (const v of c.half) mean += v;
@@ -405,6 +411,7 @@ export function satinIsland(rings, o = {}) {
   // Underlay plan for a column from its width.
   const plan = (col) => {
     if (opt.underlay === "none") return [];
+    if (opt.underlay === "own") return ownLayers(opt.layers, "satin");
     if (opt.underlay === "center") return ["center"];
     if (opt.underlay === "edge") return ["edge"];
     if (opt.underlay === "center+edge") return ["center", "edge"];
@@ -414,6 +421,16 @@ export function satinIsland(rings, o = {}) {
     return ["center", "edge"];
   };
 
+  const done = (paths, parts, tops) => {
+    let topLength = 0;
+    for (const t of tops) for (let i = 1; i < t.length; i++) topLength += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]);
+    return { paths, parts, tops, topLength, columns: columns.length, maxWidth: widest, meanWidth: widthN ? widthSum / widthN : 0, length: lengthSum, skeleton: sk };
+  };
+  if (opt.branch) {
+    const parts = branchColumns(columns, rings, opt);
+    return done(parts.map(joinParts), parts, parts.flatMap((w) => w.filter((p) => p.top).map((p) => p.pts)));
+  }
+
   /** All the stitches of one column when it is begun at its start (or, with `flip`, at its far end). */
   const build = (col, flip, rot = 0) => {
     let line = col.line;
@@ -422,14 +439,19 @@ export function satinIsland(rings, o = {}) {
     const closed = col.closed;
     const under = [];
     let atStart = true;
-    for (const u of plan(col)) {
-      if (u === "center") {
-        const run = runAlong(atStart ? line : line.slice().reverse(), { len: opt.underlayLen, closed });
+    for (const layer of plan(col)) {
+      const u = layer.kind || layer, underlayLen = layer.len || opt.underlayLen, inset = layer.margin ?? opt.inset;
+      if (u === "zigzag") {
+        const { left, right } = rails(line, closed, layer.spacing, col.widthAt, inset), way = left.map((p, k) => (k % 2 ? right[k] : p));
+        const back = left.map((p, k) => (k % 2 ? p : right[k])).reverse(); // (there and back, crossing itself, so it ends where it began)
+        for (const p of atStart ? [...way, ...back] : [...back, ...way]) under.push(p);
+      } else if (u === "center") {
+        const run = runAlong(atStart ? line : line.slice().reverse(), { len: underlayLen, closed });
         for (const p of run) under.push(p);
         if (!closed) atStart = !atStart;
       } else if (u === "edge") {
-        const { left, right } = rails(line, closed, opt.underlayLen, col.widthAt, opt.inset);
-        const L = runAlong(left, { len: opt.underlayLen, closed }), Rr = runAlong(right, { len: opt.underlayLen, closed });
+        const { left, right } = rails(line, closed, underlayLen, col.widthAt, inset);
+        const L = runAlong(left, { len: underlayLen, closed }), Rr = runAlong(right, { len: underlayLen, closed });
         if (closed) {
           for (const p of atStart ? [...L, L[0], ...Rr, Rr[0]] : [...Rr, Rr[0], ...L, L[0]]) under.push(p);
         } else if (atStart) {
@@ -442,12 +464,12 @@ export function satinIsland(rings, o = {}) {
         }
       }
     }
-    const top = satinAlong(atStart ? line : line.slice().reverse(), { spacing: opt.spacing, closed, widthAt: col.widthAt, pullComp: opt.pullComp, start: atStart ? "left" : "right" });
+    const top = satinAlong(atStart ? line : line.slice().reverse(), { spacing: opt.spacing, closer: opt.closer, closed, widthAt: col.widthAt, pullComp: opt.pullComp, start: atStart ? "left" : "right" });
     return { under, top };
   };
 
   // Order the columns: always the nearest start to the needle, starting from either end.
-  const paths = [];
+  const paths = [], parts = [];
   const tops = []; // the visible satin of each column, without its underlay (the coverage check looks at these)
   const todo = columns.slice();
   let needle = o.start || null;
@@ -472,12 +494,16 @@ export function satinIsland(rings, o = {}) {
     const pts = [...under, ...top];
     const clean = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6);
     paths.push(clean);
+    parts.push([{ top: false, pts: under }, { top: true, pts: top }]);
     tops.push(top);
     needle = clean[clean.length - 1];
   }
-  let topLength = 0;
-  for (const t of tops) for (let i = 1; i < t.length; i++) topLength += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]);
-  return { paths, tops, topLength, columns: columns.length, maxWidth: widest, meanWidth: widthN ? widthSum / widthN : 0, length: lengthSum, skeleton: sk };
+  return done(paths, parts, tops);
+}
+
+/** The runs and satins of one way as the needle sews them. */
+export function joinParts(parts) {
+  return parts.flatMap((p) => p.pts).filter((p, i, all) => i === 0 || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 1e-6);
 }
 
 /**
@@ -495,7 +521,7 @@ export function satinIsland(rings, o = {}) {
  */
 export function lineIsland(rings, o = {}) {
   const opt = { meanWidth: 0.7, maxWidth: 1.1, minLength: 1, len: 2, dev: 0.07, throughDeg: SATIN_DEFAULTS.throughDeg, ...o };
-  const sk = strokeCenterlines(rings, o.res ? { res: o.res } : {});
+  const sk = strokeCenterlines(rings, { ...(o.res ? { res: o.res } : {}), stairs: !!o.stairs });
   if (!sk.chains.length) return null;
   // Where lines cross or letters touch there is a small blob wider than the strokes: judge the island by its usual width (the
   // 90th percentile of the widths along its lines), not by its single widest point.

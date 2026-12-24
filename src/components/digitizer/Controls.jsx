@@ -2,17 +2,18 @@
  * The small controls the Digitizer's panels are made of. They are plain and compact, read the page's `--kb-*` tokens, and
  * never change a value on their own: a number is taken when Enter is pressed or the box is left, a slider reports as it moves.
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPopover } from "../../hooks/useAnchoredPopover";
-import { THREADS, hexToRgb } from "../../lib/embroidery/thread/chart";
+import { hexToRgb } from "../../lib/embroidery/thread/chart";
+import { allCharts, threadsNow, watchCharts } from "../../lib/digitizer/threadCharts";
 
 const fmt = (v, digits = 1) => (v == null || Number.isNaN(v) ? "" : String(Math.round(v * 10 ** digits) / 10 ** digits));
 
-/** A labelled row: the label on the left, the control on the right. */
-export function Row({ label, children, hint, wide }) {
+/** A labelled row: the label on the left, the control on the right. `stack`: the control under the label; `set`: a long label and a narrow control; `title`: what it means, shown on hover. */
+export function Row({ label, children, hint, wide, stack, set, title }) {
   return (
-    <div className={`dz-row${wide ? " dz-row--wide" : ""}`}>
+    <div title={title} className={`dz-row${wide ? " dz-row--wide" : ""}${stack ? " dz-row--stack" : ""}${set ? " dz-row--set" : ""}`}>
       <span className="dz-row-l">{label}</span>
       <div className="dz-row-c">{children}</div>
       {hint && <p className="dz-hint">{hint}</p>}
@@ -110,11 +111,31 @@ export function Toggle({ checked, onChange, children, disabled, title }) {
   );
 }
 
+/** An arrow key goes to the nearest thing of the class `item` in that direction, inside `root`. */
+export function moveFocus(root, e, item) {
+  if (!e.key.startsWith("Arrow") || !document.activeElement?.classList?.contains(item)) return;
+  const all = [...root.querySelectorAll(`.${item}`)];
+  const cur = document.activeElement.getBoundingClientRect();
+  const cx = cur.left + cur.width / 2, cy = cur.top + cur.height / 2;
+  let best = null, bd = Infinity;
+  for (const el of all) {
+    if (el === document.activeElement) continue;
+    const r = el.getBoundingClientRect();
+    const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+    const ahead = e.key === "ArrowRight" ? dx > 2 && Math.abs(dy) < cur.height / 2 : e.key === "ArrowLeft" ? dx < -2 && Math.abs(dy) < cur.height / 2 : e.key === "ArrowDown" ? dy > 2 : dy < -2;
+    if (!ahead) continue;
+    const d = e.key === "ArrowRight" || e.key === "ArrowLeft" ? Math.abs(dx) + Math.abs(dy) * 4 : Math.abs(dy) * 4 + Math.abs(dx);
+    if (d < bd) { bd = d; best = el; }
+  }
+  if (best) { e.preventDefault(); best.focus(); }
+}
+
 /**
  * The keys of a colour pop-up (the colour chart, the thread picker): Escape closes it, Tab stays inside it (from the last control it goes to the
  * first, and back), the arrow keys move between the swatches (the nearest one in that direction). Give it to the pop-up's `onKeyDown`.
+ * `item` is the class of what the arrow keys go between.
  */
-export function popoverKeys(popRef, close) {
+export function popoverKeys(popRef, close, item = "dz-swatch") {
   return (e) => {
     const root = popRef.current;
     if (!root) return;
@@ -127,22 +148,7 @@ export function popoverKeys(popRef, close) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       return;
     }
-    if (e.key.startsWith("Arrow") && document.activeElement?.classList?.contains("dz-swatch")) {
-      const all = [...root.querySelectorAll(".dz-swatch")];
-      const cur = document.activeElement.getBoundingClientRect();
-      const cx = cur.left + cur.width / 2, cy = cur.top + cur.height / 2;
-      let best = null, bd = Infinity;
-      for (const el of all) {
-        if (el === document.activeElement) continue;
-        const r = el.getBoundingClientRect();
-        const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
-        const ahead = e.key === "ArrowRight" ? dx > 2 && Math.abs(dy) < cur.height / 2 : e.key === "ArrowLeft" ? dx < -2 && Math.abs(dy) < cur.height / 2 : e.key === "ArrowDown" ? dy > 2 : dy < -2;
-        if (!ahead) continue;
-        const d = e.key === "ArrowRight" || e.key === "ArrowLeft" ? Math.abs(dx) + Math.abs(dy) * 4 : Math.abs(dy) * 4 + Math.abs(dx);
-        if (d < bd) { bd = d; best = el; }
-      }
-      if (best) { e.preventDefault(); best.focus(); }
-    }
+    moveFocus(root, e, item);
   };
 }
 
@@ -152,8 +158,10 @@ export function ColorField({ value, onChange, onChangeEnd, used = [], mine = [],
   const trigger = useRef(null);
   const pop = useRef(null);
   const { pos } = useAnchoredPopover({ open, triggerRef: trigger, popRef: pop, onDismiss: () => setOpen(false), estimate: 330, exactWidth: 252, maxHeight: 420 });
-  const [hex, setHex] = useState(value);
+  const [hex, setHex] = useState(value), [find, setFind] = useState("");
   useEffect(() => setHex(value), [value]);
+  useSyncExternalStore(watchCharts, allCharts, allCharts); // (another chart: other threads to pick from)
+  const threads = threadsNow(), many = threads.length > 80, words = find.trim().toLowerCase(), listed = (words ? threads.filter((t) => t.name.toLowerCase().includes(words)) : threads).slice(0, 600);
   const take = (c) => { onChange(c); };
   const shown = open && !!pos;
   // The chart is a dialog: when it opens, keyboard focus goes into it.
@@ -192,9 +200,10 @@ export function ColorField({ value, onChange, onChangeEnd, used = [], mine = [],
             </>
           )}
           <p className="dz-pop-h">Thread colours</p>
+          {many && <input className="dz-text dz-find" type="search" value={find} placeholder="Number or name" aria-label="Find a thread" onChange={(e) => setFind(e.target.value)} />}
           <div className="dz-swatches">
-            {THREADS.map((t) => (
-              <button key={t.hex} type="button" className={`dz-swatch${t.hex === value ? " is-on" : ""}`} style={{ background: t.hex }} title={t.name} aria-label={t.name} onClick={() => { take(t.hex); onChangeEnd?.(); setOpen(false); }} />
+            {listed.map((t) => (
+              <button key={`${t.name}${t.hex}`} type="button" className={`dz-swatch${t.hex === value ? " is-on" : ""}`} style={{ background: t.hex }} title={t.name} aria-label={t.name} onClick={() => { take(t.hex); onChangeEnd?.(); setOpen(false); }} />
             ))}
           </div>
           <p className="dz-pop-h">Any colour</p>

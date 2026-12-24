@@ -73,9 +73,13 @@ export function distanceTransform(mask, w, h) {
   return f;
 }
 
-/** Zhang-Suen thinning, then a pass that removes pixels the line does not need. Returns a new 0/1 grid. */
-export function thin(maskIn, w, h) {
-  const img = Uint8Array.from(maskIn);
+/**
+ * Zhang-Suen thinning, then a pass that removes pixels the line does not need. Returns a new 0/1 grid.
+ * `stairs`: slanting lines are kept whole, and the pixels go too that make them two thick from step to step. (Every pixel of such a line looks like a junction, and a whole arm of a K was
+ * taken for one and lost.)
+ */
+export function thin(maskIn, w, h, stairs = false) {
+  const img = Uint8Array.from(maskIn), least = stairs ? 3 : 2; // (with 2, a line at 45° is eaten away from its end)
   const del = [];
   let changed = true;
   while (changed) {
@@ -88,7 +92,7 @@ export function thin(maskIn, w, h) {
           if (!img[i]) continue;
           const p2 = img[i - w], p3 = img[i - w + 1], p4 = img[i + 1], p5 = img[i + w + 1], p6 = img[i + w], p7 = img[i + w - 1], p8 = img[i - 1], p9 = img[i - w - 1];
           const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
-          if (B < 2 || B > 6) continue;
+          if (B < least || B > 6) continue;
           const A = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) + (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2);
           if (A !== 1) continue;
           if (pass === 0) { if (p2 * p4 * p6 !== 0 || p4 * p6 * p8 !== 0) continue; } else if (p2 * p4 * p8 !== 0 || p2 * p6 * p8 !== 0) continue;
@@ -112,6 +116,8 @@ export function thin(maskIn, w, h) {
         if (B < 2) continue;
         const A = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) + (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2);
         if (A === 1 && B >= 3) { img[i] = 0; again = true; }
+        // (neighbours that touch each other diagonally are joined without this pixel as well)
+        else if (stairs && B >= 3 && A - (p2 && p4 && !p3) - (p4 && p6 && !p5) - (p6 && p8 && !p7) - (p8 && p2 && !p9) === 1) { img[i] = 0; again = true; }
         else if (B === 2 && A === 2) {
           // A staircase corner: its two neighbours touch each other diagonally, so the corner itself is not needed.
           if ((p2 && p4 && !p3) || (p4 && p6 && !p5) || (p6 && p8 && !p7) || (p8 && p2 && !p9)) { img[i] = 0; again = true; }
@@ -427,7 +433,7 @@ export function refineLine(pts, { closed = false, step = 0.2, sigma = 0.5, arc =
  *
  * @param {number[][][]} rings  the island's rings (even-odd), millimetres
  * @param {object} o  res (pixels per mm; default chosen so the grid stays near a million pixels), pruneRatio (a spur shorter than this
- *   times the stroke's half width is dropped, default 1.6), smooth (moving-average half window in mm, default 0.35)
+ *   times the stroke's half width is dropped, default 1.6), smooth (moving-average half window in mm, default 0.35), stairs (see thin: true for designs by the newer rules)
  * @returns {{ chains: {pts: number[][], half: number[], closed: boolean, a: number, b: number}[], nodes, maxHalf: number, meanHalf: number, length: number, res: number }}
  *   pts in mm, half = half width of the stroke at each point (mm, to the nearest edge), a/b the node ids at each end
  */
@@ -439,7 +445,7 @@ export function strokeCenterlines(rings, o = {}) {
   const grid = rasterizeRings(rings, res);
   const { w, h, mask, ox, oy } = grid;
   const dt = distanceTransform(mask, w, h);
-  const skel = thin(mask, w, h);
+  const skel = thin(mask, w, h, !!o.stairs);
   const g = skeletonGraph(skel, w, h);
   const pruneRatio = o.pruneRatio ?? 1.6;
 

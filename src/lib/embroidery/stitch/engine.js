@@ -4,6 +4,7 @@
  * An object is a shape (rings, millimetres, in the hoop's frame) with a FILL and an optional OUTLINE:
  *   fill   { type: "auto" | "tatami" | "satin" | "none", color, angle, spacing, stitchLen, stagger, pullComp, inset, underlay }
  *   stroke { type: "none" | "run" | "bean" | "satin", color, width, len, position, spacing, pullComp }
+ * Either may also be one of the stitches in types/ (its own settings are then in fill.params[type] or stroke.params[type]); a type nobody knows is "auto".
  * "auto" looks at each island of the shape and uses satin where it is a stroke the column can follow (a letter, a line, a
  * thin shape) and tatami where it is an area. Satin is checked before it is kept: if the column would leave gaps or spill
  * past the edge the island is filled instead, and a warning says so.
@@ -18,14 +19,28 @@ import { tatamiFill, FILL_DEFAULTS } from "./fill.js";
 import { unsewnPatches } from "./rescue.js";
 import { satinIsland, lineIsland, SATIN_DEFAULTS } from "./satin.js";
 import { strokeCenterlines } from "../geometry/skeleton.js";
+import { middleLines } from "./middle.js";
 import { beanAlong, runAlong, satinAlong, curveRun, densify } from "./path.js";
 import { outlineRuns, OUTLINE_DEFAULTS } from "./outline.js";
-import { fillUnderlayRuns, autoFillUnderlay } from "./underlay.js";
+import { satinCorners } from "./corners.js";
+import { asSatinLayers, fillUnderlayRuns, autoFillUnderlay } from "./underlay.js";
 import { coverageOf } from "./quality.js";
+import { coverBare, splitLong } from "./bare.js";
+import { closest, satinWord } from "./word.js";
 import { overlappingPairs } from "./overlap.js";
 import { widenThin, meanStrokeWidth, letterHeight, lightenHeavy, lightenThick, thinShare } from "../geometry/thin.js";
-import { createPlan, PLAN_DEFAULTS } from "./plan.js";
-import { FABRICS, DEFAULT_FABRIC } from "./presets.js";
+import { createPlan, PLAN_DEFAULTS, SHORTEST } from "./plan.js";
+import { fingerprint, objectNames } from "./memory.js";
+import { guessPhoto, sewPhoto, wholePhoto } from "./photo/index.js";
+import { DEFAULT_FABRIC, fabricValues } from "./presets.js";
+import { closer, stepOf } from "./density.js";
+import { Inside } from "./sections.js";
+import { STROKE, isEdgeLine, judgeStrokes } from "./strokes.js";
+import { openHoles } from "../geometry/gaps.js";
+import { readingOrder } from "./reading.js";
+import { clipRuns } from "./window.js";
+import { toEnd } from "../steps.js";
+import { fillStitch, hidesCloth, lineStitch, settingsFor, sewnAs, sewFill, sewLine, sewWhole, sewOutline, guessFill, guessLine } from "./types/index.js";
 
 export const ENGINE_DEFAULTS = {
   ...PLAN_DEFAULTS,
@@ -52,6 +67,8 @@ export const ENGINE_DEFAULTS = {
   textLightenCap: 8, // mm
   denseLetters: 1, // 1: typed lettering at most denseCap tall is sewn the way the free tool DADE sews every letter (a plain fill, no satin, no lines, no underlay, rows 0.2 mm apart that reach the edge of every thin stroke) instead of by the rules above: a needle follows a hairline or a serif only if rows cross it, and the old rules (single lines for light text, a row inset from the edge) left thin strokes out. Read back with a text reader (the share of characters it gets wrong) on 96 texts of nine fonts, caps 3 to 6 mm: the rules above 0.098, DADE 0.068, this 0.018 (with denseWeight); on 144 texts of eighteen fonts that were not used to choose any of it 0.126, 0.069, about 0.03. 0 = the rules above only
   denseCap: 8, // mm
+  textSatinStroke: 0.7, // mm: (rules 2) ... and their strokes are at least this wide
+  textSatinCap: 6.5, // mm: (rules 2) typed letters of this size or bigger are satin columns if that suits all of them (word.js), as lettering is digitized by hand, and only else sewn dense
   denseWeight: 1, // 1: the rows of dense letters stop short of the edge of a thick stroke (lightenThick in geometry/thin.js). A thread is 0.45 mm wide, so rows that reach the edge came out 1.55 times as heavy as the drawn letters (stitched ink area against the glyph's, caps 3 to 6 mm: 3 mm 1.85, 4 mm 1.59, 5 mm 1.43, 6 mm 1.30; DADE 1.69) and the old rules 0.95: lettering that was thick and weighted. A stroke is taken in by denseStep on each side while it stays denseCore wide, at most denseTrim: 1.22 (3 mm 1.42, 4 mm 1.21, 5 mm 1.12, 6 mm 1.10), and the text reader got fewer characters wrong, 0.030 to 0.018 (the counters of an a, e, o stay open). A 0.4 mm stroke gives up 0.05 on each side, a 0.6 mm one 0.15, a heavy stem 0.2, a hairline nothing. 0 = the rows reach the edge everywhere (and typed letters are made textLighten lighter)
   denseCore: 0.2, // mm: the narrowest row region left in a stroke (rows crossing less are too short to sew, and the stroke falls apart into dots). 0.15: weight 1.16, characters wrong 0.029; 0.2: 1.22, 0.018; 0.25: 1.27, 0.024; 0.3: 1.33, 0.025
   denseTrim: 0.2, // mm: the most taken in on each side (about half a thread: the stitched stroke comes out as wide as the drawn one). 0.25 took the weight to 1.14 and the reader to 0.037
@@ -87,6 +104,10 @@ export const ENGINE_DEFAULTS = {
   thinArmMin: 1.8, // ... when it is at least this long (mm)
   thinArmsRatio: 40, // ... in a piece whose perimeter squared is at least this many times its area (a compact piece has none)
   thinArmsVerts: 500, // ... and which has at most this many points (cutting a big ragged piece costs as much time as the rest of the picture)
+  // Which rules a design is sewn by. A design that was saved, and sewn, must give the same stitches again, so a change to what every shape gets is a new number here, and new designs carry it in
+  // their settings (newDesign in digitizer/model.js). 1: as it was. 2 (2026-12-23): the columns of a satin piece are sewn on one way
+  // without a cut, each with its own widths whichever end it is begun at (branch.js; before, one begun at its far end had the widths of the other end); what the columns leave bare (the stem of an r above its arm, the foot of an a) gets a few stitches of its own (bare.js); the letters of a typed text are all satin or all filled (word.js).
+  sewing: 1,
   satinCoverage: 0.85, // a satin attempt must cover this much of its island (thread drawn 1.5 x the spacing wide) ...
   satinMinStroke: 0.4, // mm: parts of a shape thinner than this are left out of a satin layout (0.6 broke the thin strokes of small lettering into dashes; an object's own satin.minStroke wins)
   satinSpill: 0.15, // ... and put no more than this share of the island's area outside it
@@ -217,7 +238,7 @@ function buildCover(items, order, colourOf) {
   const fills = [];
   for (let k = 0; k < order.length; k++) {
     const it = items[order[k]];
-    if (it.part !== "fill") continue;
+    if (it.part !== "fill" || !it.hides) continue;
     const b = it.box;
     if (b[0] < x0) x0 = b[0];
     if (b[1] < y0) y0 = b[1];
@@ -291,11 +312,15 @@ function buildCover(items, order, colourOf) {
  * that items are pulled forward to join their colour when nothing they overlap would then be sewn in the wrong order: an
  * object's outline comes after its fill, and an object that lies on another comes after it.
  */
-function scheduleOrder(items, optimize) {
-  if (!optimize || items.length < 3) return items.map((_, i) => i);
+function scheduleOrder(items, optimize, memory = null) {
+  const halts = new Map(); // place in the order -> the items a stop before it is for (see cloth.js: cloth to lay, to trim or to cut out)
+  if (!optimize || items.length < 3) { items.forEach((it, i) => { if (it.stop) halts.set(i, [i]); }); return { order: items.map((_, i) => i), halts }; }
   const n = items.length;
   const before = Array.from({ length: n }, () => []); // before[j] = indexes that must come first
-  const fast = overlapPairs(items);
+  // (which shapes lie on which is the same as last time while no shape has moved or changed its outline)
+  const name = memory && items.every((it) => it.names) ? `pairs:${items.map((it) => `${it.objIndex}=${it.obj.open ? it.names.all : it.names.shape}`).join(";")}` : null;
+  let fast = name ? memory.get(name) : undefined;
+  if (fast === undefined) { fast = overlapPairs(items); if (name) memory.put(name, fast, fast ? fast.size : 1); }
   if (fast) {
     // an object's own fill before its outline, then every pair of objects that lie on each other
     const byObj = new Map();
@@ -337,16 +362,26 @@ function scheduleOrder(items, optimize) {
     for (const j of details) if (items[i].objIndex < items[j].objIndex) waiting.set(j, waiting.get(j) + 1);
   }
   const done = new Array(n).fill(false);
+  const stops = items.some((it) => it.stop), served = new Set(); // (served: its cloth is laid, or trimmed)
   const order = [];
   let colour = null;
   let at = null;
   while (order.length < n) {
     const ready = [];
     for (let i = 0; i < n; i++) if (!done[i] && !(items[i].detail && waiting.get(i) > 0) && before[i].every((k) => done[k])) ready.push(i);
+    // A stop costs a person's time, so all that can be sewn without one is sewn first, in any colour; the stop then serves every piece that waits for a hand. Cloth that lies loose on
+    // the hoop is sewn down before anything else.
+    let can = ready;
+    if (stops) {
+      const free = () => ready.filter((i) => !items[i].stop || served.has(i));
+      if (!free().length) { ready.forEach((i) => served.add(i)); halts.set(order.length, ready.slice()); }
+      const loose = ready.filter((i) => served.has(i) && (items[i].stop === "lay" || items[i].stop === "cord"));
+      can = loose.length ? loose : free();
+    }
     // Stay in the colour being sewn while anything of it can be sewn now; otherwise change to the colour of the earliest thing
     // in the design's own order (so the colours go in the order the design stacks them: backgrounds first, details last).
-    let pick = ready.filter((i) => items[i].colorKey === colour);
-    if (!pick.length) pick = ready.filter((i) => items[i].colorKey === items[ready[0]].colorKey);
+    let pick = can.filter((i) => items[i].colorKey === colour);
+    if (!pick.length) pick = can.filter((i) => items[i].colorKey === items[can[0]].colorKey);
     // The nearest of those to where the needle is.
     let chosen = pick[0];
     if (at) {
@@ -364,10 +399,12 @@ function scheduleOrder(items, optimize) {
     const b = items[chosen].box;
     at = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
   }
-  return order;
+  return { order, halts };
 }
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
+/** How many stitches the whole design gets, as a share of the usual number (settings.density, %). */
+const percentOf = (S) => within(S.density, 50, 200, 100);
 /** A number held inside [lo, hi]; the fallback when it is not a number at all. */
 const within = (v, lo, hi, fallback) => (finite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
 
@@ -375,12 +412,14 @@ const within = (v, lo, hi, fallback) => (finite(v) ? Math.min(hi, Math.max(lo, v
  * The stitch settings of an object's fill with the fabric's defaults under them. Every number is held to a range the engine
  * can work with (a damaged file with a stitch length of 0 must not be able to make it loop for ever).
  */
-function fillSettings(obj, fabric) {
+function fillSettings(obj, S) {
   const f = obj.fill || {};
-  const base = (FABRICS[fabric] || FABRICS[DEFAULT_FABRIC]).fill;
+  const base = fabricValues(S.fabric, S.sewing).fill;
   const s = { ...FILL_DEFAULTS, ...base, ...f };
   const d = (k) => (base[k] !== undefined ? base[k] : FILL_DEFAULTS[k]);
-  s.spacing = within(f.spacing, 0.1, 3, d("spacing"));
+  // (`spacing` is from here on the distance from one row to the very next)
+  s.spacing = S.sewing >= 2 ? stepOf(within(f.spacing, 0.16, 6, d("spacing")), percentOf(S)) : within(f.spacing, 0.1, 3, d("spacing"));
+  s.zigzag = S.sewing >= 2;
   s.stitchLen = within(f.stitchLen, 0.8, 12, d("stitchLen"));
   s.pullComp = within(f.pullComp, 0, 2, d("pullComp"));
   s.angle = finite(f.angle) ? f.angle : d("angle");
@@ -389,13 +428,14 @@ function fillSettings(obj, fabric) {
   s.stagger = Math.round(within(f.stagger, 0, 16, FILL_DEFAULTS.stagger));
   return s;
 }
-function satinSettings(obj, fabric, S) {
+function satinSettings(obj, S) {
   const f = obj.fill || {};
-  const base = (FABRICS[fabric] || FABRICS[DEFAULT_FABRIC]).satin;
+  const base = fabricValues(S.fabric, S.sewing).satin;
   const raw = f.satin || {};
   const s = { ...SATIN_DEFAULTS, ...base, maxWidth: S.maxSatinWidth, ...raw };
   const d = (k) => (base[k] !== undefined ? base[k] : SATIN_DEFAULTS[k]);
-  s.spacing = within(raw.spacing, 0.1, 2, d("spacing"));
+  s.spacing = S.sewing >= 2 ? stepOf(within(raw.spacing, 0.16, 4, d("spacing")), percentOf(S)) : within(raw.spacing, 0.1, 2, d("spacing"));
+  s.closer = S.sewing >= 2 && !finite(raw.spacing) ? closer : null; // (a density set by hand holds for stitches of any length)
   s.pullComp = within(raw.pullComp, 0, 1.5, d("pullComp"));
   s.maxWidth = within(raw.maxWidth, 1, 12, S.maxSatinWidth);
   s.minStroke = within(raw.minStroke != null ? raw.minStroke : S.satinMinStroke, 0.2, 3, SATIN_DEFAULTS.minStroke);
@@ -403,8 +443,9 @@ function satinSettings(obj, fabric, S) {
   s.inset = within(raw.inset, 0, 2, SATIN_DEFAULTS.inset);
   // An "Auto" shape that turns out to be a stroke is sewn as satin: the underlay chosen for its fill carries over to the satin.
   if (raw.underlay == null && (f.type || "auto") === "auto") {
-    const carried = { none: "none", edge: "edge", "edge+tatami": "center+edge" }[f.underlay];
+    const carried = { none: "none", edge: "edge", "edge+tatami": "center+edge", own: "own" }[f.underlay];
     if (carried) s.underlay = carried;
+    if (carried === "own") s.layers = asSatinLayers(f.layers);
   }
   return s;
 }
@@ -412,7 +453,7 @@ function satinSettings(obj, fabric, S) {
  * A thin closed shape round an open line (the two sides of the line, `half` mm either way), so the engine can ask where the line lies over
  * other shapes (order, hidden travel) with the same tools it uses for every shape. The stitches themselves follow the line, not this shape.
  */
-function footprint(line, half) {
+export function footprint(line, half) {
   const n = line.length, left = [], right = [];
   for (let i = 0; i < n; i++) {
     const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], p = line[i];
@@ -430,11 +471,16 @@ function footprint(line, half) {
  * (a line may be sewn from either end), then untangled with 2-opt moves so a long hop is not left for the end. A hop under the trim distance
  * is a jump the thread is not cut for; a longer one is a trim, so a good order means fewer cuts. Returns the lines, turned the way they are sewn.
  */
-function orderLines(lines, from) {
-  const n = lines.length;
+function orderLines(lines, from, { start = null, end = null } = {}) {
+  const n = lines.length, d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  // (where a person wants the lines to begin or to end: one line is turned round when that is nearer, and lines with only an end are laid out backwards from it)
+  if (n === 1 && (start || end)) {
+    const a = lines[0][0], b = lines[0][lines[0].length - 1], miss = (first, last) => (start ? d(start, first) : 0) + (end ? d(end, last) : 0);
+    return [miss(b, a) < miss(a, b) ? lines[0].slice().reverse() : lines[0].slice()];
+  }
   if (n < 2) return lines.map((l) => l.slice());
+  if (end && !start) return orderLines(lines, end).reverse().map((l) => l.reverse());
   const ends = lines.map((l) => [l[0], l[l.length - 1]]);
-  const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
   // greedy: from the needle (or the first line's start), to the nearest end of what is left
   const used = new Array(n).fill(false);
   const seq = []; // { i, rev }
@@ -473,13 +519,15 @@ function orderLines(lines, from) {
   return seq.map((s) => (s.rev ? lines[s.i].slice().reverse() : lines[s.i].slice()));
 }
 
-function strokeSettings(stroke) {
+function strokeSettings(stroke, S) {
+  const width = within(stroke.width, 0.3, 12, OUTLINE_DEFAULTS.width);
   return {
     ...stroke,
-    width: within(stroke.width, 0.3, 12, OUTLINE_DEFAULTS.width),
+    width,
     len: within(stroke.len, 0.5, 10, OUTLINE_DEFAULTS.len),
-    spacing: within(stroke.spacing, 0.1, 2, OUTLINE_DEFAULTS.spacing),
+    spacing: S && S.sewing >= 2 ? stepOf(within(stroke.spacing, 0.16, 4, fabricValues(S.fabric, S.sewing).satin.spacing), percentOf(S)) * (finite(stroke.spacing) ? 1 : closer(width)) : within(stroke.spacing, 0.1, 2, OUTLINE_DEFAULTS.spacing),
     pullComp: within(stroke.pullComp, 0, 1.5, OUTLINE_DEFAULTS.pullComp),
+    corner: stroke.corner === "mitre" || stroke.corner === "lap" ? stroke.corner : null,
   };
 }
 
@@ -495,24 +543,49 @@ function satinEdgeGap(paths) {
   return worst;
 }
 
+/** What an object has set for the stitch it uses (see types/index.js). */
+const ownSettings = (part) => (part && part.params && typeof part.params === "object" ? part.params[part.type] : null);
+
+/** The width an outline or a drawn line takes up, mm. */
+export function outlineWidth(stroke) {
+  const decor = lineStitch(stroke.type);
+  return decor ? decor.extent(settingsFor(decor, ownSettings(stroke))) : stroke.type === "satin" ? strokeSettings(stroke).width : 0.5;
+}
+
+/** How far an outline reaches on both sides of the edge, mm: what lies under it does not show. */
+function outlineReach(stroke) {
+  const w = outlineWidth(stroke);
+  return stroke.position === "inside" ? { out: 0, into: w } : stroke.position === "outside" ? { out: w, into: 0 } : { out: w / 2, into: w / 2 };
+}
+
+/** The steps of a stitch that stops for a person's hands (types/cloth.js), or null. `part` is the object's fill or stroke. */
+const stepsOf = (type, part) => (type && type.steps ? type.steps(settingsFor(type, ownSettings(part))) : null);
+
 /** About how many stitches the items come to, so a design that is far too big is turned down before the engine works on it. */
 function estimateStitches(items, S) {
   let n = 0;
   for (const it of items) {
+    if (it.part === "photo") continue; // (counted before it was sewn)
     if (it.part === "fill") {
-      const fs = fillSettings(it.obj, S.fabric);
+      const fs = fillSettings(it.obj, S);
       let area = 0;
       for (const is of islandsOf(it.rings)) area += ringArea(is.outer) - is.holes.reduce((a, h) => a + ringArea(h), 0);
-      n += (area / (fs.spacing * fs.stitchLen)) * 1.6; // the top, and an allowance for underlay
+      const special = fillStitch(it.obj.fill && it.obj.fill.type);
+      if (special) n += guessFill(special, ownSettings(it.obj.fill), area, { ...fillSettings(it.obj, { ...S, sewing: 2 }), percent: percentOf(S) });
+      else n += (area / (fs.spacing * fs.stitchLen)) * 1.6; // the top, and an allowance for underlay
     } else if (it.part === "line") {
-      const st = strokeSettings(it.obj.stroke);
+      const st = strokeSettings(it.obj.stroke, S);
       let per = 0;
       for (const l of it.lines) for (let k = 1; k < l.length; k++) per += Math.hypot(l[k][0] - l[k - 1][0], l[k][1] - l[k - 1][1]);
-      n += st.type === "satin" ? (per / st.spacing) * 1.3 : (per / st.len) * (st.type === "bean" ? 3 : 1);
+      const special = lineStitch(st.type);
+      if (special) n += guessLine(special, ownSettings(st), per, percentOf(S));
+      else n += st.type === "satin" ? (per / st.spacing) * 1.3 : (per / st.len) * (st.type === "bean" ? 3 : 1);
     } else {
-      const st = strokeSettings(it.obj.stroke);
+      const st = strokeSettings(it.obj.stroke, S);
       const per = it.rings.reduce((a, r) => a + ringPerimeter(r), 0);
-      n += st.type === "satin" ? (per / st.spacing) * 1.3 : (per / st.len) * (st.type === "bean" ? 3 : 1);
+      const special = lineStitch(st.type);
+      if (special) n += guessLine(special, ownSettings(st), per, percentOf(S));
+      else n += st.type === "satin" ? (per / st.spacing) * 1.3 : (per / st.len) * (st.type === "bean" ? 3 : 1);
     }
   }
   return n;
@@ -573,7 +646,7 @@ function lineGridRes(shape) {
 function thinLine(shape, start, S) {
   if (S.lineImpl !== "island") return lineRuns(shape, start, S);
   let line = null;
-  try { line = lineIsland(shape, { meanWidth: Infinity, maxWidth: Infinity, minLength: 0.4, len: S.lineLen, dev: 0.07, res: lineGridRes(shape), start }); } catch (e) { return null; }
+  try { line = lineIsland(shape, { meanWidth: Infinity, maxWidth: Infinity, minLength: 0.4, len: S.lineLen, dev: 0.07, res: lineGridRes(shape), start, stairs: S.sewing >= 2 }); } catch (e) { return null; }
   if (!line || (shape.length > 1 && line.meanWidth > S.lineMaxWidth * S.lineWide)) return null; // (a mass with holes in it, not a network of lines)
   let at = start || null;
   return line.paths.map((p) => {
@@ -590,7 +663,7 @@ function thinLine(shape, start, S) {
  */
 function lineRuns(shape, start, S) {
   let sk;
-  try { sk = strokeCenterlines(shape, { res: lineGridRes(shape) }); } catch (e) { return null; }
+  try { sk = strokeCenterlines(shape, { res: lineGridRes(shape), stairs: S.sewing >= 2 }); } catch (e) { return null; }
   if (!sk || !sk.chains.length) return null;
   if (shape.length > 1 && sk.meanHalf * 2 > S.lineMaxWidth * S.lineWide) return null; // a mass with holes in it, not a network of lines
   const todo = [];
@@ -682,7 +755,7 @@ const narrowScale = (w) => Math.max(0.45, Math.min(1, 0.4 + 0.2 * w));
  */
 function denseFill(fx, f, S, stroke) {
   const out = { ...fx, minRow: S.denseMinRow, minPiece: S.denseMinPiece };
-  if (f.spacing == null) out.spacing = S.denseSpacing;
+  if (f.spacing == null) out.spacing = (S.denseSpacing * 100) / percentOf(S);
   if (f.stitchLen == null) out.stitchLen = S.denseStitchLen;
   if (f.pullComp == null) out.pullComp = 0;
   if (f.inset == null) out.inset = S.denseWeight > 0 ? 0 : stroke >= S.denseInsetStroke ? S.denseInset : 0;
@@ -762,12 +835,33 @@ function isLettering(obj, S) {
   return obj.letters.stroke * k < S.pictureLineBelow;
 }
 
+/** How the satin columns of an object are laid, and what they are judged by. */
+function columnsOf(obj, S) {
+  const ss = satinSettings(obj, S), own = !!(obj.fill && obj.fill.satin && obj.fill.satin.pullComp != null);
+  // The checks were set for columns with 0.3 mm from stitch to stitch: what is judged is the column's course, not how close it is sewn.
+  const deep = S.sewing >= 2 ? Math.max(4, Math.round(1.2 / ss.spacing)) : 4;
+  const widthOf = (shape) => (2 * shape.reduce((s, r, i) => s + (i ? -1 : 1) * ringArea(r), 0)) / Math.max(1e-6, shape.reduce((s, r) => s + ringPerimeter(r), 0));
+  const layOut = (shape, start, meanW, goal = null) => satinIsland(S.sewing >= 2 ? openHoles(shape) : shape, { ...ss, branch: S.sewing >= 2, goal, pullComp: own ? ss.pullComp : ss.pullComp * narrowScale(meanW), start });
+  return { ss, deep, widthOf, layOut };
+}
+
+/** Where a person wants a shape to end (or to begin), in the hoop's frame; null when it is left to the engine. */
+const endOf = (obj, key = "end") => (obj.sew && obj.sew[key] ? (ownLines(obj, [[obj.sew[key]]])[0] || [])[0] || null : null);
+
+/** Lines kept with an object (in its own frame), where the object is now. */
+function ownLines(obj, lines) {
+  if (!Array.isArray(lines)) return [];
+  const good = lines.filter((l) => Array.isArray(l) && l.length && l.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
+  return obj.transform ? transformRings(good, composeMatrix(obj.transform)) : good;
+}
+
 /**
  * The runs for one object: [{ pts, join, connectMax, kind, color }] in sewing order.
  * `needle` is where the previous run ended (a hint for where to begin). Warnings are pushed onto `warn`.
  */
 function objectRuns(item, needle, S0, warn, info) {
-  const obj = item.obj;
+  let obj = item.obj;
+  if (item.plain) { obj = { ...obj, letters: undefined }; item = { ...item, textDense: false, textFill: false, textLines: false }; } // (taken for a letter, and none: strokes.js)
   let S = obj.source === "image" || !(S0.handLineMaxWidth < S0.lineMaxWidth) ? S0 : { ...S0, lineMaxWidth: S0.handLineMaxWidth }; // (a thin line is up to lineMaxWidth wide only for a shape made from a picture)
   // typed lettering with thin strokes is lines from end to end: a letter is a line up to textLineMax wide (see textLineBelow)
   if (item.textLines) S = { ...S, lineMaxWidth: Math.max(S.lineMaxWidth, S0.textLineMax) };
@@ -775,25 +869,41 @@ function objectRuns(item, needle, S0, warn, info) {
   const runs = [];
   const fill = obj.fill || {};
   let fillType = fill.type || "auto";
+  const special = fillStitch(fillType);
+  if (!special && !["auto", "tatami", "satin", "none"].includes(fillType)) fillType = "auto"; // (from a newer version of the app)
   // heavy lettering at a small size (Impact at 6 mm: strokes 1.4 mm, counters 0.4): a satin column round a letter that thick fans out, and a fill is sewn in plain rows
-  if (fillType === "auto" && item.textFill) fillType = "tatami";
+  // (by the newer rules small letters are tried as satin first, from textSatinCap up: see `word` below)
+  const known = item.strokes === true; // (it was looked at before: strokes.js)
+  if (known && isEdgeLine(obj)) obj = { ...obj, fill: { ...obj.fill, inset: undefined } }; // (the edge line is gone, so a dot that is filled goes up to its edge again)
+  const small = known || S.sewing >= 2 && fillType === "auto" && obj.kind === "text" && item.textDense && item.textSize >= S.textSatinCap && item.textStroke >= S.textSatinStroke;
+  if (fillType === "auto" && item.textFill && !small) fillType = "tatami";
   const fc = item.color;
   const stroke = obj.stroke && obj.stroke.type && obj.stroke.type !== "none" ? obj.stroke : null;
   let at = needle;
 
   if (item.part === "fill" && fillType !== "none") {
-    const fs = fillSettings(obj, S.fabric);
-    const ss = satinSettings(obj, S.fabric, S);
+    const fs = fillSettings(obj, special ? { ...S, sewing: 2 } : S); // (the added stitches came with the second set of rules: their density is counted one way only)
+    const { ss, deep, layOut: layColumns, widthOf } = columnsOf(obj, S);
+    const spread = S.sewing >= 2 ? ss.spacing / 0.3 : 1;
     // Islands in the order the needle meets them.
-    const islands = planIslands(islandsOf(rings).map((is) => ({ is, shape: [is.outer, ...is.holes] })), at);
-    for (const { is, shape } of islands) {
+    const pieces = islandsOf(rings).map((is) => ({ is, shape: [is.outer, ...is.holes] }));
+    const islands = obj.read ? readingOrder(pieces, bakeObject(obj), obj.read) : planIslands(pieces, at); // (`read`: a text whose letters were given an order)
+    // (undefined: each piece is judged by itself, as below)
+    let word = S.sewing >= 2 && fillType === "auto" && (known || obj.kind === "text") && (small || (!item.textDense && !item.textFill && !item.textLines))
+      ? satinWord(islands.filter(({ is }) => ringArea(is.outer) >= S.minIsland), (shape, start, goal) => layColumns(shape, start, widthOf(shape), goal), { stroke: known ? 0 : item.textStroke, spacing: ss.spacing, closer: ss.closer, deep, pullComp: ss.pullComp, start: at }, known ? { ...(obj.letters ? {} : STROKE), most: 0, clean: 0, open: 0, shut: 1, tight: 1 } : {}) : undefined;
+    if (small && !known && !word) { word = undefined; fillType = "tatami"; } // (satin does not suit them: rows, as for smaller letters)
+    for (let index = 0; index < islands.length; index++) {
+      const { is, shape } = islands[index], after = S.sewing >= 2 && islands[index + 1] ? islands[index + 1].is.outer : null;
+      /** The place the needle goes to when this island is done (or null). */
+      const goalOf = () => (after ? (is.outer.length * after.length < 4e6 ? closest(is.outer, after) : after[0]) : endOf(obj));
       const area = ringArea(is.outer) - is.holes.reduce((s, h) => s + ringArea(h), 0);
-      if (area < S.minIsland) { warn.push({ kind: "tiny", objectId: obj.id, message: `A piece of "${obj.name || obj.id}" is too small to sew (${area.toFixed(2)} mm²) and was left out.` }); continue; }
+      // (a crumb under 0.05 mm² is what rounding leaves, nobody drew it: not worth a word)
+      if (area < S.minIsland) { if (area >= 0.05) warn.push({ kind: "tiny", objectId: obj.id, message: `A piece of "${obj.name || obj.id}" is too small to sew (${area.toFixed(2)} mm²) and was left out.` }); continue; }
 
       const meanW = (2 * area) / Math.max(1e-6, shape.reduce((s, r) => s + ringPerimeter(r), 0));
       // A hairline, small lettering, a lash, a hair, a vein, a twig or the lines of line art: one line of thread along the middle, as thin as the
       // drawing, not a filled strip. Each island is sewn by ONE of the ways below (a line here, satin, or tatami with its thin arms as lines).
-      if (fillType === "auto" && meanW < S.lineMaxWidth && area / meanW >= S.lineRatio * meanW && is.holes.length <= S.lineHoles) {
+      if (fillType === "auto" && !(word && word.get(is)) && meanW < S.lineMaxWidth && area / meanW >= S.lineRatio * meanW && is.holes.length <= S.lineHoles) {
         const ln = thinLine(shape, at, S);
         if (ln) {
           info.push({ objectId: obj.id, kind: "line", area, why: "thin line", satin: null });
@@ -802,41 +912,69 @@ function objectRuns(item, needle, S0, warn, info) {
           continue;
         }
       }
-      let kind = fillType;
+      /** The piece sewn in one of the added stitches (`own`: its settings, `set`: the general ones). False when it is too small for that. */
+      const sewAdded = (added, own, set, because) => {
+        const layer = item.layer || 0;
+        const ctx = { start: at, goal: goalOf(), angle: set.angle, spacing: set.spacing, stitchLen: set.stitchLen, pullComp: set.pullComp, percent: percentOf(S), layer, carve: fill.carve && Array.isArray(fill.carve.lines) ? fill.carve : null, edge: added.steps && stroke ? outlineReach(stroke) : null, guides: ownLines(obj, fill.guides), centre: (ownLines(obj, fill.centre ? [[fill.centre]] : null)[0] || [])[0] };
+        const ulType = layer ? "none" : set.underlay === "auto" || set.underlay == null ? (added.solid && added.pitch(sewnAs(added, own, percentOf(S)), set) < 0.4 ? autoFillUnderlay(area, S.fabric) : "none") : set.underlay;
+        const under = ulType === "none" ? [] : fillUnderlayRuns(shape, { type: ulType, layers: set.layers, angle: set.angle, start: at, plan: true });
+        if (under.length) ctx.start = under[under.length - 1].slice(-1)[0];
+        let made = [];
+        try { made = sewFill(added, shape, own, ctx); } catch (e) { made = []; } // (one odd island must never stop the whole design)
+        if (!made.length && !layer && !added.steps) return false;
+        const linked = made.length && !added.steps && hidesCloth(added, own, { ...set, percent: percentOf(S) }) ? linker(shape, Math.min(2.5, settingsFor(added, own).longest || 2.5)) : null;
+        if (linked) { for (const p of under) runs.push(linked(p, "underlay", fc)); for (const r of made) runs.push(linked(r.pts, r.under ? "underlay" : "fill", fc)); }
+        else under.forEach((p, i) => runs.push({ pts: p, join: i > 0, connectMax: S.joinWithinIsland, kind: "underlay", color: fc }));
+        if (!linked) made.forEach((r, i) => runs.push({ pts: r.pts, join: i === 0 ? under.length > 0 : !!(r.under || made[i - 1].under), connectMax: S.joinWithinIsland, kind: r.under ? "underlay" : "fill", color: fc }));
+        if (made.length) at = made[made.length - 1].pts.slice(-1)[0];
+        info.push({ objectId: obj.id, kind: added.id, area, why: because, satin: null });
+        return true;
+      };
+      if (special) {
+        if (sewAdded(special, ownSettings(fill), fs, "chosen")) continue;
+        warn.push({ kind: "plain", objectId: obj.id, message: `A piece of "${obj.name || obj.id}" is too small for ${special.label.toLowerCase()} and was filled plainly.` });
+      }
+      let kind = special ? "tatami" : fillType;
+      const inRows = kind === "satin" && S.sewing >= 2 && !item.textDense; // (satin was asked for: a piece too wide for one stitch across is sewn in rows of it, see below)
       let satin = null;
       let why = kind === "tatami" ? "chosen" : kind === "satin" ? "" : "wide area";
-      if (kind === "auto" || kind === "satin") {
+      if (word !== undefined) {
+        satin = (word && word.get(is)) || null;
+        why = satin ? "" : word ? "a dot, or no stroke to follow" : "the strokes of these letters are wide: all of them are filled";
+      } else if (kind === "auto" || kind === "satin") {
         const limit = kind === "auto" ? S.autoSatinWidth : S.maxSatinWidth;
         // (a shape of thousands of points, a field cut by hundreds of holes, is no column: looking for strokes in it only costs minutes)
-        const tryable = kind === "satin" || (meanW <= limit * 0.8 && shape.reduce((a, r) => a + r.length, 0) <= 4000);
+        const tryable = (kind === "satin" && !(inRows && (meanW > (1.3 * ss.maxWidth) / S.satinCoverage || shape.reduce((a, r) => a + r.length, 0) > 4000))) || (kind === "auto" && item.strokes !== false && meanW <= limit * 0.8 && shape.reduce((a, r) => a + r.length, 0) <= 4000);
+        if (!tryable && kind === "satin") why = "too wide for a column";
         if (tryable) {
           // A shape the satin layout cannot make sense of is filled instead: one odd island must never stop the whole design.
-          try { satin = satinIsland(shape, { ...ss, pullComp: (obj.fill && obj.fill.satin && obj.fill.satin.pullComp != null) ? ss.pullComp : ss.pullComp * narrowScale(meanW), start: at }); } catch (e) { satin = null; }
+          try { satin = layColumns(shape, at, meanW, goalOf()); } catch (e) { satin = null; }
           why = satin ? "" : "no stroke to follow";
           if (satin) {
             const strokeLike = satin.maxWidth <= limit && satin.length >= (kind === "auto" ? S.autoSatinRatio : 2.2) * satin.meanWidth
               && (kind !== "auto" || satin.maxWidth <= S.autoSatinSteady * satin.meanWidth);
-            const cov = coverageOf(satin.tops, shape, { threadMm: Math.max(0.45, ss.spacing * 1.25), res: 8 });
+            const step = ss.spacing * (ss.closer ? ss.closer(satin.meanWidth) : 1);
+            const cov = coverageOf(satin.tops, shape, { threadMm: Math.max(0.45, step * 1.25), res: 8, deep });
             const gap = satinEdgeGap(satin.tops);
             if (!strokeLike) why = `not stroke-like (${satin.maxWidth.toFixed(1)} mm wide, ${satin.length.toFixed(0)} mm long)`;
-            else why = `satin check: covered ${cov.covered.toFixed(2)}, spill ${cov.spill.toFixed(2)}, dense ${cov.dense.toFixed(2)}, excess ${(satin.topLength / Math.max(1e-6, area / ss.spacing)).toFixed(2)}`;
+            else why = `satin check: covered ${cov.covered.toFixed(2)}, spill ${cov.spill.toFixed(2)}, dense ${cov.dense.toFixed(2)}, excess ${(satin.topLength / Math.max(1e-6, area / step)).toFixed(2)}`;
             // The thread laid down against what the shape needs: well over means columns piled on each other or stitches flung sideways.
-            const excess = satin.topLength / Math.max(1e-6, area / ss.spacing);
+            const excess = satin.topLength / Math.max(1e-6, area / step);
             // a narrow column needs more thread than its area says (the stitch is the column's width plus the pull allowance)
             const allowed = S.satinExcess + 1.0 / Math.max(0.8, satin.meanWidth);
             // (the engine's own choice, "auto", is held to a tighter edge than a satin the person asked for; typed lettering to a wider one)
-            const gapLimit = kind === "auto" ? (isLettering(obj, S) ? S.textSatinGap : S.autoSatinGap) : S.satinGap;
+            const gapLimit = spread * (kind === "auto" ? (isLettering(obj, S) ? S.textSatinGap : S.autoSatinGap) : S.satinGap);
             const refusals = [];
             if (cov.covered < S.satinCoverage) refusals.push(`covers only ${Math.round(cov.covered * 100)}%`);
             if (cov.spill > S.satinSpill) refusals.push(`${Math.round(cov.spill * 100)}% spills past the edge`);
             if (excess > allowed) refusals.push(`uses ${excess.toFixed(2)}x the thread it needs (up to ${allowed.toFixed(2)})`);
             if (cov.dense > S.satinDense) refusals.push(`${Math.round(cov.dense * 100)}% piled four threads deep`);
-            if (gap > gapLimit) refusals.push(`needle holes ${gap.toFixed(1)} mm apart on an edge (up to ${gapLimit})`);
+            if (gap > gapLimit) refusals.push(`needle holes ${gap.toFixed(1)} mm apart on an edge (up to ${Math.round(gapLimit * 100) / 100})`);
             const good = refusals.length === 0;
             if (strokeLike && !good) why = `satin refused: ${refusals.join("; ")}`;
             if (kind === "auto" && !(strokeLike && good)) satin = null;
             else if (kind === "satin" && !good) {
-              warn.push({ kind: "satin-gaps", objectId: obj.id, message: `Satin on "${obj.name || obj.id}" would leave gaps here (${Math.round(cov.covered * 100)}% covered); it was filled instead.` });
+              if (!inRows) warn.push({ kind: "satin-gaps", objectId: obj.id, message: `Satin on "${obj.name || obj.id}" would leave gaps here (${Math.round(cov.covered * 100)}% covered); it was filled instead.` });
               satin = null;
             } else if (satin.maxWidth > S.maxSatinWidth + 0.5) {
               warn.push({ kind: "satin-wide", objectId: obj.id, message: `"${obj.name || obj.id}" has a satin stroke ${satin.maxWidth.toFixed(1)} mm wide; over ${S.maxSatinWidth} mm the stitches can snag.` });
@@ -844,7 +982,23 @@ function objectRuns(item, needle, S0, warn, info) {
           }
         }
       }
+      // Satin on a piece too wide for one stitch across: the rows go straight over it, each split as long as a stitch may be. (The older rules sew plain rows there, which look as if satin had never been picked.)
+      // (such a design sews on as it always did, but the page can say why satin does not show)
+      if (kind === "satin" && !satin && S.sewing < 2 && !item.textDense && !warn.some((w) => w.objectId === obj.id && (w.kind === "satin-gaps" || w.kind === "satin-plain"))) {
+        warn.push({ kind: "satin-plain", objectId: obj.id, quiet: true, message: `"${obj.name || obj.id}" is too wide for satin by the older stitching of this design, so it is sewn in plain rows.` });
+      }
+      if (inRows && !satin) {
+        const by = fill.satin || {}, set = { ...fs, underlay: by.underlay === "none" ? "none" : "auto" };
+        if (sewAdded(fillStitch("wide"), finite(by.spacing) ? { density: by.spacing } : {}, set, why)) {
+          if (!warn.some((w) => w.kind === "satin-rows" && w.objectId === obj.id)) warn.push({ kind: "satin-rows", objectId: obj.id, quiet: true, message: `"${obj.name || obj.id}" is too wide for one satin stitch across, so its rows are split.` });
+          continue;
+        }
+      }
       info.push({ objectId: obj.id, kind: satin ? "satin" : kind === "none" ? "none" : "tatami", area, why: satin ? "" : why, satin: satin ? { columns: satin.columns, meanWidth: satin.meanWidth, maxWidth: satin.maxWidth, excess: satin.topLength / Math.max(1e-6, area / ss.spacing) } : null });
+      if (satin && S.sewing >= 2 && !word) {
+        try { satin = coverBare(satin, shape, { spacing: ss.spacing, pullComp: ss.pullComp }); } catch (e) { /* (the columns alone are still a sewn letter) */ }
+      }
+      if (satin && S.sewing >= 2) satin = { ...satin, paths: satin.paths.map((p) => splitLong(p)) };
       if (satin) {
         satin.paths.forEach((p, i) => runs.push({ pts: p, join: i > 0, connectMax: S.joinColumns, kind: "satin", color: fc }));
         at = satin.paths[satin.paths.length - 1].slice(-1)[0];
@@ -858,15 +1012,18 @@ function objectRuns(item, needle, S0, warn, info) {
         let cut = null;
         try { cut = fillType === "auto" && !giant ? thinArms(shape, area, S) : null; } catch (e) { cut = null; } // (one odd island must never stop the whole design)
         const fillShape = cut ? cut.body : shape;
-        const under = fillUnderlayRuns(fillShape, { type: giant && ul !== "none" ? "tatami" : ul, angle: fx.angle, start: at, lite: giant });
-        under.forEach((p, i) => { runs.push({ pts: p, join: i > 0, connectMax: S.joinWithinIsland, kind: "underlay", color: fc }); at = p[p.length - 1]; });
+        const under = fillUnderlayRuns(fillShape, { type: giant && ul !== "none" ? "tatami" : ul, layers: fs.layers, angle: fx.angle, start: at, lite: giant, plan: S.sewing >= 2 });
+        const linked = S.sewing >= 2 && !giant ? linker(fillShape) : null, goal = goalOf();
+        if (linked) for (const p of under) { runs.push(linked(p, "underlay", fc)); at = p[p.length - 1]; }
+        else under.forEach((p, i) => { runs.push({ pts: p, join: i > 0, connectMax: S.joinWithinIsland, kind: "underlay", color: fc }); at = p[p.length - 1]; });
         // The top stitches reach a touch past the edge, so a neighbouring colour sewn later overlaps them instead of leaving a line
         // of bare cloth between the two (and the thread's pull is allowed for).
         // (dense letters with denseWeight: the rows are laid in the shape with its thick strokes taken in, so the stitched letter is as heavy as the drawn one; the shape itself is not changed)
         const rowShape = item.textDense && S.denseWeight > 0 && !giant ? lightenThick(fillShape, { step: S.denseStep, core: S.denseCore, max: S.denseTrim }) : fillShape;
         const reach = fx.grow > 0 ? offsetRings(rowShape, fx.grow, { join: "miter", miterLimit: 2 }) : rowShape;
         const rowsIn = reach.length ? reach : fillShape;
-        let top = tatamiFill(rowsIn, { ...fx, start: at, lite: giant });
+        const way = { start: at, goal, plan: S.sewing >= 2, lite: giant };
+        let top = tatamiFill(rowsIn, { ...fx, ...way });
         if ((item.textDense || (S.denseRescueLetters > 0 && obj.letters)) && S.denseRescue > 0 && !giant) {
           // (parts of the drawn letter no thread reaches: see rescue.js. The drawn shape is put back round them and the rows laid again; the new rows are kept only when they leave less
           // of the letter bare than the old ones (laying the rows again moves them all), and at most twice. A letter found in a picture that is not sewn dense (a connected script is one
@@ -885,7 +1042,7 @@ function objectRuns(item, needle, S0, warn, info) {
               const back = piece.length ? intersectRings(fillShape, piece) : [];
               const again = back.length ? unionRings(rowsIn, back) : null;
               if (!again || !again.length) break;
-              const next = tatamiFill(again, { ...again2, start: at, lite: giant });
+              const next = tatamiFill(again, { ...again2, ...way });
               const nextBare = unsewnPatches(fillShape, next.paths, ro);
               const nextLeft = bareArea(next.paths);
               if (!(nextLeft < left)) break;
@@ -893,7 +1050,8 @@ function objectRuns(item, needle, S0, warn, info) {
             } catch (e) { break; }
           }
         }
-        top.paths.forEach((p, i) => { runs.push({ pts: p, join: i === 0 && under.length > 0, connectMax: S.joinWithinIsland, kind: "fill", color: fc }); at = p[p.length - 1]; });
+        if (linked) for (const p of top.paths) { runs.push(linked(p, "fill", fc)); at = p[p.length - 1]; }
+        else top.paths.forEach((p, i) => { runs.push({ pts: p, join: i === 0 && under.length > 0, connectMax: S.joinWithinIsland, kind: "fill", color: fc }); at = p[p.length - 1]; });
         if (cut) {
           for (const arm of cut.arms) {
             const ln = thinLine(arm, at, S);
@@ -910,12 +1068,27 @@ function objectRuns(item, needle, S0, warn, info) {
   if (item.part === "line" && stroke) {
     // Open lines (the fine lines of a picture): bean stitch (one thread sewn three times), a running stitch, or a narrow satin column, each line
     // in the order and the direction that leave the fewest long hops. A hop under the trim distance is a jump the thread is not cut for.
-    const st = strokeSettings(stroke);
-    const lines = orderLines(item.lines, at);
+    const st = strokeSettings(stroke, S);
+    const decor = lineStitch(st.type);
+    if (decor && decor.whole) { // (sews all its lines at once, in its own order)
+      const made = sewWhole(decor, item.lines, ownSettings(st), { start: at, percent: percentOf(S) });
+      for (const p of made) runs.push({ pts: p, join: false, connectMax: 0, kind: "line", color: item.color });
+      info.push({ objectId: obj.id, kind: "line", area: 0, why: "fine lines", lines: item.lines.length, satin: null });
+      return runs;
+    }
+    const lines = orderLines(item.lines, at, { start: endOf(obj, "start"), end: endOf(obj) });
     let count = 0;
     for (const ln of lines) {
       let pts;
-      if (st.type === "satin") pts = satinAlong(ln, { spacing: Math.min(st.spacing, 0.35), closed: false, half: st.width / 2, pullComp: 0.1 });
+      if (decor) {
+        const own = sewLine(decor, ln, ownSettings(st), item.layer, percentOf(S));
+        for (const p of own) runs.push({ pts: p, join: false, connectMax: 0, kind: "line", color: item.color });
+        if (!own.length && !item.layer) warn.push({ kind: "short-line", objectId: obj.id, message: `"${obj.name || obj.id}" is too short for ${decor.label.toLowerCase()} and was left out. Make the line longer.` });
+        count++;
+        continue;
+      }
+      if (st.type === "satin" && st.corner) pts = satinCorners(ln, { spacing: Math.min(st.spacing, 0.35), closed: false, half: st.width / 2, pullComp: 0.1, corner: st.corner });
+      else if (st.type === "satin") pts = satinAlong(ln, { spacing: Math.min(st.spacing, 0.35), closed: false, half: st.width / 2, pullComp: 0.1 });
       else if (st.type === "run") pts = S.lineDev > 0 ? curveRun(densify(ln, 0.25, false), { len: st.len, dev: S.lineDev }) : runAlong(ln, { len: st.len });
       else pts = beanAlong(ln, { len: st.len, dev: S.lineDev > 0 ? S.lineDev : 0 });
       if (pts.length < 2) continue;
@@ -926,19 +1099,55 @@ function objectRuns(item, needle, S0, warn, info) {
   }
 
   if (item.part === "stroke" && stroke) {
-    const sruns = outlineRuns(rings, { ...strokeSettings(stroke), start: at });
+    const decor = lineStitch(stroke.type);
+    const sruns = decor ? sewOutline(decor, rings, ownSettings(stroke), { position: stroke.position, start: at, step: item.layer, percent: percentOf(S) }) : outlineRuns(rings, { ...strokeSettings(stroke, S), start: at });
     sruns.forEach((p) => runs.push({ pts: p, join: false, connectMax: 1, kind: "outline", color: item.color }));
   }
   return runs;
 }
 
 /**
+ * For the runs of one island, given one after the other: each is begun with a run inside the shape from where the one before it ended, so the thread is not cut in between. (Under a fill
+ * nothing of it shows. Over rows that are sewn already it is made only when it is short.) `len`: the stitches of those runs.
+ */
+function linker(shape, len = 2.5) {
+  let inside = null, at = null, sewn = false;
+  return (pts, kind, color) => {
+    let way = null;
+    if (at) way = (inside || (inside = new Inside(shape, { len }))).way(at, pts[0], sewn ? 14 : 120);
+    at = pts[pts.length - 1];
+    if (kind !== "underlay") sewn = true;
+    return way ? { pts: way.length ? [...way, ...pts] : pts, join: true, connectMax: 1e6, kind, color } : { pts, join: false, connectMax: 0, kind, color };
+  };
+}
+
+/** objectRuns, or what it gave the last time everything it depends on was the same. (Nothing that uses the runs changes them.) */
+function rememberedRuns(item, needle, S, warn, info, memory, setup) {
+  if (item.part === "photo") return item.runs;
+  if (!memory || !item.names) return objectRuns(item, needle, S, warn, info);
+  const text = `${item.textDense ? "d" : item.textFill ? "f" : item.textLines ? "l" : ""}${item.strokes === undefined ? "" : item.strokes ? "+" : "-"}${item.plain ? "p" : ""}`;
+  const name = `runs:${item.names.all}|${item.part}${item.layer || 0}${text}|${needle ? `${needle[0]},${needle[1]}` : "-"}|${setup}`;
+  let made = memory.get(name);
+  if (!made) {
+    const w = [], i = [], runs = objectRuns(item, needle, S, w, i);
+    made = memory.put(name, { runs, warn: w, info: i }, runs.reduce((n, r) => n + r.pts.length, 1));
+  }
+  warn.push(...made.warn);
+  info.push(...made.info);
+  return made.runs;
+}
+
+/**
  * Make the pattern.
  * @param {{ objects: object[], name?: string }} design
  * @param {object} options  see ENGINE_DEFAULTS
- * @returns {{ pattern, warnings: {kind, objectId, message}[], blocks, runs: number, ms: number }}
+ * @param {object} [memory]  what was made the last times (createMemory in memory.js): only what has changed is sewn again, and the stitches are the same as without it
+ * @returns {{ pattern, warnings: {kind, objectId, message}[], stops: { at: number, jobs: { id, name, what }[] }[], runs: number, ms: number }}
  */
-export function generate(design, options = {}) {
+export const generate = (design, options = {}, memory = null) => toEnd(generateSteps(design, options, memory));
+
+/** The same in steps (../steps.js), one for each piece. Given up half way it has lost nothing: what is in the memory by then need not be sewn again. */
+export function* generateSteps(design, options = {}, memory = null) {
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
   const S = { ...ENGINE_DEFAULTS, ...(design.settings || {}), ...options };
   const warn = [];
@@ -949,16 +1158,44 @@ export function generate(design, options = {}) {
   // how many letters each block of lettering found in a picture has (a block is a line or a word the finder found: see denseMinLetters)
   const letterBlocks = new Map();
   if (S.denseLetters > 0 && S.denseInPictures > 0) for (const o of design.objects || []) if (o && o.letters && o.letters.stroke > 0) letterBlocks.set(o.letters.block, (letterBlocks.get(o.letters.block) || 0) + 1);
-  (design.objects || []).forEach((obj, objIndex) => {
-    if (!obj || obj.visible === false) return;
+  const setup = memory ? fingerprint([], JSON.stringify(S)) : "";
+  let photoGuess = 0; // about how many stitches the photographs will come to
+  if (memory) memory.begin();
+  const early = (design.objects || []).some((o) => o && o.photo) ? 0.5 : 0.02; // (photographs are sewn while the items are listed)
+  const begun = S.sewing >= 2 ? early + 0.2 * (0.95 - early) : early; // (how far it is when the strokes have been looked at)
+  for (const [objIndex, obj] of (design.objects || []).entries()) {
+    if (!obj || obj.visible === false) continue;
+    const names = memory ? objectNames(obj) : null; // (null too for a damaged object: that is worked out afresh each time)
     const open = obj.open === true; // an object of open lines (no fill): its rings are polylines of two points or more
     const baked = bakeObject(obj).filter((r) => Array.isArray(r) && r.length >= (open ? 2 : 3));
     let rings = baked.filter((r) => r.every(sane));
     if (rings.length < baked.length) warn.push({ kind: "far", objectId: obj.id, message: `"${obj.name || obj.id}" has a part that is not a usable shape (or lies far outside the hoop) and was left out.` });
-    if (!rings.length) return;
+    if (!rings.length) continue;
+    // A photograph (see photo/index.js): each of its thread colours is an item of its own, in the order the photograph asks for.
+    if (obj.photo && !open) {
+      if (!wholePhoto(obj.photo)) { warn.push({ kind: "photo", objectId: obj.id, message: `The picture kept in "${obj.name || obj.id}" is damaged, so it was left out.` }); continue; }
+      photoGuess += guessPhoto(obj.photo, rings);
+      if (photoGuess > S.maxStitches) continue; // (told below)
+      yield (early * objIndex) / design.objects.length;
+      const box = bboxOf(rings), name = names ? `photo:${names.all}|${S.cloth || ""}` : null;
+      let layers = name ? memory.get(name) : undefined;
+      if (!layers) {
+        layers = [];
+        let points = 1;
+        for (const r of sewPhoto(obj, rings, { cloth: S.cloth })) {
+          if (!layers.length || layers[layers.length - 1].hex !== r.color) layers.push({ hex: r.color, color: parseColor(r.color), runs: [] });
+          const layer = layers[layers.length - 1];
+          layer.runs.push({ pts: r.pts, join: false, connectMax: 1, kind: r.under ? "underlay" : "photo", color: layer.color });
+          points += r.pts.length;
+        }
+        if (name) memory.put(name, layers, points);
+      }
+      layers.forEach(({ color, runs }, layer) => items.push({ obj, objIndex, names, part: "photo", layer, rings, box, color, colorKey: `${color.r},${color.g},${color.b}`, detail: obj.layer === "detail", runs }));
+      continue;
+    }
     // Typed lettering is sewn one way from end to end, by how wide its strokes are (S.textLineBelow). In heavy lettering the hairlines and serifs are widened to what a needle
     // can follow (see geometry/thin.js); the stored letters are not changed.
-    let textStroke = 0, textCap = 0, textFill = false, textLines = false, textDense = false;
+    let textStroke = 0, textCap = 0, textSize = 0, textFill = false, textLines = false, textDense = false;
     if ((isLettering(obj, S) || isDenseLetter(obj, S, letterBlocks)) && !open) {
       // (a letter found in a picture carries the typical stroke of its run: the rule is the run's, not the letter's)
       // (and if the shape has been made bigger or smaller since it was found, its run's numbers go with it)
@@ -966,6 +1203,7 @@ export function generate(design, options = {}) {
       textStroke = obj.kind === "text" ? meanStrokeWidth(rings) : obj.letters.stroke * k;
       const cap = obj.letters && obj.letters.cap > 0 ? obj.letters.cap * k : letterHeight(rings);
       textCap = cap;
+      textSize = obj.cap > 0 ? obj.cap * (obj.transform ? Math.sqrt(Math.abs((obj.transform.sx ?? 1) * (obj.transform.sy ?? 1))) || 1 : 1) : obj.letters && obj.letters.size > 0 ? obj.letters.size * k : cap; // (`cap` of a typed text: its size, `letters.size` of a letter in a picture: that of its line. The letters of "goes" are lower than those of KAZI at the same size)
       // small typed lettering is sewn dense whatever its weight (see denseLetters): no lines, no satin, a fill with its thin strokes widened to what a needle can follow
       textDense = isDenseLetter(obj, S, letterBlocks) && cap <= S.denseCap;
       // lines up to textLineBelow, but only up to the old limit for a face with hairlines and serifs: a line is one thread wide whatever the drawing, and in a Times or a Georgia that
@@ -984,40 +1222,85 @@ export function generate(design, options = {}) {
     const fill = obj.fill || {};
     const stroke = obj.stroke && obj.stroke.type && obj.stroke.type !== "none" ? obj.stroke : null;
     const detail = obj.layer === "detail";
+    /** Lines, sewn with the object's line stitch: an open object's own, or the middle of a closed shape's strokes. */
+    const asLines = (lines) => {
+      const color = parseColor(stroke.color || fill.color), decor = lineStitch(stroke.type), half = outlineWidth(stroke) / 2 + 0.1, foot = lines.map((r) => footprint(r, half));
+      const item = { obj, objIndex, names, part: "line", lines, rings: foot, box: bboxOf(foot), color, colorKey: `${color.r},${color.g},${color.b}`, detail }, steps = stepsOf(decor, stroke);
+      if (steps) steps.list.forEach(({ stop }, layer) => items.push({ ...item, layer, stop })); else items.push(item);
+    };
     if (open) {
-      if (!stroke) return;
+      if (!stroke) continue;
       const color = parseColor(stroke.color || fill.color);
-      const half = (stroke.type === "satin" ? strokeSettings(stroke).width : 0.5) / 2 + 0.1;
+      const decor = lineStitch(stroke.type);
+      const half = outlineWidth(stroke) / 2 + 0.1;
       const foot = rings.map((r) => footprint(r, half));
-      items.push({ obj, objIndex, part: "line", lines: rings, rings: foot, box: bboxOf(foot), color, colorKey: `${color.r},${color.g},${color.b}`, detail });
-      return;
+      const item = { obj, objIndex, names, part: "line", lines: rings, rings: foot, box: bboxOf(foot), color, colorKey: `${color.r},${color.g},${color.b}`, detail };
+      const steps = stepsOf(decor, stroke);
+      if (steps) steps.list.forEach(({ stop }, layer) => items.push({ ...item, layer, stop }));
+      else items.push(item);
+      continue;
     }
     const box = bboxOf(rings);
-    // An object is up to two items: its fill, and its outline (which has its own colour).
+    // An object is up to two items: its fill, and its outline (which has its own colour). A stitch that stops for a person's hands is an item for every step of it.
+    let edgeStop = null;
     if ((fill.type || "auto") !== "none") {
       const color = parseColor(fill.color);
-      items.push({ obj, objIndex, part: "fill", rings, box, color, colorKey: `${color.r},${color.g},${color.b}`, detail, textStroke, textCap, textFill, textLines, textDense });
+      const special = fillStitch(fill.type), steps = stepsOf(special, fill);
+      const item = { obj, objIndex, names, part: "fill", rings, box, color, colorKey: `${color.r},${color.g},${color.b}`, detail, textStroke, textCap, textSize, textFill, textLines, textDense, hides: !special || hidesCloth(special, ownSettings(fill), { ...fillSettings(obj, { ...S, sewing: 2 }), percent: percentOf(S) }) };
+      if (steps) { steps.list.forEach(({ stop }, layer) => items.push({ ...item, layer, stop, hides: stop === "lay" })); edgeStop = steps.edge; } // (cloth hides all that was sewn before it is laid)
+      else items.push(item);
+      // a stitch in two colours is one more item on top of the first
+      const more = special && special.layers ? special.layers(settingsFor(special, ownSettings(fill))) : [];
+      for (let layer = 1; layer < more.length; layer++) { const c2 = parseColor(more[layer]); items.push({ obj, objIndex, names, part: "fill", layer, rings, box, color: c2, colorKey: `${c2.r},${c2.g},${c2.b}`, detail }); }
     }
-    if (stroke) {
+    const middle = stroke && stroke.position === "middle" ? middleLines(rings) : null;
+    if (middle && middle.length) asLines(middle);
+    else if (stroke) {
       const color = parseColor(stroke.color || fill.color);
-      const pad = stroke.type === "satin" ? strokeSettings(stroke).width : 0.5;
-      items.push({ obj, objIndex, part: "stroke", rings, box: [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad], color, colorKey: `${color.r},${color.g},${color.b}`, detail });
+      const decor = lineStitch(stroke.type);
+      const pad = outlineWidth(stroke) + (decor ? 0.3 : 0);
+      const item = { obj, objIndex, names, part: "stroke", rings, box: [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad], color, colorKey: `${color.r},${color.g},${color.b}`, detail, stop: edgeStop };
+      const steps = stepsOf(decor, stroke);
+      if (steps) steps.list.forEach(({ stop }, layer) => items.push({ ...item, layer, stop: stop || (layer ? null : edgeStop) }));
+      else items.push(item);
     }
-  });
-  const guess = estimateStitches(items, S);
+  }
+  // A person asked the machine to stand still before a shape: the first thing of it waits for a hand.
+  const waits = new Set();
+  for (const it of items) if (it.obj.sew && it.obj.sew.before === "stop" && !waits.has(it.obj)) { waits.add(it.obj); it.stop = it.stop || "hand"; }
+  if (S.sewing >= 2) for (const p of judgeStrokes(items, { S, memory, setup, columns: (obj) => { const c = columnsOf(obj, S); return { layOut: (shape, start, goal) => c.layOut(shape, start, c.widthOf(shape), goal), o: { spacing: c.ss.spacing, closer: c.ss.closer, deep: c.deep, pullComp: c.ss.pullComp } }; } })) yield early + (begun - early) * p;
+  const each = items.map((it) => estimateStitches([it], S)), guess = photoGuess + each.reduce((a, b) => a + b, 0);
   if (guess > S.maxStitches) {
     const millions = (guess / 1e6).toFixed(guess > 1e7 ? 0 : 1);
     throw new Error(`This design would need about ${millions} million stitches, far more than a machine can sew. Make the shapes smaller or open up the stitching (a bigger row spacing).`);
   }
-  const order = scheduleOrder(items, S.optimizeColors);
-  const plan = createPlan(S);
+  const { order, halts } = scheduleOrder(items, S.optimizeColors, memory);
+  const plan = createPlan(S.sewing >= 2 && !(S.shortest > 0) ? { ...S, shortest: SHORTEST } : S);
+  const stops = []; // what a person has to do, and when: { at: the record of the pattern the machine stops at (0: before it starts), jobs: [{ id, name, what }] }
   // Moves from one run to the next that lie under what is sewn later are stitched, not jumped: a jump of more than 3 mm is a thread cut (a trim) on a machine.
-  const cover = S.hiddenTravel && order.length > 1 ? buildCover(items, order, order.map((i) => items[i].colorKey)) : null;
+  const cover = S.hiddenTravel && order.length > 1 ? buildCover(items, order, order.map((i) => (items[i].stop === "lay" ? "cloth" : items[i].colorKey))) : null;
   let needle = null;
   let runCount = 0;
+  const whole = guess - photoGuess + 60 * items.length; // (every item costs a little, however small it is)
+  let sewn = 0;
   for (let k = 0; k < order.length; k++) {
+    yield begun + ((0.95 - begun) * sewn) / whole;
+    sewn += each[order[k]] + 60;
     const item = items[order[k]];
-    const runs = objectRuns(item, needle, S, warn, info);
+    if (halts.has(k)) {
+      const jobs = halts.get(k).map((i) => ({ id: items[i].obj.id, name: items[i].obj.name || "", what: items[i].stop, ...(items[i].stop === "hand" && items[i].obj.sew.say ? { say: items[i].obj.sew.say } : {}) }));
+      if (plan.stop() || !stops.length) stops.push({ at: plan.needle() ? 1 : 0, jobs });
+      else stops[stops.length - 1].jobs.push(...jobs); // (nothing was sewn since the last stop)
+    }
+    // (a shape cut over two hoops is sewn the same way in both, whatever was sewn before it: window.js)
+    // A shape may have its own place to begin (its line after a filled inside begins where the shape is to end), its own ties, and its own way to be left.
+    const own = item.obj.sew;
+    if (own) {
+      const ring = item.part === "stroke", again = ring && order.slice(0, k).some((i) => items[i].obj === item.obj);
+      needle = (again ? endOf(item.obj) : endOf(item.obj, "start") || (ring ? endOf(item.obj) : null)) || needle; // (a line all the way round ends where it begins)
+    }
+    plan.manner(own);
+    const { clip } = item.obj, runs = clip ? clipRuns(rememberedRuns(item, null, S, warn, info, memory, setup), clip) : rememberedRuns(item, needle, S, warn, info, memory, setup);
     for (const r of runs) {
       plan.colour(r.color);
       const to = plan.needle();
@@ -1027,7 +1310,10 @@ export function generate(design, options = {}) {
     }
     if (runs.length) needle = plan.needle();
   }
+  yield 0.95;
   const pattern = plan.finish(design.name || "design");
+  if (stops.length) { let k = stops[0].at ? 0 : 1; pattern.stitches.forEach((s, i) => { if (s[2] === CMD.STOP) stops[k++].at = i; }); }
+  if (memory) memory.end();
 
   // A traced picture has many specks too small to sew: say so once, not once for each.
   const tiny = warn.filter((w) => w.kind === "tiny");
@@ -1047,7 +1333,7 @@ export function generate(design, options = {}) {
   }
   if (longest > 9) warn.push({ kind: "long-stitch", message: `The longest stitch is ${longest.toFixed(1)} mm; stitches over about 9 mm snag and loop.` });
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
-  return { pattern, warnings: warn, info, runs: runCount, ms: t1 - t0 };
+  return { pattern, warnings: warn, info, stops, runs: runCount, ms: t1 - t0 };
 }
 
 

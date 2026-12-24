@@ -123,6 +123,27 @@ export function intersectPrepared(a, b) {
 export const differenceRings = (a, b) => boolean(ClipperLib.ClipType.ctDifference, a, b);
 export const intersectRings = (a, b) => boolean(ClipperLib.ClipType.ctIntersection, a, b);
 
+const toUnits = (rings) => rings.map((r) => r.map((p) => ({ X: Math.round(p[0] * SCALE), Y: Math.round(p[1] * SCALE) })));
+
+/**
+ * The clean outlines of an area that was drawn with rings that may cross each other and themselves. What is inside is said by the even-odd rule, or else by the winding of the rings as they were
+ * drawn (inside is where it is not zero: what an SVG path means unless it says otherwise).
+ */
+export function ruledRings(rings, evenOdd = false) {
+  const c = new ClipperLib.Clipper(), out = new ClipperLib.Paths(), rule = evenOdd ? ClipperLib.PolyFillType.pftEvenOdd : ClipperLib.PolyFillType.pftNonZero;
+  c.AddPaths(toUnits(rings), ClipperLib.PolyType.ptSubject, true);
+  c.Execute(ClipperLib.ClipType.ctUnion, out, rule, rule);
+  return fromPaths(out);
+}
+
+/** The area a pen of `width` millimetres covers when it draws these open lines. */
+export function penRings(lines, width) {
+  const co = new ClipperLib.ClipperOffset(2.5, 0.015 * SCALE), out = new ClipperLib.Paths();
+  co.AddPaths(toUnits(lines), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etOpenRound);
+  co.Execute(out, (width / 2) * SCALE);
+  return fromPaths(out);
+}
+
 /** Merge overlapping or touching rings of one shape into clean islands (removes self-overlaps). */
 export function cleanRings(rings, minArea = 1e-4) {
   return unionRings(rings).filter((r) => ringArea(r) >= minArea);

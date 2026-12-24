@@ -2,7 +2,7 @@
  * The Digitizer's design, as plain data, and the small pure questions the editor asks of it (where is this object, what is
  * under the pointer, what happens to its numbers when it is moved, scaled or turned). Nothing here touches the screen.
  *
- * A design:  { name, hoop: { w, h }, fabric, objects: [object], reference: null | {...}, settings: {...} }
+ * A design:  { name, hoop: { w, h }, fabric, objects: [object], reference: null | {...}, settings: {...}, art?: { "my-…": drawing } (the person's own patterns it uses, see myArt.js), alphabets?: { "mine:…": alphabet } (the letters of their own its words use, see myLetters.js), ways?: { now, list } (its colour versions, see ways.js) }
  *
  * An object keeps its shape in its OWN frame (rings in millimetres, centred on (0, 0)) and a transform that puts it in
  * the hoop: { x, y, sx, sy, rot } = centre in the hoop, scale, rotation in degrees (clockwise on screen). So moving, scaling
@@ -22,6 +22,13 @@
  * Objects are never changed in place: every edit returns new objects, so undo is just keeping the old design.
  */
 import { bboxOf, composeMatrix, invertMatrix, multiplyMatrix, transformRings, pointInRings, distanceToRings, islandsOf, ringArea } from "../embroidery/geometry/poly.js";
+import { letsClothShow, wholePhoto } from "../embroidery/stitch/photo/index.js";
+import { READING } from "../embroidery/stitch/reading.js";
+import { cleanArt, usedArt, withDrawings } from "./myArt.js";
+import { bringLetters, cleanAlphabets } from "./myLetters.js";
+import { cleanWays, waysToSave } from "./ways.js";
+import { carveMoved, cleanCarve, withCarving } from "./carve.js";
+import { cleanSew, sewOfPiece } from "./sewing.js";
 
 let counter = 0;
 /** A short id that is unique within a session and across reloads of a saved design. */
@@ -51,8 +58,11 @@ export const HOOPS = [
 /** The cloth a new design is drawn on until the picture or the person says otherwise (a pale cream). */
 export const DEFAULT_CLOTH = "#f4f1ea";
 
+/** The rules new designs are sewn by (`sewing` in stitch/engine.js). A design from a file keeps the ones it was made with, so it gives the same stitches again. */
+export const SEWING = 2;
+
 export function newDesign(partial = {}) {
-  return { name: "Untitled design", hoop: { w: 100, h: 100 }, fabric: "woven", fabricColor: DEFAULT_CLOTH, objects: [], reference: null, settings: {}, ...partial };
+  return { name: "Untitled design", hoop: { w: 100, h: 100 }, fabric: "woven", fabricColor: DEFAULT_CLOTH, objects: [], reference: null, settings: { sewing: SEWING }, ...partial };
 }
 
 // No underlay here on purpose: until one is chosen the fabric's own (leather: none, knit: more) is used.
@@ -165,7 +175,7 @@ export function hitObject(design, x, y, tolMm = 0) {
     const inv = invertMatrix(objectMatrix(o));
     if (!inv) continue;
     const lx = inv[0] * x + inv[2] * y + inv[4], ly = inv[1] * x + inv[3] * y + inv[5];
-    if (o.fill.type !== "none" && !o.open && pointInRings(lx, ly, o.rings)) return o.id;
+    if ((o.fill.type !== "none" || o.photo) && !o.open && pointInRings(lx, ly, o.rings)) return o.id;
     const scale = Math.max(Math.abs(o.transform.sx), Math.abs(o.transform.sy)) || 1;
     // (a fine line is thinner than any pointer, but it must not take the clicks meant for the shape under it: it is picked from half as far)
     const reach = o.open ? tolMm * 0.5 : tolMm;
@@ -303,7 +313,7 @@ export function breakApart(obj) {
     if (obj.rings.length < 2) return [obj];
     return worldRings(obj).map((line, i) => {
       const { rings, cx, cy } = centreRings([line]);
-      return { ...obj, id: newId(), name: `${obj.name} ${i + 1}`, rings, transform: { x: cx, y: cy, sx: 1, sy: 1, rot: 0 } };
+      return { ...obj, sew: sewOfPiece(obj.sew), id: newId(), name: `${obj.name} ${i + 1}`, rings, transform: { x: cx, y: cy, sx: 1, sy: 1, rot: 0 } };
     });
   }
   const world = worldRings(obj);
@@ -317,6 +327,8 @@ export function breakApart(obj) {
       name: `${obj.name} ${i + 1}`,
       kind: "shape",
       rings,
+      fill: carveMoved(obj, cx, cy),
+      sew: sewOfPiece(obj.sew),
       transform: { x: cx, y: cy, sx: 1, sy: 1, rot: 0 },
       text: undefined,
     };
@@ -333,7 +345,16 @@ export function fillHoles(obj) {
 
 /** Copy objects (new ids), nudged by (dx, dy) mm. A copy is shown and free to move, whatever its original was. */
 export function cloneObjects(objs, dx = 4, dy = 4) {
-  return objs.map((o) => moveObject({ ...o, id: newId(), name: `${o.name} copy`, visible: true, locked: false }, dx, dy));
+  const ids = new Map(objs.map((o) => [o.id, newId()])), sets = new Map(), groups = new Map();
+  // (copies of a group are a group of their own; a copy of one shape out of it is on its own)
+  const together = (g) => { if (!g || objs.filter((o) => o.group === g).length < 2) return undefined; if (!groups.has(g)) groups.set(g, newId()); return groups.get(g); };
+  // A frame (around.js) copied together with its letters belongs to the copy of the letters. Copied without them, or not whole, it is a shape like any other.
+  const around = (a) => {
+    if (!a || objs.filter((o) => o.around && o.around.set === a.set).length !== a.n || !a.from.every((id) => ids.has(id))) return undefined;
+    if (!sets.has(a.set)) sets.set(a.set, newId());
+    return { ...a, set: sets.get(a.set), from: a.from.map((id) => ids.get(id)), src: a.src && { ...a.src, id: ids.get(a.src.id) } };
+  };
+  return objs.map((o) => moveObject({ ...o, id: ids.get(o.id), name: `${o.name} copy`, visible: true, locked: false, around: around(o.around), group: together(o.group) }, dx, dy));
 }
 
 /* ── saving ───────────────────────────────────────────────────────────── */
@@ -342,7 +363,7 @@ export function cloneObjects(objs, dx = 4, dy = 4) {
 export function serializeDesign(design) {
   const round = (v) => Math.round(v * 1000) / 1000;
   const objects = design.objects.map((o) => ({ ...o, rings: o.rings.map((r) => r.map((p) => [round(p[0]), round(p[1])])) }));
-  return JSON.stringify({ v: 1, ...design, objects, reference: null }); // the picture itself is not kept, so neither is a pointer to it
+  return JSON.stringify({ v: 1, ...design, objects, art: usedArt(design), alphabets: bringLetters(design).alphabets, ways: waysToSave(design), reference: null }); // the picture itself is not kept, so neither is a pointer to it
 }
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -364,6 +385,9 @@ export function parseDesign(text) {
     hoop: { w: Math.min(1000, Math.max(20, numOr(hoop.w, 100))), h: Math.min(1000, Math.max(20, numOr(hoop.h, 100))) },
     fabricColor: /^#[0-9a-f]{6}$/i.test(String(d.fabricColor)) ? d.fabricColor : "#f4f1ea",
     settings: plain(d.settings),
+    art: cleanArt(d.art),
+    alphabets: cleanAlphabets(d.alphabets),
+    ways: cleanWays(d.ways),
     objects: d.objects.filter((o) => o && typeof o === "object").map((o, i) => {
       const obj = makeObjectDefaults(o, i);
       while (seen.has(obj.id)) obj.id = newId(); // two objects with one id would be selected, moved and deleted together
@@ -392,12 +416,24 @@ function makeObjectDefaults(o, i = 0) {
     open: o.open === true ? true : undefined,
     layer: o.layer === "detail" ? "detail" : undefined,
     transform: { x: numOr(t.x, 0), y: numOr(t.y, 0), sx: numOr(t.sx, 1) || 1, sy: numOr(t.sy, 1) || 1, rot: numOr(t.rot, 0) },
-    fill: { ...DEFAULT_FILL, ...plain(o.fill) },
+    fill: { ...DEFAULT_FILL, ...plain(o.fill), ...(plain(o.fill).carve === undefined ? {} : { carve: cleanCarve(o.fill.carve) }) },
     stroke: { ...DEFAULT_STROKE, ...plain(o.stroke) },
     // A file does not keep the picture, so a shape traced over it has nothing to follow any more.
     source: o.source === "image" ? "image" : undefined,
+    flat: o.flat === true ? true : undefined, // (from a flat picture, a logo)
     letters: validLetters(o.letters),
+    photo: wholePhoto(o.photo) ? o.photo : undefined,
+    around: wholeAround(o.around) ? o.around : undefined,
+    sew: cleanSew(o.sew),
+    group: typeof o.group === "string" && o.group ? o.group : undefined, // (shapes that are chosen and moved as one: handle.js)
   };
+}
+
+/** What a frame or a border was made from (around.js), as a file gives it back: all there and of the right sort? */
+function wholeAround(a) {
+  const nums = (list, n) => Array.isArray(list) && list.length === n && list.every(isNum);
+  return !!a && typeof a === "object" && typeof a.set === "string" && typeof a.kind === "string" && Array.isArray(a.from) && a.from.every((id) => typeof id === "string") && !!a.opts && typeof a.opts === "object"
+    && Number.isInteger(a.n) && Number.isInteger(a.i) && nums(a.mark, 7) && nums(a.at, 2) && (a.src === null || (!!a.src && typeof a.src.id === "string" && isNum(a.src.x) && isNum(a.src.y)));
 }
 
 /** The mark of a letter found in a picture (convert.js `tagLettering`) as a file gives it back: numbers in a sane range, or nothing. */
@@ -405,18 +441,20 @@ function validLetters(l) {
   if (!l || typeof l !== "object") return undefined;
   const stroke = Number(l.stroke), cap = Number(l.cap);
   if (!(stroke > 0 && stroke <= 10)) return undefined;
-  const n = Number(l.n);
-  return { block: Number.isFinite(Number(l.block)) ? Number(l.block) : 0, stroke, cap: cap > 0 && cap <= 200 ? cap : 0, ...(n > 0 && n <= 5000 ? { n } : {}), ...(l.refined ? { refined: 1 } : {}) };
+  const n = Number(l.n), size = Number(l.size);
+  return { block: Number.isFinite(Number(l.block)) ? Number(l.block) : 0, stroke, cap: cap > 0 && cap <= 200 ? cap : 0, ...(n > 0 && n <= 5000 ? { n } : {}), ...(l.refined ? { refined: 1 } : {}), ...(size > 0 && size <= 200 ? { size } : {}) };
 }
 
 /** Stitches need the object's rings in the hoop: the design in the shape the engine reads. */
 export function engineDesign(design) {
+  const { split: _split, centre: _centre, hoopOut: _hoopOut, ...settings } = design.settings || {}; // (these are about the files, not the stitches: a change to them must not sew everything again)
   return {
     name: design.name,
-    settings: { ...(design.settings || {}), fabric: design.fabric },
+    settings: { ...settings, fabric: design.fabric, ...(design.objects.some((o) => o.photo && letsClothShow(o.photo)) ? { cloth: design.fabricColor } : {}) },
     objects: design.objects
       .filter((o) => o.visible)
-      .map((o) => ({ id: o.id, name: o.name, kind: o.kind, visible: true, rings: o.rings, transform: o.transform, fill: o.fill, stroke: o.stroke, open: o.open, layer: o.layer, source: o.source, letters: o.letters })), // (kind: the engine sews typed lettering with its own satin limit; open and layer: the fine lines of a picture; source: only shapes made from a picture get the wider thin-line limit; letters: a letter of a run of lettering found in a picture is sewn like typed lettering)
+      .map((o) => withCarving(withDrawings(o, design.art)))
+      .map((o) => ({ id: o.id, name: o.name, kind: o.kind, visible: true, rings: o.rings, transform: o.transform, fill: o.fill, stroke: o.stroke, open: o.open, layer: o.layer, source: o.source, ...(o.sew ? { sew: o.sew } : {}), ...(o.flat ? { flat: true } : {}), letters: o.letters, ...(o.text && READING.includes(o.text.order) ? { read: o.text.order } : {}), ...(o.text && o.text.size > 0 ? { cap: o.text.size } : {}), ...(o.photo ? { photo: o.photo } : {}) })), // (kind: the engine sews typed lettering with its own satin limit; open and layer: the fine lines of a picture; source: only shapes made from a picture get the wider thin-line limit; letters: a letter of a run of lettering found in a picture is sewn like typed lettering)
   };
 }
 

@@ -33,45 +33,51 @@ export function connectedComponents(labels, w, h) {
     }
     return a;
   };
+  // A row is a few long runs of one colour, so it is done a run at a time: a run belongs to every run of its colour that it touches in the row above.
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      const v = labels[i];
-      const left = x > 0 && labels[i - 1] === v ? prov[i - 1] : 0;
-      const up = y > 0 && labels[i - w] === v ? prov[i - w] : 0;
-      if (left === 0 && up === 0) {
-        parent[next] = next;
-        prov[i] = next++;
-      } else if (left !== 0 && up !== 0) {
-        const a = find(left);
-        const b = find(up);
-        if (a !== b) {
-          if (a < b) parent[b] = a;
-          else parent[a] = b;
+    const end = (y + 1) * w;
+    for (let from = y * w; from < end; ) {
+      const v = labels[from];
+      let to = from + 1;
+      while (to < end && labels[to] === v) to++;
+      let mine = 0;
+      if (y > 0) {
+        let last = 0;
+        for (let i = from - w; i < to - w; i++) {
+          if (labels[i] !== v || prov[i] === last) continue;
+          last = prov[i];
+          const a = find(last);
+          if (mine === 0 || a === mine) mine = a;
+          else if (a < mine) { parent[mine] = a; mine = a; }
+          else parent[a] = mine;
         }
-        prov[i] = a < b ? a : b;
-      } else prov[i] = left !== 0 ? left : up;
+      }
+      if (mine === 0) { parent[next] = next; mine = next++; }
+      prov.fill(mine, from, to);
+      from = to;
     }
   }
   const ids = new Int32Array(next).fill(-1);
+  const counted = [], colours = [];
   let count = 0;
   const comp = prov;
-  for (let i = 0; i < n; i++) {
-    const r = find(prov[i]);
+  for (let from = 0; from < n; ) {
+    const q = prov[from];
+    let to = from + 1;
+    while (to < n && prov[to] === q) to++;
+    const r = find(q);
     let id = ids[r];
     if (id < 0) {
       id = count++;
       ids[r] = id;
+      counted.push(0);
+      colours.push(labels[from]);
     }
-    comp[i] = id;
+    counted[id] += to - from;
+    comp.fill(id, from, to);
+    from = to;
   }
-  const area = new Int32Array(count);
-  const label = new Uint8Array(count);
-  for (let i = 0; i < n; i++) {
-    area[comp[i]]++;
-    label[comp[i]] = labels[i];
-  }
-  return { comp, count, area, label };
+  return { comp, count, area: Int32Array.from(counted), label: Uint8Array.from(colours) };
 }
 
 /**
@@ -266,17 +272,16 @@ function strongPiece(labels, w, h, list, cnt, v, cx) {
 export function flagSlivers(labels, w, h, r, flag, tipRatio = 1.5, keep = null, cx = null) {
   if (r < 0.75) return 0;
   const R = 2 * Math.ceil(r) + 2;
-  const pw = w + 2 * R;
+  const pw = (w + 2 * R + 3) & ~3; // (a multiple of four: four pixels are compared at once below)
   const ph = h + 2 * R;
   const pad = new Uint8Array(pw * ph);
   for (let y = 0; y < ph; y++) {
     const sy = Math.min(h - 1, Math.max(0, y - R));
     const srow = sy * w;
     const drow = y * pw;
-    for (let x = 0; x < pw; x++) {
-      const sx = Math.min(w - 1, Math.max(0, x - R));
-      pad[drow + x] = labels[srow + sx];
-    }
+    pad.fill(labels[srow], drow, drow + R);
+    pad.set(labels.subarray(srow, srow + w), drow + R);
+    pad.fill(labels[srow + w - 1], drow + R + w, drow + pw);
   }
   // 1) pixels within (r - 0.5) of a boundary pixel are "shallow": they cannot be the middle of a disc of radius r
   const coreD = r - 0.5;
@@ -284,10 +289,16 @@ export function flagSlivers(labels, w, h, r, flag, tipRatio = 1.5, keep = null, 
   const rr = Math.floor(coreD);
   for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) if (dx * dx + dy * dy < coreD * coreD - 1e-9) offs.push(dy * pw + dx);
   const shallow = new Uint8Array(pw * ph);
+  const four = new Uint32Array(pad.buffer), qw = pw >> 2;
   for (let y = rr + 1; y < ph - rr - 1; y++) {
     for (let x = rr + 1; x < pw - rr - 1; x++) {
       const i = y * pw + x;
       const v = pad[i];
+      // (four pixels in the middle of one colour are no boundary: most of a picture)
+      if ((i & 3) === 0 && x + 4 < pw - rr - 1) {
+        const f = i >> 2, all = Math.imul(v, 0x01010101) >>> 0;
+        if (four[f] === all && four[f - qw] === all && four[f + qw] === all && pad[i - 1] === v && pad[i + 4] === v) { x += 3; continue; }
+      }
       if (pad[i - 1] !== v || pad[i + 1] !== v || pad[i - pw] !== v || pad[i + pw] !== v) {
         for (let k = 0; k < offs.length; k++) shallow[i + offs[k]] = 1;
       }
@@ -296,7 +307,9 @@ export function flagSlivers(labels, w, h, r, flag, tipRatio = 1.5, keep = null, 
   // 2) a pixel is covered by the opening when a deep pixel of its colour (a disc centre) lies within r of it
   const dOffs = [];
   const dr = Math.floor(r);
-  for (let dy = -dr; dy <= dr; dy++) for (let dx = -dr; dx <= dr; dx++) if (dx * dx + dy * dy <= r * r + 1e-9) dOffs.push(dy * pw + dx);
+  const around = [];
+  for (let dy = -dr; dy <= dr; dy++) for (let dx = -dr; dx <= dr; dx++) if (dx * dx + dy * dy <= r * r + 1e-9) around.push([dx * dx + dy * dy, dy * pw + dx]);
+  for (const [, o] of around.sort((a, b) => b[0] - a[0])) dOffs.push(o); // (the far ones first: a pixel near an edge finds the middle of a wide part there)
   const thin = new Uint8Array(w * h);
   let thinCount = 0;
   for (let y = 0; y < h; y++) {

@@ -1281,6 +1281,20 @@ log("12. lettering is traced a second time, finer: the thin strokes and the narr
   check("... not when the lettering's colour has turned into a crowd of pieces in its box (a noisy picture, a crown taken for lettering)", conf(second([blk(12, 3, [101, 101, 299, 129])], 80)) === false);
 }
 
+log("8b. false slivers between two colours (fringes.js)");
+{
+  // Navy next to yellow three times: with a soft brown band between them that comes nearest to the red of the picture (as JPEG leaves it), with a real red line, and with a clean border.
+  const YELLOW = [243, 193, 47], img = makeImage(360, 240);
+  const pair = (y, band) => { paint(img, [rect(20, y, 150, 50)], NAVY); paint(img, [rect(170, y, 150, 50)], YELLOW); band.forEach((c, i) => paint(img, [rect(167 + i, y, 1, 50)], c)); };
+  const soft = [0.35, 0.45, 0.5, 0.55, 0.6, 0.7].map((t, i) => [NAVY[0] + t * (YELLOW[0] - NAVY[0]) + 34, NAVY[1] + t * (YELLOW[1] - NAVY[1]) - 26, NAVY[2] + t * (YELLOW[2] - NAVY[2]) - (i % 2 ? 24 : 8)]);
+  pair(15, soft); pair(85, soft.map(() => RED)); pair(155, []);
+  paint(img, [rect(20, 212, 60, 20)], RED);
+  const redIn = (opts) => { const t = traceImage(img, { mmPerPx: 100 / 360, ...opts }), k = t.palette.findIndex((c) => Math.hypot(c.r - RED[0], c.g - RED[1], c.b - RED[2]) < 40); return t.shapes.filter((s) => s.color === k).map((s) => Math.round(s.bbox[1])).sort((a, b) => a - b); };
+  const found = redIn({}), all = redIn({ fringes: false });
+  check("the brown band is given to its neighbours, the real red line stays", found.length === 2 && found[0] > 80, `red at ${found}`);
+  check("(without the rule the band is a red sliver)", all.length === 3 && all[0] < 20, `red at ${all}`);
+}
+
 if (process.argv.includes("--perf")) {
   log("9. speed");
   const logo = (size) => {

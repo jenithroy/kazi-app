@@ -395,6 +395,8 @@ export function findLettering(shapes, { mmPerPx, options = null, debug = false }
       count: b.pieces.length,
       letters: b.lines.reduce((s, l) => s + l.letters, 0),
       lines: b.lines.length,
+      // each line by itself, and its size: how high its high letters are (the capitals; the "b" of "back"), measured across the line
+      runs: b.lines.map((l) => ({ shapes: l.line.map((f) => f.id), sizeMm: l.heights.slice().sort((p, q) => q - p)[Math.floor(0.2 * (l.heights.length - 1))] })),
       strokeMm: ws / a,
       capMm: median(b.lines.flatMap((l) => l.heights)),
       box: [x0 / mmPerPx, y0 / mmPerPx, x1 / mmPerPx, y1 / mmPerPx],
