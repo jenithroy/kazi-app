@@ -10,7 +10,13 @@
 // MAX_PARTS parts, MAX_PART_CHARS characters of a plain part and MAX_HTML_CHARS of an HTML one), runs of spaces and blank lines are collapsed
 // before the patterns that look at line ends (a run of 200,000 spaces took eleven seconds, twelve thousand blank lines one), and HTML is taken
 // apart by a scanner that reads each character once (the patterns it replaced took twelve seconds for 200,000 "<").
-import parseReply from "node-email-reply-parser";
+// The package's own index.js ends in a command-line block that calls require(), which a Worker bundle does not have (Cloudflare refuses it: error 10021),
+// so the parser class is imported directly and called the way index.js's parse(text, true) does.
+import ReplyParser from "node-email-reply-parser/lib/Parser.js";
+const parseReply = (text) => {
+  const email = new ReplyParser().parse(text);
+  return email ? email.getVisibleText() : "";
+};
 
 export const MAX_REPLY_CHARS = 4000;
 const READ_AT_MOST = 262_144; // base64url characters of one part: about 190 KB of text
@@ -92,7 +98,7 @@ function boundedForParser(text) {
 
 /** What the parser keeps of text that sanitise() has already tidied (that text has no zero-width space left, so any in the answer is calmTriggers's). */
 function visibleOf(clean) {
-  return String(parseReply(boundedForParser(clean), true) ?? "").replace(/\u200b/g, "");
+  return String(parseReply(boundedForParser(clean)) ?? "").replace(/\u200b/g, "");
 }
 
 /** Takes away the history a reply quotes and the signature under "-- ". What is left is what the person wrote. */
