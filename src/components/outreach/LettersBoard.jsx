@@ -57,7 +57,7 @@ const PAGE_SIZE = 20;
 const REFRESH_AFTER_AWAY_MS = 60_000;
 
 const NOTHING_TO_START =
-  "No new letters to start. A prospect needs a website, and must not be a customer, not interested, bounced, unsubscribed or on the do-not-contact list.";
+  "Nothing new to start: every brand that can get a letter is already in this list. Import more brands to add to it.";
 
 const searchText = (letter) =>
   [companyOf(letter), recipientName(letter), letter.prospect?.email, letter.prospect?.website, letter.slug, letter.address?.postalCode, letter.address?.city]

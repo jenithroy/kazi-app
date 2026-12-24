@@ -12,7 +12,7 @@
  */
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import OutreachShell, { outreachPath } from "../components/outreach/OutreachShell";
-import OutreachOverview from "../components/outreach/OutreachOverview";
+import OutreachBoard from "../components/outreach/OutreachBoard";
 import ProspectsList from "../components/outreach/ProspectsList";
 import ProspectImport from "../components/outreach/ProspectImport";
 import ProspectDetail from "../components/outreach/ProspectDetail";
@@ -33,7 +33,7 @@ export default function Outreach() {
   return (
     <OutreachShell>
       <Routes>
-        <Route index element={<OutreachOverview />} />
+        <Route index element={<OutreachBoard />} />
         <Route path="prospects" element={<ProspectsList />} />
         <Route path="prospects/import" element={<ProspectImport />} />
         <Route path="prospect" element={<ProspectDetail />} />

@@ -72,7 +72,7 @@ async function execute(queue) {
         }
       }
       show("write");
-      const answer = await writeLetter(item.id);
+      const answer = await writeLetter(item.id, "letter");
       remember(answer.letter);
       const written = answer.letter?.status;
       if (written === "needs_edit") {

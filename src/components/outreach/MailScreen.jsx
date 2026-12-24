@@ -141,7 +141,7 @@ function EmptyMail({ query, counts, filtersOn, canEdit, onConnect, onClear }) {
 }
 
 export default function MailScreen() {
-  const { canEdit, personId, profile, now, notify, refreshReplyCount } = useOutreach();
+  const { canEdit, personId, profile, now, notify } = useOutreach();
   const [params, setParams] = useSearchParams();
   const query = useMemo(() => readMailQuery(params), [params]);
   const wide = useMedia(WIDE);
@@ -369,10 +369,9 @@ export default function MailScreen() {
   const done = useCallback(
     (message) => {
       notify(message);
-      refreshReplyCount();
       refresh();
     },
-    [notify, refreshReplyCount, refresh],
+    [notify, refresh],
   );
   const failed = useCallback((problem) => notify(problem.message ?? String(problem), "error"), [notify]);
   const who = profile?.name || profile?.email || "someone";

@@ -472,6 +472,7 @@ await db.exec(`insert into outreach_mailboxes (id, email, from_name, signature, 
 await db.query("insert into outreach_mailbox_credentials (mailbox_id, refresh_token, access_token, access_token_expires_at) values ($1, $2, $3, now() + interval '1 hour')", [
   MAILBOX2, await encryptSecret(ENV, "refresh-token-2"), await encryptSecret(ENV, "ya29.fake-access-token-2"),
 ]);
+gmail.state.owners.set("ya29.fake-access-token-2", "ana@kazi.test"); // it has its own inbox: which mailbox a run starts with must not matter here
 const stuck = [];
 for (let i = 58; i < 62; i++) {
   const p = await addProspect(db, i);

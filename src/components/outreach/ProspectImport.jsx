@@ -154,15 +154,16 @@ export default function ProspectImport() {
             {done.updated ? ` and updated ${done.updated.toLocaleString("en-GB")}` : ""}. They&rsquo;re tagged{" "}
             <strong>{splitTags(tags).join(", ") || "(no tags)"}</strong>.
           </p>
+          <p>With the autopilot on, new brands with a website are researched and drafted by themselves.</p>
         </Notice>
         <div className="otr-row">
           {done.ids.length > 0 && (
-            <Button variant="primary" onClick={() => setEnrolling(true)}>
+            <Button onClick={() => setEnrolling(true)}>
               <ListPlus size={16} sw={1.9} aria-hidden="true" /> Add them to a follow up
             </Button>
           )}
-          <Link to={outreachPath("prospects")} className={buttonClass("outline")}>
-            View prospects
+          <Link to={outreachPath()} className={buttonClass("primary")}>
+            Back to Outreach
           </Link>
           <Button variant="ghost" onClick={() => { setDone(null); setParsed(null); setReview(null); }}>
             Import another file

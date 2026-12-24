@@ -3,12 +3,13 @@
  *
  *   POST /api/outreach { action, ... }, through LETTER_ACTIONS (spread into the outreach ACTIONS table, so the same access check applies):
  *       letter_research  { id }                                  read the prospect's website, keep what can be quoted word for word
- *       letter_write     { id }                                  write the letter (and the email draft) from those facts
+ *       letter_write     { id, only? }                           write the email draft (and the printed letter, if the settings want one);
+ *                                                                only: "email" or "letter" writes just that one
  *       letter_edit      { id, body?, email_subject?, email_body? }   save a person's edit and check it against the house rules
  *       letters_run      {}                                      "Run now": research and write the oldest waiting letter
  *     Each answers { ok: true, letter } (letters_run: { ok: true, summary }).
  *   GET|HEAD /l/<code>   public. The QR code on a posted letter: counts the scan (GET only), then forwards to the letter's landing page.
- *   scheduled            runLettersCron(): the same pass as "Run now", only when auto_write is on in the letter settings.
+ *   scheduled            runLettersCron(): the autopilot's bookkeeping, then the same pass as "Run now" when the autopilot (or auto_write) is on.
  *
  * Secrets and settings: OPENROUTER_API_KEY (Worker secret, required to research or write); OUTREACH_PUBLIC_URL (optional, sent to OpenRouter
  * as the referer); OUTREACH_SUBREQUEST_LIMIT (as for the rest of outreach: 45 on the free plan). The models, the sender and the rest are
@@ -41,7 +42,8 @@ async function letterResearch(env, who, body) {
 
 async function letterWrite(env, who, body) {
   const id = letterId(body);
-  return withBudget(env, async () => ({ ok: true, letter: await writeOne(env, serviceClient(env), id, { deadline: Date.now() + UI_DEADLINE_MS }) }));
+  const only = ["email", "letter"].includes(body.only) ? body.only : null;
+  return withBudget(env, async () => ({ ok: true, letter: await writeOne(env, serviceClient(env), id, { deadline: Date.now() + UI_DEADLINE_MS, only }) }));
 }
 
 async function letterEdit(env, who, body) {
@@ -125,12 +127,18 @@ export async function handleLetterScan(request, env) {
 // --- the schedule ----------------------------------------------------------------------------
 
 /**
- * The automatic pass (does nothing unless auto_write is on). Never throws: a failed pass is recorded by the pass itself in outreach_letter_state.
+ * The automatic pass. First outreach_autopilot_tick (migration 0091), one database call: when the autopilot is on it starts drafts for new
+ * prospects, approves by rule and puts approved drafts in the follow up. Then one draft is researched and written. Does nothing when the
+ * autopilot and auto_write are both off. Never throws: a failed pass is recorded by the pass itself in outreach_letter_state.
  * It runs in a cron slot of its own, so it opens its own count of outgoing requests.
  */
 export async function runLettersCron(env) {
   try {
-    return await withBudget(env, () => runLettersPass(env, { manual: false, keepBudget: true }));
+    return await withBudget(env, async () => {
+      const { data, error } = await serviceClient(env).rpc("outreach_autopilot_tick");
+      if (error) console.error("Autopilot tick failed:", errorMessage(error));
+      return runLettersPass(env, { manual: false, autopilot: data?.enabled === true, keepBudget: true });
+    });
   } catch (error) {
     console.error("Letters cron pass failed:", errorMessage(error));
     return undefined;

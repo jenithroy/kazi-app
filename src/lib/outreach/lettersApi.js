@@ -12,7 +12,7 @@ const MAX_ROWS = 20000;
 
 // The columns the Letters screen draws, searches or sends back; the rest of a row is never shown, so it is not read.
 export const LETTER_FIELDS =
-  "id, prospect_id, slug, code, status, status_detail, facts, recipient, address, pages, body, problems, email_subject, email_body, email_problems, email_used_at, landing_url, seed, reviewed_at, posted_at, scan_count, last_scan_at, updated_at";
+  "id, prospect_id, slug, code, status, status_detail, facts, recipient, address, pages, body, problems, email_subject, email_body, email_problems, email_used_at, email_review, email_auto_approved, landing_url, seed, reviewed_at, posted_at, scan_count, last_scan_at, updated_at";
 export const LETTER_COLUMNS = `${LETTER_FIELDS}, prospect:outreach_prospects(id, company, email, website)`;
 
 // The columns the database lets an admin change on the settings row.
@@ -30,6 +30,7 @@ export const SETTING_COLUMNS = [
   "ink",
   "page_size",
   "write_emails",
+  "write_letters",
   "auto_write",
   "daily_ai_limit",
 ];
@@ -47,7 +48,7 @@ const SETTING_PROBLEMS = {
   hand_style: "That handwriting style isn't allowed.",
   ink: "The ink must be blue or black.",
   page_size: "The page size must be A5 or A4.",
-  daily_ai_limit: "The daily limit must be a whole number from 1 to 1,000.",
+  daily_ai_limit: "The daily limit must be a whole number from 1 to 20,000.",
 };
 
 function fail(error, fallback) {
@@ -270,8 +271,8 @@ export async function saveLetterSettings(patch) {
 /** Reads the prospect's website and keeps the facts it can quote. Resolves to { ok, letter }. */
 export const researchLetter = (id) => workerLetter({ action: "letter_research", id });
 
-/** Writes the letter (and the email draft) from the researched facts. Resolves to { ok, letter }. */
-export const writeLetter = (id) => workerLetter({ action: "letter_write", id });
+/** Writes the email draft (and the printed letter, when the settings want one). `only`: "email" or "letter" for just that one. Resolves to { ok, letter }. */
+export const writeLetter = (id, only) => workerLetter({ action: "letter_write", id, only });
 
 /** Saves edited text: `patch` is any of { body, email_subject, email_body }. The Worker checks it against the house rules. Resolves to { ok, letter }. */
 export function editLetter(id, patch) {
@@ -285,7 +286,7 @@ export const runLettersNow = () => workerLetter({ action: "letters_run" });
 // --- addresses the page draws with ---------------------------------------------------------------
 
 /** The address of the one QR code when the settings don't give one (the default of database change 0089). */
-export const DEFAULT_QR_URL = "https://kazimanufacturing.com/quiz/?utm_source=letter&utm_campaign=letters";
+export const DEFAULT_QR_URL = "https://kazimanufacturing.com/?utm_source=letter&utm_campaign=letters";
 
 /** "single" (one QR code on every letter) or "per_letter". A settings row from before database change 0089 has no mode, and is single. */
 export const qrModeOf = (settings) => (settings?.qr_mode === "per_letter" ? "per_letter" : "single");

@@ -1,8 +1,10 @@
 // The letters pipeline against the database: research one letter, write one, save a staff edit, and the automatic pass that does the
 // first two for the oldest waiting letter. Everything here runs with the service role, after the route checked who is asking.
 //
-//   new -> researched -> written | needs_edit -> approved | rejected -> posted      (approving and posting are people's, in the database)
-//   research can also end in no_facts, no_address or inactive (company dissolved), or failed.
+//   new -> researched -> drafted                                                       an email draft, no printed letter (the usual way)
+//                     -> written | needs_edit -> approved | rejected -> posted         with a printed letter (approving and posting are people's)
+//   research can also end in no_facts or inactive (company dissolved), or failed. A missing postal address only rules out the printed letter.
+//   The email draft has a review of its own (email_review, migration 0091): approved ones go into the autopilot's follow up.
 //
 // Every function returns the letter row as the page needs it (LETTER_FIELDS). A move to the next status is optimistic (advance): it
 // only happens if nobody else changed the letter since it was read, otherwise the caller gets a 409.
@@ -38,12 +40,14 @@ const MAX_EMAIL_BODY = 3000;
 
 /** The columns of a letter the page shows: what every function here returns. */
 export const LETTER_FIELDS =
-  "id, status, status_detail, facts, recipient, address, pages, body, problems, email_subject, email_body, email_problems, email_used_at, landing_url, researched_at, written_at, reviewed_at, updated_at";
+  "id, status, status_detail, facts, recipient, address, pages, body, problems, email_subject, email_body, email_problems, email_used_at, email_review, email_auto_approved, landing_url, researched_at, written_at, reviewed_at, updated_at";
 const LETTER_WITH_PROSPECT = `${LETTER_FIELDS}, slug, prospect:outreach_prospects(id, company, email, website, first_name, last_name, fields)`;
 
 const RESEARCH_FROM = ["new", "failed", "no_facts", "no_address"];
-const WRITE_FROM = ["researched", "written", "needs_edit", "rejected"];
-const EDIT_FROM = ["written", "needs_edit", "rejected", "approved"];
+const WRITE_FROM = ["researched", "drafted", "written", "needs_edit", "rejected"];
+// A new email draft leaves the printed letter alone, so it can be asked for after that was approved or posted too.
+const WRITE_EMAIL_FROM = [...WRITE_FROM, "approved", "posted"];
+const EDIT_FROM = ["drafted", "written", "needs_edit", "rejected", "approved"];
 
 const nowIso = () => new Date().toISOString();
 const todayUtc = () => new Date().toISOString().slice(0, 10);
@@ -194,7 +198,7 @@ function prospectRecipient(prospect) {
 
 /**
  * Reads the prospect's website (and Companies House when the prospect has a company_number), keeps what can be checked, and moves the
- * letter to researched, no_facts, no_address or inactive. A prospect with no usable website makes it failed. A site that didn't answer just
+ * letter to researched, no_facts or inactive. A prospect with no usable website makes it failed. A site that didn't answer just
  * now (down, slow, rate limiting) leaves the letter as it was and throws HttpError 502 kind "site".
  * opts: { deadline, cfg (settings already read), tally (the caller counts the model calls), passes (how often to go through the model list),
  *         auto (the automatic pass is asking: it counts the letter's failed tries itself, so a failure doesn't mark the letter failed here) }
@@ -230,11 +234,10 @@ export async function researchOne(env, db, id, opts = {}) {
     const fromRegister = register?.soleDirector ? { ...register.soleDirector, source: "companies_house", url: register.url } : null;
     const recipient = fromSite ?? fromRegister ?? prospectRecipient(prospect);
 
-    const status = register?.active === false ? "inactive" : !found.ok ? "no_facts" : !address ? "no_address" : "researched";
+    const status = register?.active === false ? "inactive" : !found.ok ? "no_facts" : "researched";
     const detail =
       status === "inactive" ? "Companies House lists the company as not active."
       : status === "no_facts" ? (found.reason === "website could not be read" ? "The website couldn't be read." : "Nothing on the website could be checked word for word.")
-      : status === "no_address" ? "No postal address on the website, and none usable on Companies House."
       : null;
 
     return await advance(
@@ -268,10 +271,10 @@ export async function researchOne(env, db, id, opts = {}) {
 // ─── writing ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The email draft, as the columns to store. A failure here never fails the letter: it is stored as a problem on the email. The draft is
+ * The email draft, as the columns to store. A failure here never fails the letter: it is stored as a problem on the email (unless mustWork). The draft is
  * new, so a copy of an older one in the prospect's fields is no longer the one on the page: email_used_at is cleared.
  */
-async function draftEmail({ company, founder, facts, sender, models, ask }) {
+async function draftEmail({ company, founder, facts, sender, models, ask, mustWork = false }) {
   try {
     if (requestsLeft() < 6) throw new Error("this run has no outgoing requests left");
     const mail = await writeEmail({ company, founder, facts, sender, models, ask });
@@ -281,22 +284,33 @@ async function draftEmail({ company, founder, facts, sender, models, ask }) {
       subject === mail.subject && body === mail.body ? mail.problems : emailProblems(subject, body, { facts, senderName: sender.name, senderCompany: sender.company });
     return { email_subject: subject || null, email_body: body || null, email_problems: problems, email_used_at: null };
   } catch (error) {
+    if (mustWork) throw error;
     return { email_subject: null, email_body: null, email_problems: [`email draft failed: ${shortReason(error)}`], email_used_at: null };
   }
 }
 
 /**
- * Writes the letter (and, when the settings ask for it, the email) from the researched facts, checks it against the house rules and saves
- * it as written, or needs_edit when it still breaks one. Review is cleared: a rewritten letter has to be looked at again.
- * opts: { deadline, cfg, tally, passes } as for researchOne
+ * Writes the drafts from the researched facts, checks them against the house rules and saves them.
+ *   the email           always, unless it has been approved (what was approved is what is sent) or only the letter was asked for
+ *   the printed letter  when it was asked for, or when the settings say every prospect gets one (write_letters) and there is an address.
+ *                       It is saved as written, or needs_edit when it still breaks a rule; its review is cleared, so it is looked at again.
+ * With no printed letter the row becomes drafted (or keeps its status, when an older letter is already there).
+ * opts: { deadline, cfg, tally, passes } as for researchOne; only: "email" | "letter" for just that one
  */
 export async function writeOne(env, db, id, opts = {}) {
   requireKey(env);
   const deadline = opts.deadline ?? Date.now() + UI_DEADLINE_MS;
   const [cfg, letter] = await Promise.all([opts.cfg ?? settings(db), letterById(db, id)]);
-  if (!WRITE_FROM.includes(letter.status)) throw new HttpError(409, "Only a researched letter can be written.");
+  const only = opts.only ?? null;
+  if (!(only === "email" ? WRITE_EMAIL_FROM : WRITE_FROM).includes(letter.status)) throw new HttpError(409, "Research this one first.");
+  const approvedEmail = letter.email_review === "approved";
+  if (only === "email" && approvedEmail) throw new HttpError(409, "This email is approved. Take it back before rewriting it.");
+  if (only === "letter" && !letter.address) throw new HttpError(409, "No postal address was found, so a printed letter can't be sent.", "letter");
+  const wantLetter = only === "letter" || (only !== "email" && Boolean(cfg.write_letters) && Boolean(letter.address));
+  // Asked for just the printed letter, a prospect with no email draft still gets one: the draft is what the rest of the page works with.
+  const wantEmail = !approvedEmail && (only !== "letter" || !letter.email_body);
   const senderName = String(cfg.sender_name ?? "").trim();
-  if (!senderName) throw new HttpError(400, "Set the sender's name in letter settings first.");
+  if (!senderName) throw new HttpError(400, "Set the sender's name in Outreach settings first.");
   const facts = Array.isArray(letter.facts) ? letter.facts : [];
   // kind "letter": not somebody else's change (the other 409s). This letter can't be written as it is, so the automatic pass counts it as a failed try.
   if (!facts.length) throw new HttpError(409, "This letter has no researched details to write from. Research it again.", "letter");
@@ -307,20 +321,24 @@ export async function writeOne(env, db, id, opts = {}) {
   const tally = opts.tally ?? makeTally(db);
   const ask = askWith(env, deadline, tally, opts.passes);
   try {
-    const drafted = await writeLetter({ company, founder: letter.recipient, facts, sender, models, ask });
-    const body = clip(drafted.letter, MAX_BODY);
-    const problems = body === drafted.letter ? drafted.problems : letterProblems(body, { facts, senderName });
-    const patch = {
-      body,
-      problems,
-      status: problems.length ? "needs_edit" : "written",
-      landing_url: landingUrl(cfg.landing_url, { slug: letter.slug, campaign: cfg.campaign }),
-      written_at: nowIso(),
-      reviewed_by: null,
-      reviewed_at: null,
-      auto_attempts: 0,
-    };
-    if (cfg.write_emails) Object.assign(patch, await draftEmail({ company, founder: letter.recipient, facts, sender, models, ask }));
+    const patch = { written_at: nowIso(), auto_attempts: 0 };
+    // With no letter to save, a failed email is a failed run, not a problem to store: the error reaches whoever asked, and the row stays as it was.
+    if (wantEmail) Object.assign(patch, await draftEmail({ company, founder: letter.recipient, facts, sender, models, ask, mustWork: !wantLetter }));
+    if (wantLetter) {
+      const drafted = await writeLetter({ company, founder: letter.recipient, facts, sender, models, ask });
+      const body = clip(drafted.letter, MAX_BODY);
+      const problems = body === drafted.letter ? drafted.problems : letterProblems(body, { facts, senderName });
+      Object.assign(patch, {
+        body,
+        problems,
+        status: problems.length ? "needs_edit" : "written",
+        landing_url: landingUrl(cfg.landing_url, { slug: letter.slug, campaign: cfg.campaign }),
+        reviewed_by: null,
+        reviewed_at: null,
+      });
+    } else if (letter.status === "researched") {
+      patch.status = "drafted";
+    }
     return await advance(db, id, [letter.status], patch, letter.updated_at);
   } finally {
     if (!opts.tally) await flushQuietly(tally);
@@ -340,6 +358,9 @@ const given = (value) => value !== undefined && value !== null;
 export async function editOne(db, id, edit = {}) {
   const [cfg, letter] = await Promise.all([settings(db), letterById(db, id)]);
   if (!EDIT_FROM.includes(letter.status)) throw new HttpError(409, "This letter can't be edited any more.");
+  if (letter.email_review === "approved" && (given(edit.email_subject) || given(edit.email_body))) {
+    throw new HttpError(409, "This email is approved. Take it back before changing it.");
+  }
   const patch = {};
 
   if (given(edit.body)) {
@@ -374,8 +395,8 @@ export async function editOne(db, id, edit = {}) {
 // ─── the automatic pass ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Why a pass should do nothing right now, or null when it should go ahead. Throws ConfigError when the Worker has no OpenRouter key. */
-async function reasonNotToRun(env, db, cfg, manual) {
-  if (!manual && !cfg.auto_write) return "auto_write is off";
+async function reasonNotToRun(env, db, cfg, manual, autopilot) {
+  if (!manual && !autopilot && !cfg.auto_write) return "auto_write is off";
   requireKey(env);
   if (!String(cfg.sender_name ?? "").trim()) return "the sender's name isn't set in letter settings";
   if (requestsLeft() < MIN_PASS_REQUESTS) return "not enough outgoing requests left in this run";
@@ -407,9 +428,9 @@ async function backoffReason(db) {
  * outreach_letters_finish always runs, whatever happens, which releases the lease and records the result (even "auto_write is off", so the
  * page can tell that the schedule is alive). A pass that couldn't take the lease records nothing: the run that holds it will.
  *
- * options: { manual, deadline, keepBudget (the caller opened this run's request count with withBudget: don't start it again), db (tests) }
+ * options: { manual, autopilot (the autopilot is on, which writes whatever auto_write says), deadline, keepBudget (the caller opened this run's request count with withBudget: don't start it again), db (tests) }
  */
-export async function runLettersPass(env, { manual = false, deadline, keepBudget = false, db: injectedDb } = {}) {
+export async function runLettersPass(env, { manual = false, autopilot = false, deadline, keepBudget = false, db: injectedDb } = {}) {
   const db = injectedDb ?? serviceClient(env);
   const until = deadline ?? Date.now() + (manual ? UI_DEADLINE_MS : CRON_DEADLINE_MS);
 
@@ -432,7 +453,7 @@ export async function runLettersPass(env, { manual = false, deadline, keepBudget
   let shown = null;
   try {
     const cfg = await settings(db);
-    reason = await reasonNotToRun(env, db, cfg, manual);
+    reason = await reasonNotToRun(env, db, cfg, manual, autopilot);
     if (!reason) {
       waiting = await oldestWaiting(db, !manual);
       if (!waiting) reason = "nothing to do";

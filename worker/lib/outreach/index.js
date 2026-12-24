@@ -170,7 +170,7 @@ async function disconnect(env, who, body) {
   check(await db.from("outreach_mailbox_credentials").delete().eq("mailbox_id", mailbox.id));
   check(await db.from("outreach_mailboxes").update({ status: "disconnected", last_error: null }).eq("id", mailbox.id));
   const { data: paused } = check(
-    await db.from("outreach_sequences").update({ status: "paused" }).eq("mailbox_id", mailbox.id).eq("status", "active").select("id"),
+    await db.from("outreach_sequences").update({ status: "paused" }).eq("mailbox_id", mailbox.id).eq("status", "active").eq("all_mailboxes", false).select("id"),
   );
   return { ok: true, paused_sequences: paused?.length ?? 0 };
 }

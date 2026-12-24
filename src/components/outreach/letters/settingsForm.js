@@ -82,7 +82,7 @@ export function validateSettings(form) {
 
   const limit = Number(form.daily_ai_limit);
   patch.daily_ai_limit = limit;
-  if (!form.daily_ai_limit.trim() || !Number.isInteger(limit) || limit < 1 || limit > 1000) errors.daily_ai_limit = "Use a whole number from 1 to 1,000.";
+  if (!form.daily_ai_limit.trim() || !Number.isInteger(limit) || limit < 1 || limit > 20000) errors.daily_ai_limit = "Use a whole number from 1 to 20,000.";
 
   if (form.auto_write && (!patch.sender_name || !patch.sender_company)) {
     errors.auto_write = "Add the sender's name and company before turning on automatic writing.";

@@ -9,6 +9,7 @@ export const LETTER_STATUS = {
   no_address: { label: "No address", tone: "neutral" },
   inactive: { label: "Company not active", tone: "neutral" },
   researched: { label: "To write", tone: "blue" },
+  drafted: { label: "Email only", tone: "neutral" },
   written: { label: "To review", tone: "amber" },
   needs_edit: { label: "Needs an edit", tone: "red" },
   approved: { label: "Approved", tone: "green" },
@@ -24,6 +25,7 @@ export const STATUS_HELP = {
   no_address: "No postal address could be found, so there is nowhere to send it.",
   inactive: "The company doesn't seem to be trading any more.",
   researched: "Researched. Write the letter next.",
+  drafted: "It has an email draft and no printed letter. Write one here if you want to post it too.",
   written: "Read the letter and the facts beside it, then approve or reject it.",
   needs_edit: "The letter breaks a house rule. Edit it, then approve it.",
   approved: "Approved. Download the print pack, post it, then mark it as posted.",
@@ -35,6 +37,7 @@ export const STATUS_HELP = {
 export const GROUPS = [
   { id: "to_research", label: "To research", statuses: ["new", "failed"], empty: "No letters are waiting for research." },
   { id: "to_write", label: "To write", statuses: ["researched"], empty: "No letters are waiting to be written." },
+  { id: "email_only", label: "Email only", statuses: ["drafted"], empty: "No brands have an email without a printed letter." },
   { id: "to_review", label: "To review", statuses: ["written", "needs_edit"], empty: "No letters are waiting for review." },
   { id: "ready", label: "Ready to post", statuses: ["approved"], empty: "No letters are approved yet." },
   { id: "posted", label: "Posted", statuses: ["posted"], empty: "No letters have been marked as posted yet." },
@@ -46,13 +49,13 @@ export const GROUP_OF = Object.fromEntries(GROUPS.flatMap((group) => group.statu
 // What a letter in each status may do. The database is the real judge (approving, for instance, refuses a letter with problems);
 // these only decide which buttons the page offers.
 export const RESEARCHABLE = ["new", "failed", "no_facts", "no_address"];
-export const WRITABLE = ["researched", "written", "needs_edit", "rejected"];
+export const WRITABLE = ["researched", "drafted", "written", "needs_edit", "rejected"];
 export const TEXT_EDITABLE = ["written", "needs_edit", "rejected", "approved"];
 export const REJECTABLE = ["written", "needs_edit", "approved"];
 /** The letters "Research and write" picks up by itself: the ones nobody has started or finished. */
 export const WAITING = ["new", "researched"];
 /** What a ticked letter must be in for "Research and write" to take it (a failed one is retried when someone ticks it). */
-export const BULK_RUNNABLE = ["new", "failed", "researched"];
+export const BULK_RUNNABLE = ["new", "failed", "researched", "drafted"];
 
 export const plural = (count, one, many = `${one}s`) => `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
 

@@ -105,9 +105,12 @@ export function installFakes(db) {
     let total = null;
     if (method === "GET" || method === "HEAD") {
       const where = filtersOf(url, params);
-      const select = url.searchParams.get("select") ?? "*";
+      let select = url.searchParams.get("select") ?? "*";
+      // The one embedded read the tests need: a letter with its prospect.
+      const embed = table === "outreach_letters" ? /,\s*prospect:outreach_prospects\([^)]*\)/.exec(select) : null;
+      if (embed) select = select.replace(embed[0], "");
       if (select.includes("(")) throw Object.assign(new Error("the fake PostgREST has no embedded resources"), { code: "XX000" });
-      const columns = select === "*" ? "*" : select.split(",").map((c) => q(c.trim())).join(", ");
+      const columns = select === "*" ? "*" : select.split(",").map((c) => q(c.trim())).join(", ") + (embed ? `, (select to_jsonb(p) from public.outreach_prospects p where p.id = prospect_id) as prospect` : "");
       const order = url.searchParams.get("order");
       const orderSql = order ? ` order by ${order.split(",").map((part) => { const [col, dir] = part.split("."); return `${q(col)} ${dir === "desc" ? "desc" : "asc"}`; }).join(", ")}` : "";
       const limit = url.searchParams.get("limit");
@@ -205,6 +208,8 @@ export function makeGmail() {
     threadCounter: 0,
     counter: 0,
     mailbox: "sam@kazi.test",
+    // access token -> address: a mailbox listed here sees only the mail addressed to it, like a real one. One that isn't listed sees everything.
+    owners: new Map(),
   };
   const gmail = {
     state,
@@ -239,7 +244,9 @@ export function makeGmail() {
       if (path === "/profile") return json({ emailAddress: state.mailbox, historyId: String(state.historyId) });
       if (path === "/history") {
         const start = Number(url.searchParams.get("startHistoryId"));
-        const records = state.history.filter((h) => Number(h.id) > start).map((h) => {
+        const owner = state.owners.get((new Headers(init.headers).get("Authorization") ?? "").replace(/^Bearer /, ""));
+        const theirs = (h) => !owner || state.messages.get(h.messageId).payload.headers.some((header) => header.name === "To" && header.value === owner);
+        const records = state.history.filter((h) => Number(h.id) > start && theirs(h)).map((h) => {
           const m = state.messages.get(h.messageId);
           return { id: h.id, messagesAdded: [{ message: { id: m.id, threadId: m.threadId, labelIds: m.labelIds } }] };
         });

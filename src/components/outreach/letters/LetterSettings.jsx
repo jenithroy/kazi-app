@@ -286,8 +286,8 @@ export default function LetterSettings({ settings, aiToday, state, now, canChang
           )}
           <div className="otr-let-limit">
             {text("daily_ai_limit", "Most model calls a day", {
-              hint: "The free OpenRouter models allow 50 calls a day and 20 a minute. After you buy $10 of credit the day's allowance is 1,000. A letter needs about 3 calls, up to 6 if it has to be rewritten.",
-              input: { type: "number", min: 1, max: 1000, inputMode: "numeric" },
+              hint: "The free OpenRouter models allow 50 calls a day and 20 a minute. After you buy $10 of credit the day's allowance is 1,000. Paid models have no daily cap. A letter needs about 3 calls, up to 6 if it has to be rewritten.",
+              input: { type: "number", min: 1, max: 20000, inputMode: "numeric" },
             })}
           </div>
         </fieldset>

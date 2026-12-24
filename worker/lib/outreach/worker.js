@@ -25,6 +25,12 @@ const DUE_BATCH = 25;
 const DOMAIN_CHECK_DAYS = 30;
 const SLOW_DOWN_MINUTES = 15;
 const RESERVE_MINUTES = 30;
+// What the free plan's 50 outgoing requests a run have to cover when there are several mailboxes. Reading one mailbox costs its Google access (1, or 3
+// with a fresh token), the history (1), the cursor (1) and perhaps a notice (1); a message in it costs two more (fetching it, recording it).
+const REQUESTS_PER_MAILBOX = 10;
+const REQUESTS_PER_INBOUND = 2;
+// Kept back while a mailbox is read: its cursor, its notice and closing the run (a run that can't be closed holds up the next two).
+const REQUESTS_TO_CLOSE = 4;
 // Prospects in these states never get another cold email.
 const FINISHED_PROSPECT = new Map([
     ["replied", "replied"],
@@ -45,6 +51,11 @@ const MAX_HEADER_CHARS = 1000;
 export class MailboxAuthError extends Error {
 }
 const nowIso = () => new Date().toISOString();
+/**
+ * The mailboxes, starting with a different one each minute. A run has a limited number of outgoing requests, and reading every mailbox can use
+ * up what a send needs: always starting with the same one would leave the last ones never sending.
+ */
+export const startingAt = (list, turn) => (list.length ? [...list.slice(turn % list.length), ...list.slice(0, turn % list.length)] : []);
 export async function runWorker(env, db) {
     const { data: claimed } = check(await db.rpc("outreach_claim_worker", { p_seconds: LEASE_SECONDS }));
     if (!claimed)
@@ -54,7 +65,10 @@ export async function runWorker(env, db) {
     let fatal = null;
     try {
         const { data: mailboxes } = check(await db.from("outreach_mailboxes").select("*").in("status", ["active", "paused"]).order("created_at"));
-        for (const mailbox of (mailboxes ?? [])) {
+        for (const mailbox of startingAt(mailboxes ?? [], Math.floor(Date.now() / 60_000))) {
+            // A busy minute can use up the run's requests before every mailbox has been read. The ones left over go first in the next minutes.
+            if (summary.mailboxes && requestsLeft() < REQUESTS_PER_MAILBOX)
+                break;
             summary.mailboxes++;
             let notice = null;
             try {
@@ -157,7 +171,10 @@ async function syncMailbox(env, db, mailbox, token, summary) {
                 .map((added) => added.message)
                 .filter((message) => !message.labelIds?.includes("SENT") && !message.labelIds?.includes("DRAFT"))
                 .map((message) => message.id);
-            if (inbound.length && inbound.length + ids.length > Math.max(10, Math.min(MAX_INBOUND_PER_PASS, requestsLeft() - 40))) {
+            // A share each (10 on the free plan), so one mailbox's backlog doesn't take the minute from the others, and never more than the run has room for.
+            const share = Math.max(10, Math.min(MAX_INBOUND_PER_PASS, requestsLeft() - 40));
+            const room = Math.floor((requestsLeft() - REQUESTS_TO_CLOSE) / REQUESTS_PER_INBOUND);
+            if (inbound.length && inbound.length + ids.length > Math.min(share, room)) {
                 full = true; // the rest waits for the next pass, which starts after `cursor`
                 break;
             }
@@ -352,8 +369,9 @@ async function sendNext(env, db, mailbox, token, summary) {
     const now = new Date();
     if (Date.parse(mailbox.next_send_at) > now.getTime())
         return mailbox.last_error;
+    // No room to send safely in this run. That is ordinary with several mailboxes, and this one goes first in a minute or so: nothing to tell anyone.
     if (requestsLeft() < 30)
-        return "Waiting for the next run: this one used up its allowance of outgoing requests.";
+        return mailbox.last_error;
     const { count, error } = await db
         .from("outreach_messages")
         .select("id", { count: "exact", head: true })

@@ -367,6 +367,9 @@ function SequenceEditorBody({ id }) {
           <Card title="Sending">
             <fieldset className="otr-seq-plain" disabled={!canEdit}>
               <div className="otr-stack">
+                {allMailboxes ? (
+                  <p className="otr-p0 otr-small">Sends from every connected mailbox. Each brand hears from the same one throughout.</p>
+                ) : (
                 <Field
                   id="sequence-mailbox"
                   label="Send from"
@@ -388,6 +391,7 @@ function SequenceEditorBody({ id }) {
                     ))}
                   </select>
                 </Field>
+                )}
                 <fieldset className="otr-seq-days">
                   <legend>Sending days</legend>
                   <div className="otr-chips">

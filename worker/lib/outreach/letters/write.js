@@ -13,7 +13,7 @@ export const PITCH = Object.freeze({
     "The only thing being offered is custom hoodies, from 100 pieces per style, with custom embroidery (for example a logo or wording stitched on) and the customer's own neck labels.",
   why: "hoodies for their brand, team or venue, with their own embroidery, made properly in small runs",
   never: "Never offer t-shirts, sweatpants, jackets, printing or anything other than hoodies.",
-  letterAsk: "scan the QR code below to see if a hoodie run would suit them (it takes a minute)",
+  letterAsk: "scan the QR code below to see our work and get in touch",
   emailAsk: "If a small hoodie run would help, reply and I'll send a few examples",
 });
 // ═══ end of the pitch ══════════════════════════════════════════════════════════════════════════════════════════════════════

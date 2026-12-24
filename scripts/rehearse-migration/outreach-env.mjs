@@ -20,7 +20,7 @@ export const SUBS = { dina: "uid-director", nabin: "uid-admin", sita: "uid-staff
 
 /**
  * @param applyRequests  false: only 0084
- * @param through        "0088": stop before the hardening (what the database was before 0090); "0090": everything
+ * @param through        "0088": stop before the hardening (what the database was before 0090); "0090": with it; "0091": also the autopilot (needs letters)
  * @param letters        also apply the letters (0086) and their single QR code (0089), in order, so the whole run 0084 to 0090 is on the database
  * @returns the scratch database, with everything applied
  */
@@ -55,7 +55,8 @@ export async function buildOutreachEnv({ applyRequests = true, through = "0090",
     await db.exec(read("migrations/0087_outreach_followups.sql"));
     await db.exec(read("migrations/0088_outreach_requests.sql"));
     if (letters) await db.exec(read("migrations/0089_outreach_letters_single_qr.sql"));
-    if (through === "0090") await db.exec(read("migrations/0090_outreach_hardening.sql"));
+    if (through !== "0088") await db.exec(read("migrations/0090_outreach_hardening.sql"));
+    if (through === "0091") await db.exec(read("migrations/0091_outreach_autopilot.sql"));
   }
   await db.exec(`
     insert into outreach_mailboxes (id, email, from_name, signature, status, gmail_history_id)

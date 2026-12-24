@@ -6,9 +6,11 @@ Sent like any other email and replies arrive in the normal inbox. It lives at `/
 It was built first for the website's admin and moved here so it shares the dashboard's logins and permissions. The outreach data is in its own
 `outreach_*` tables (migration `0084_outreach.sql`); nothing else in the database is read or changed by it.
 
+Everything day to day happens on **one page** (see "The one page and the autopilot"). These are the parts behind it, reached from the page's **Settings › More**:
+
 - **Prospects**: the people to contact. Import a CSV or add them one at a time. Any extra column (for example an icebreaker line written for each person) can be used in emails.
 - **Follow ups**: a first email and the follow-up emails that go out by themselves when nobody replies. Each follow-up waits a range of days after the email before it, and the exact day is picked once for each prospect (see below). Each follow-up replies in the same thread. Emails can be previewed for any prospect and sent to yourself as a test.
-- **Mail**: every email that has gone out and every answer, in one Gmail-style screen (see below). It replaces the old Replies and Mailboxes tabs; the connected Google accounts, each with its sender name, signature, daily limit and warm-up, are managed from a panel on it.
+- **Mail**: every email that has gone out and every answer, in one Gmail-style screen (see below). The connected Google accounts, each with its sender name, signature, daily limit and warm-up, are managed from a panel on it, or from the one page's Settings.
 - **Do not contact**: addresses and whole domains that are never emailed. Unsubscribes, bounces and "remove me" replies are added automatically.
 - **Letters**: a short personal letter, written by an AI model from facts on the prospect's own website, read and approved by you, then printed in a handwriting style with a QR code and posted (see Letters below).
 - **Requests** (in Billing): replies that ask for prices or a sample. The team is told, decides, and sends the quotation or posts the sample. See "Quote and sample requests" below.
@@ -24,6 +26,39 @@ Outreach is a tab inside Marketing, like Meta Ads. A person needs the **Marketin
 - Directors and system admins (tier 4) get both when the migration runs. Everyone else gets it by ticking the box in **Admin › Inside the Marketing page › Outreach**.
 - A mailbox's settings can only be changed or disconnected by whoever connected it, or by a director or system admin. Only they can take someone off the do-not-contact list.
 - The database enforces all of this (row level security), not only the page. The Google tokens are in a table nobody but the Worker can read, not even admins.
+
+## The one page and the autopilot
+
+`/marketing/outreach` shows one line that every brand moves along:
+
+| Stage | Means |
+| --- | --- |
+| New | Imported, website not read yet |
+| Researched | Website read, email not drafted yet |
+| To approve | An email is drafted and waits for a person |
+| Sending | Approved: waiting for its turn, or between follow-ups |
+| Replied | They answered and nobody has said what came of it |
+| Interested | Marked interested, meeting booked or customer |
+| Stopped | No website, nothing found, skipped, not interested, bounced, opted out, or every email sent without an answer |
+
+Click a stage for its brands and a brand for its panel: the facts found on its website, the email (edit, rewrite, approve, skip, take back), its follow-ups and replies, and what came of it.
+
+**The autopilot** is the switch at the top. While it is on:
+
+1. Every brand with a website is researched and an email drafted, oldest first, one step every 3 minutes, up to the day's AI limit.
+2. A person approves the first 20 emails (Settings › Sending). After that, a draft that passes every check is approved by itself. One that breaks a rule always waits for a person. "Me, every time" turns this off.
+3. Approved emails go out from the connected mailboxes, on weekdays from 9 to 5 UK time, with follow-ups 3 days after the first email and 4 days after the second. The follow-ups' words and hours are edited from Settings › Sending.
+4. A reply, a bounce or an opt-out stops the rest.
+
+While it is off, nothing is drafted or sent by itself, but replies are still read. Follow ups that someone runs by hand are not affected by the switch.
+
+**Several mailboxes.** The autopilot shares new brands across every connected mailbox. A brand hears from the same mailbox throughout. A mailbox sends **20 emails in any 24 hours** by default, first emails and follow-ups counted together, and a new one warms up to that. With three emails a brand, one mailbox takes on about 7 new brands a day; to do more, connect more mailboxes instead of raising the limit. Five mailboxes fit in the free Workers plan's 50 outgoing requests a run: they take turns to go first, and one that doesn't fit in a busy minute is read in the next (`node scripts/rehearse-migration/0091.mailboxes.test.mjs` rehearses it, with that cap). With many more than that, move to the paid Workers plan and raise `OUTREACH_SUBREQUEST_LIMIT`.
+
+**AI requests.** A drafted email takes about 2 or 3. One mailbox needs about 20 a day, five need about 70 to 100, which is more than the 50 a day OpenRouter's free models give without credit (see "The AI" under Letters).
+
+**No postal address is needed** for an email. Printed letters are an extra, off by default (Settings › Sender and AI).
+
+**Applying it.** Apply `supabase/migrations/0091_outreach_autopilot.sql` (undo: `supabase/undo/0091_outreach_autopilot.undo.sql`) **before** deploying the code that goes with it: the page and the Worker read its columns. It starts switched off, points the QR code at the website's front page instead of the quiz, and brings mailbox limits above 20 down to 20. `node scripts/rehearse-migration/0091.test.mjs` rehearses all of it on a scratch database.
 
 ## Follow ups: when the next email goes out
 
@@ -293,7 +328,7 @@ A short personal letter to a prospect, posted on paper. Each one is made in five
 
 **The handwriting** is drawn by the browser from a handwriting font (SIL Open Font License, in `public/fonts/handwriting/`), with every letter's outline, slant, size and spacing varied a little and the same letter drawn the same way every time it is opened. It reads as a quick ballpoint hand at a glance, but it is software, not a pen: close up you can tell it is one style of handwriting throughout, with no crossings-out or ink skips. Don't describe it to a prospect as written by hand. Nothing is drawn by the Worker, so rendering costs nothing and works on the free plan.
 
-**The QR code** is the same on every letter by default: one address from Settings (by default the website's quiz page, tagged `utm_source=letter` so the website can tell the visits came from a letter), straight to the landing page. Nothing is counted here. Settings can instead give each letter its own code: the QR code then holds `<scan address>/l/<code>`, and the Worker counts the scan and forwards the visitor to the landing page (the website's quiz page, tagged `utm_source=letter` and the letter's name). Those scans are counted once the letter is approved, and a scan says that someone scanned, not who. An unknown or not-yet-approved code goes to the landing site's front page, never to an error. Changing the QR code changes it on every letter drawn from then on; letters already posted keep the old address, so keep the old address working.
+**The QR code** is the same on every letter by default: one address from Settings (by default the website's front page, tagged `utm_source=letter` so the website can tell the visits came from a letter), straight to the landing page. Nothing is counted here. Settings can instead give each letter its own code: the QR code then holds `<scan address>/l/<code>`, and the Worker counts the scan and forwards the visitor to the landing page (the website's front page, tagged `utm_source=letter` and the letter's name). Those scans are counted once the letter is approved, and a scan says that someone scanned, not who. An unknown or not-yet-approved code goes to the landing site's front page, never to an error. Changing the QR code changes it on every letter drawn from then on; letters already posted keep the old address, so keep the old address working.
 
 **Email drafts.** Each letter also gets a short email from the same facts. **Use in emails** copies a clean draft into the prospect's details as `ai_subject` and `ai_body`. A follow up email whose subject is `{{ai_subject}}` and whose message is `{{ai_body}}` then sends it (the mailbox signature is added as usual, so the draft ends with a first name only). A prospect without a draft just shows *Needs attention*, like any missing variable.
 
@@ -305,8 +340,8 @@ A short personal letter to a prospect, posted on paper. Each one is made in five
 
 1. **Apply the migration** `supabase/migrations/0086_outreach_letters.sql` (additive; undo is `supabase/undo/0086_outreach_letters.undo.sql`). It uses the same permissions as the rest of Outreach: view to see, edit to start, review and post, director or system admin to change Settings.
 2. **Make an OpenRouter key.** openrouter.ai, Settings, Keys. Free models need no credit. Give it to the Worker: `npx wrangler secret put OPENROUTER_API_KEY`. Never put it in a file. `OUTREACH_PUBLIC_URL` is optional (sent to OpenRouter as the referer).
-3. **Deploy** (`npm run deploy`). This adds the `/l/*` route and a fourth cron trigger (`*/3 * * * *`). The free plan allows only a few cron triggers per account: if Cloudflare refuses the fourth, remove one you don't use or move to the paid plan; everything except writing automatically works without it. `OUTREACH_SUBREQUEST_LIMIT` must be at least 40, and 41 for the automatic run (it first checks whether it has to wait); the shipped 45 is fine.
-4. **Open Letters, Settings.** Set the sender's name and company (needed before anything is written), and check the QR code address (the default sends everyone to the website's quiz page). If you choose a different QR code on each letter instead, check the scan address (`https://kazimfg.com.np`) and the landing page. The one-QR-code choice needs `supabase/migrations/0089_outreach_letters_single_qr.sql` (additive; undo is `supabase/undo/0089_outreach_letters_single_qr.undo.sql`).
+3. **Deploy** (`npm run deploy`). This adds the `/l/*` route and a fourth cron trigger (`*/3 * * * *`). The free plan allows only a few cron triggers per account: if Cloudflare refuses the fourth, remove one you don't use or move to the paid plan; everything except writing automatically works without it. `OUTREACH_SUBREQUEST_LIMIT` must be at least 40, and 42 for the automatic run (it first runs the autopilot's step and checks whether it has to wait); the shipped 45 is fine.
+4. **Open Letters, Settings.** Set the sender's name and company (needed before anything is written), and check the QR code address (the default sends everyone to the website's front page). If you choose a different QR code on each letter instead, check the scan address (`https://kazimfg.com.np`) and the landing page. The one-QR-code choice needs `supabase/migrations/0089_outreach_letters_single_qr.sql` (additive; undo is `supabase/undo/0089_outreach_letters_single_qr.undo.sql`).
 5. **Try one.** Start letters, open a letter, then **Research**, **Write**, **Preview handwriting**.
 
 On the Workers free plan a research step can come close to the 10 ms CPU limit. If research fails with *Worker exceeded CPU time limit* (error 1102), move to Workers Paid ($5 a month).

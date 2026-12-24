@@ -435,57 +435,6 @@ export async function markHandled(ids, handledBy) {
   fail(error, "Couldn't mark it done");
 }
 
-export async function recentActivity(limit = 12) {
-  const { data, error } = await supabase
-    .from("outreach_messages")
-    .select(MESSAGE_SELECT)
-    .neq("kind", "test")
-    .order("occurred_at", { ascending: false })
-    .limit(limit);
-  fail(error, "Couldn't load recent activity");
-  return data;
-}
-
-async function countMessages(filters) {
-  let query = supabase.from("outreach_messages").select("id", { count: "exact", head: true });
-  for (const [column, op, value] of filters) query = query[op](column, value);
-  const { count, error } = await query;
-  fail(error, "Couldn't load the numbers");
-  return count ?? 0;
-}
-
-export async function overviewNumbers() {
-  const day = 86_400_000;
-  const since = (days) => new Date(Date.now() - days * day).toISOString();
-  const enrolments = () => supabase.from("outreach_enrollments").select("id", { count: "exact", head: true });
-  const [sent7, replies7, contacted30, bounces30, toHandle, replied30, active, errors, prospects, sequences] = await Promise.all([
-    countMessages([["direction", "eq", "outbound"], ["kind", "eq", "sequence"], ["occurred_at", "gte", since(7)]]),
-    countMessages([["kind", "eq", "reply"], ["occurred_at", "gte", since(7)]]),
-    countMessages([["direction", "eq", "outbound"], ["kind", "eq", "sequence"], ["step_position", "eq", 1], ["occurred_at", "gte", since(30)]]),
-    countMessages([["kind", "eq", "bounce"], ["occurred_at", "gte", since(30)]]),
-    countMessages([["kind", "eq", "reply"], ["handled_at", "is", null]]),
-    enrolments().eq("status", "replied").gte("finished_at", since(30)),
-    enrolments().eq("status", "active"),
-    enrolments().eq("status", "error"),
-    supabase.from("outreach_prospects").select("id", { count: "exact", head: true }),
-    supabase.from("outreach_sequences").select("id, status, steps:outreach_steps(count)"),
-  ]);
-  fail(replied30.error || active.error || errors.error || prospects.error || sequences.error, "Couldn't load the numbers");
-  return {
-    sent7,
-    replies7,
-    // Rates are per prospect first emailed in the last 30 days.
-    contacted30,
-    replied30: replied30.count ?? 0,
-    bounces30,
-    toHandle,
-    active: active.count ?? 0,
-    errors: errors.count ?? 0,
-    prospects: prospects.count ?? 0,
-    sequences: sequences.data,
-  };
-}
-
 // --- do-not-contact --------------------------------------------------------------------------
 
 export async function listSuppressions({ search = "", page = 0 } = {}) {

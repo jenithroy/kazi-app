@@ -11,9 +11,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { marketingTabAllowed, marketingTabCanEdit } from "../../utils/permissions";
-import { supabase } from "../../supabase";
 import { BentoPage } from "../bento/Bento";
-import { cn } from "../ui";
+import { Icons, cn } from "../ui";
 import { Notice } from "./ui";
 import "./outreach.css";
 
@@ -28,35 +27,14 @@ export function useOutreach() {
   return value;
 }
 
-const SECTIONS = [
-  { to: "", label: "Overview", match: (path) => path === "" },
-  { to: "prospects", label: "Prospects", match: (path) => path.startsWith("prospect") },
-  { to: "follow-ups", label: "Follow ups", match: (path) => path.startsWith("follow-up") || path.startsWith("sequence") },
-  { to: "letters", label: "Letters", match: (path) => path.startsWith("letters") },
-  // Mail holds what were the Replies and Mailboxes tabs; those two addresses (and the Google sign-in's way back) still land here.
-  { to: "mail", label: "Mail", match: (path) => path.startsWith("mail") || path.startsWith("replies") || path.startsWith("mailboxes") || path.startsWith("connect") },
-  { to: "do-not-contact", label: "Do not contact", match: (path) => path.startsWith("do-not-contact") },
-];
-
-function OutreachNav({ toHandle }) {
+/** The screens that are only needed now and then have a way back to the page they were opened from. */
+function BackToBoard() {
   const { pathname } = useLocation();
-  const sub = pathname.replace(OUTREACH_BASE, "").replace(/^\/+|\/+$/g, "");
-
-  // A plain Link, not NavLink: NavLink marks only the exact address, and the editor, a prospect and the importer are pages inside a tab.
+  if (pathname.replace(OUTREACH_BASE, "").replace(/^\/+|\/+$/g, "") === "") return null;
   return (
-    <nav className="otr-nav" aria-label="Outreach">
-      {SECTIONS.map((section) => (
-        <Link key={section.to} to={outreachPath(section.to)} aria-current={section.match(sub) ? "page" : undefined}>
-          {section.label}
-          {section.label === "Mail" && toHandle > 0 && (
-            <span className="otr-nav-count">
-              {toHandle}
-              <span className="sr-only"> to handle</span>
-            </span>
-          )}
-        </Link>
-      ))}
-    </nav>
+    <Link to={outreachPath()} className="otr-link otr-back">
+      <Icons.ChevronLeft size={14} aria-hidden="true" /> Outreach
+    </Link>
   );
 }
 
@@ -72,21 +50,6 @@ export default function OutreachShell({ children }) {
     return () => clearInterval(id);
   }, []);
 
-  // The replies still to handle, for the Mail tab. Read again on every navigation and whenever a screen says it dealt with one.
-  const { pathname } = useLocation();
-  const [toHandle, setToHandle] = useState(0);
-  const refreshReplyCount = useCallback(() => {
-    supabase
-      .from("outreach_messages")
-      .select("id", { count: "exact", head: true })
-      .eq("kind", "reply")
-      .is("handled_at", null)
-      .then(({ count }) => setToHandle(count ?? 0), () => {});
-  }, []);
-  useEffect(() => {
-    refreshReplyCount();
-  }, [pathname, refreshReplyCount]);
-
   const [toasts, setToasts] = useState([]);
   const counter = useRef(0);
   const notify = useCallback((message, tone = "success") => {
@@ -96,8 +59,8 @@ export default function OutreachShell({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ profile, personId: profile?.personId ?? null, canEdit, isAdmin, now, notify, refreshReplyCount }),
-    [profile, canEdit, isAdmin, now, notify, refreshReplyCount],
+    () => ({ profile, personId: profile?.personId ?? null, canEdit, isAdmin, now, notify }),
+    [profile, canEdit, isAdmin, now, notify],
   );
 
   if (!allowed) return <Navigate to="/marketing" replace />;
@@ -111,7 +74,7 @@ export default function OutreachShell({ children }) {
             <p className="kb-head-sub">Personal emails to brands, sent from your own Google Workspace mailboxes</p>
           </div>
         </header>
-        <OutreachNav toHandle={toHandle} />
+        <BackToBoard />
         {!canEdit && (
           <Notice tone="info">You can look at Outreach but not change it. Ask an admin for Edit on the Outreach tab.</Notice>
         )}

@@ -1,0 +1,64 @@
+// What the Outreach page says about a brand: the stages in order, and one plain line for where a brand stands. No drawing here.
+
+export const STAGES = [
+  { id: "new", label: "New", empty: "No new brands. Import a list and the autopilot reads each website and drafts an email." },
+  { id: "researched", label: "Researched", empty: "Nothing here. Brands pass through on their way to a draft." },
+  { id: "to_approve", label: "To approve", empty: "Nothing to approve right now." },
+  { id: "sending", label: "Sending", empty: "No emails on their way. Approved emails wait here for their turn." },
+  { id: "replied", label: "Replied", empty: "No replies waiting for an answer." },
+  { id: "interested", label: "Interested", empty: "Nobody here yet. Mark a reply as interested and it moves here." },
+  { id: "stopped", label: "Stopped", empty: "Nobody has stopped." },
+];
+export const STAGE = Object.fromEntries(STAGES.map((stage) => [stage.id, stage]));
+
+/** Where a person lands: what needs them first. */
+export const landingStage = (counts) => ["replied", "to_approve", "sending", "researched", "new"].find((id) => counts[id]) ?? "new";
+
+const DAY = 86_400_000;
+const dayText = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
+
+const OUTCOME = { interested: "Interested", meeting: "Meeting booked", customer: "Customer" };
+
+/** One line for a row of the pipeline view. `live` is whether the autopilot is on. */
+export function lineFor(row, { live, now }) {
+  if (row.stage === "interested") return OUTCOME[row.prospect_status] ?? "Interested";
+  if (row.stage === "replied") return "Replied. Read it and answer in Gmail.";
+  if (row.stage === "stopped") {
+    if (row.prospect_status === "not_interested") return "Not interested";
+    if (row.prospect_status === "bounced") return "The address bounced";
+    if (row.prospect_status === "unsubscribed") return "Asked not to be contacted";
+    if (row.enrollment_status === "completed") return "Every email sent, no reply";
+    if (row.enrollment_detail) return row.enrollment_detail;
+    if (row.email_review === "skipped") return "Skipped";
+    if (!row.website?.trim()) return "No website, so there is nothing to research";
+    return row.letter_detail || "Stopped";
+  }
+  if (row.stage === "sending") {
+    if (row.enrollment_status === "error") return row.enrollment_detail || "Needs attention";
+    if (row.enrollment_status === "paused") return "Paused";
+    if (!row.last_step_position) return live ? "Approved, waiting for its turn" : "Approved. Turn the autopilot on to send it.";
+    const sent = `Email ${row.last_step_position} sent`;
+    const due = Date.parse(row.next_send_at ?? "");
+    if (!Number.isFinite(due)) return sent;
+    return due - now < DAY / 2 ? `${sent}, follow-up due next` : `${sent}, follow-up on ${dayText(row.next_send_at)}`;
+  }
+  if (row.stage === "to_approve") {
+    if (!row.email_body) return "No email drafted yet";
+    if (row.email_problems?.length) return `Needs an edit: ${row.email_problems[0]}`;
+    return row.email_subject;
+  }
+  if (row.stage === "researched") return "Website read, email next";
+  return row.letter_id ? "Waiting for its website to be read" : "Waiting to start";
+}
+
+/** Whether a brand's email can be approved with one press. */
+export const canApprove = (row) => row.stage === "to_approve" && Boolean(row.email_body?.trim() && row.email_subject?.trim()) && !row.email_problems?.length;
+
+/**
+ * The daily arithmetic, for the strip at the top: what every connected mailbox may send in 24 hours at its full limit, and how many new brands
+ * that is once each gets `emailsPerBrand` emails.
+ */
+export function capacity(mailboxes, emailsPerBrand = 3) {
+  const perDay = mailboxes.filter((mailbox) => mailbox.status === "active").reduce((sum, mailbox) => sum + mailbox.daily_limit, 0);
+  return { perDay, brandsPerDay: Math.floor(perDay / emailsPerBrand) };
+}

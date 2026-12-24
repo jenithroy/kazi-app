@@ -1,0 +1,89 @@
+/* The one Outreach page (OutreachBoard.jsx), its brand panel and its settings: `.otr-bd-*`. The shared pieces are in outreach.css.
+   On the page the colours are the `--kb-*` tokens; inside a panel (outside `.kb`) they are the dialog's `--ink-*` and `--line-*`. */
+
+.otr-bd-textbtn { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.otr-bd-pad { padding: 18px; }
+
+.otr-bd-setup { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--kb-ink); }
+.otr-bd-setup li { display: flex; align-items: center; gap: 6px; }
+.otr-bd-setup .is-done { color: var(--kb-ink-3); }
+
+/* The switch, the mailboxes, the two buttons */
+.otr-bd-top { display: grid; grid-template-columns: minmax(230px, 1.1fr) minmax(0, 2fr) auto; gap: 14px 24px; align-items: center; padding: 14px 18px; }
+.otr-bd-pilot { display: flex; align-items: center; gap: 12px; }
+.otr-bd-switch { flex: none; width: 46px; height: 28px; padding: 3px; border: 0; border-radius: 999px; background: var(--kb-track); cursor: pointer; transition: background-color .15s; }
+.otr-bd-switch > span { display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s; }
+.otr-bd-switch[aria-checked="true"] { background: var(--kb-accent); }
+.otr-bd-switch[aria-checked="true"] > span { transform: translateX(18px); }
+.otr-bd-switch:disabled { opacity: .6; cursor: not-allowed; }
+.otr-bd-switch:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 2px; border-radius: 999px; }
+.otr-bd-boxes { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.otr-bd-boxes > li { flex: 1 1 190px; min-width: 0; max-width: 300px; }
+.otr-bd-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; width: 100%; padding: 4px 0; border: 0; background: none; color: var(--kb-ink-2); font: 500 12px/1.4 var(--font); text-align: left; cursor: pointer; }
+.otr-bd-box:hover { color: var(--kb-ink); }
+.otr-bd-box .otr-progress, .otr-bd-warm { grid-column: 1 / -1; }
+.otr-bd-box .otr-progress { display: block; }
+.otr-bd-box .otr-progress > span { display: block; height: 100%; border-radius: 999px; background: var(--kb-accent); }
+.otr-bd-boxn { font-weight: 600; color: var(--kb-ink); }
+
+/* The line: one strip cut into stages, not seven cards */
+.otr-bd-line { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; border-radius: var(--kb-r); border: 1px solid var(--kb-glass-edge); background: var(--kb-glass); box-shadow: var(--kb-glass-shadow); }
+.otr-bd-stage { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 16px; border: 0; border-left: 1px solid var(--kb-line); background: none; color: var(--kb-ink-2); font: 500 12.5px/1.3 var(--font); text-align: left; cursor: pointer; transition: background-color .15s; }
+.otr-bd-stage:first-child { border-left: 0; }
+.otr-bd-stage:hover { background: var(--kb-well); }
+.otr-bd-stage:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: -3px; }
+.otr-bd-n { font-size: 24px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: var(--kb-ink); }
+.otr-bd-stage.is-you:not(.is-on) .otr-bd-n { color: var(--kb-warn); }
+.otr-bd-stage.is-stopped .otr-bd-n { color: var(--kb-ink-3); }
+.otr-bd-stage.is-on, .otr-bd-stage.is-on .otr-bd-n { background: var(--kb-accent); color: var(--kb-on-accent); }
+
+/* The brands */
+.otr-bd-h { flex: 1 1 auto; margin: 0; font-size: 14px; font-weight: 600; color: var(--kb-ink); }
+.otr-bd-search { flex: 0 1 260px; }
+.otr-bd-rows { margin: 0; padding: 0; list-style: none; }
+.otr-bd-rows.is-old { opacity: .55; }
+.otr-bd-row { display: flex; align-items: center; gap: 12px; padding-right: 14px; border-top: 1px solid var(--kb-line); }
+.otr-bd-row:first-child { border-top: 0; }
+.otr-bd-row:hover { background: var(--kb-well); }
+.otr-bd-open { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 2.4fr); gap: 4px 16px; align-items: center; padding: 12px 0 12px 18px; border: 0; background: none; color: var(--kb-ink-2); font: 400 13px/1.4 var(--font); text-align: left; cursor: pointer; }
+.otr-bd-open:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: -2px; }
+/* As wide with the button as without it, so the columns line up. */
+.otr-bd-act { flex: 0 0 84px; display: flex; justify-content: flex-end; }
+.otr-bd-brand { font-weight: 600; color: var(--kb-ink); }
+.otr-bd-who { color: var(--kb-ink-3); }
+.otr-bd-say.is-bad { color: var(--kb-bad); }
+
+@media (max-width: 1000px) { .otr-bd-top { grid-template-columns: minmax(0, 1fr) auto; } .otr-bd-top .otr-bd-boxes { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 760px) {
+  .otr-bd-top { grid-template-columns: minmax(0, 1fr); }
+  .otr-bd-top .otr-bd-boxes { grid-row: auto; }
+  .otr-bd-line { display: flex; overflow-x: auto; }
+  .otr-bd-stage { flex: 0 0 104px; }
+  .otr-bd-open { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .otr-bd-search { flex: 1 1 100%; }
+}
+
+/* Inside a panel */
+.otr-bd-panel { display: flex; flex-direction: column; gap: 20px; font-size: 13px; line-height: 1.5; }
+.otr-bd-panel h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.otr-bd-panel .otr-row--between h3 { margin: 0; }
+.otr-bd-panel .otr-row--between { margin-bottom: 8px; }
+.otr-bd-panel .otr-strong { color: var(--ink); }
+.otr-bd-foot { justify-content: flex-start; }
+.otr-bd-plain { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px; }
+.otr-bd-plain legend { margin-bottom: 8px; padding: 0; }
+.otr-dialog .otr-check { color: var(--ink); }
+.otr-dialog .otr-check small { color: var(--ink-3); }
+.otr-bd-probs { margin: 0; padding-left: 18px; }
+.otr-bd-facts, .otr-bd-msgs, .otr-bd-links { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.otr-bd-facts q { display: block; margin: 2px 0; color: var(--ink-3); }
+.otr-bd-links li { display: flex; flex-direction: column; }
+.otr-bd-mail, .otr-bd-msgs > li { padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; }
+.otr-bd-msgs > li.is-in { border-color: var(--mint-deep); background: var(--mint-soft); }
+:root[data-theme="dark"] .otr-bd-msgs > li.is-in { background: rgba(120, 200, 160, .12); }
+.otr-bd-msgs summary { cursor: pointer; }
+.otr-bd-msgs details[open] > summary { margin-bottom: 6px; }
+.otr-bd-mail .otr-pre { margin-top: 6px; }
+.otr-bd-more { gap: 8px 18px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
+
+@media (prefers-reduced-motion: reduce) { .otr-bd-switch, .otr-bd-switch > span, .otr-bd-stage { transition: none; } }

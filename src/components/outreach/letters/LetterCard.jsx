@@ -143,7 +143,7 @@ export default function LetterCard({
 
   function handleAction(name) {
     if (name === "research") return act(name, async () => applyAnswer(await researchLetter(letter.id), "research"));
-    if (name === "write") return act(name, async () => applyAnswer(await writeLetter(letter.id), "write"));
+    if (name === "write") return act(name, async () => applyAnswer(await writeLetter(letter.id, "letter"), "write"));
     if (name === "approve") return act(name, () => review(true));
     if (name === "reject") return act(name, () => review(false));
     if (name === "post") return act(name, () => post(true));
