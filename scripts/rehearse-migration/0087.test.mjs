@@ -219,10 +219,11 @@ await save(DIRECTOR, S1, withIds());
 
 group("Conversations");
 // Prospects and their mail, built the way the Worker builds it (record_send / record_inbound).
+// A second after now: the scratch database's clock counts milliseconds, and a reply filed in the same one as the email it answers has no order.
 const inbound = (mailboxId, kind, threadId, from, extra = {}) =>
   db.query(`select outreach_record_inbound($1::jsonb) as outcome`, [JSON.stringify({
     mailbox_id: mailboxId, kind, gmail_message_id: `in-${Math.random()}`, gmail_thread_id: threadId, from_email: from, to_email: "m1@kazi.test",
-    subject: kind === "bounce" ? "Delivery Status Notification (Failure)" : "Re: Hi", snippet: `Snippet of a ${kind}`, occurred_at: new Date().toISOString(),
+    subject: kind === "bounce" ? "Delivery Status Notification (Failure)" : "Re: Hi", snippet: `Snippet of a ${kind}`, occurred_at: new Date(Date.now() + 1000).toISOString(),
     failed_recipient: kind === "bounce" ? from : null, unsubscribe: false, free_mail_domains: ["gmail.com"], ...extra,
   })]);
 const enrol = async (seq, email, mb = MB1) => {
@@ -247,7 +248,7 @@ await send(I2eid, MB1, 1);
 const J = await enrol(S1, "j@brand-j.test"); await send(J.eid, MB1, 1);
 // (this one has its full text kept in body and no preview from Gmail: the row falls back to the start of the text)
 await db.query(`insert into outreach_messages (mailbox_id, prospect_id, enrollment_id, direction, kind, from_email, subject, snippet, body, occurred_at)
-                values ($1, $2, null, 'inbound', 'reply', 'j@brand-j.test', 'Re: something', '', E'An answer that matched no enrolment\\n\\nwith a second paragraph', now())`, [MB1, J.pid]);
+                values ($1, $2, null, 'inbound', 'reply', 'j@brand-j.test', 'Re: something', '', E'An answer that matched no enrolment\\n\\nwith a second paragraph', now() + interval '1 second')`, [MB1, J.pid]);
 const Kp = await prospect("k@brand-k.test");
 await inbound(MB1, "reply", "thr-unknown", "k@brand-k.test", { subject: "Hello from nowhere" });
 const L = await enrol(S1, "l@brand-l.test");
