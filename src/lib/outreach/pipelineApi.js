@@ -11,7 +11,7 @@ function fail(error, fallback) {
   if (!error) return;
   if (error.code === "42501") throw new Error(/edit access/.test(error.message ?? "") ? error.message : "Your account doesn't have permission to do that.");
   if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(error.code)) {
-    throw new Error("This page needs the latest database update: apply supabase/migrations/0091_outreach_autopilot.sql (see OUTREACH.md).");
+    throw new Error("This page needs the latest database update: apply supabase/migrations/0092_outreach_accounts.sql (see OUTREACH.md).");
   }
   throw new Error(error.message || fallback);
 }
@@ -20,7 +20,7 @@ function fail(error, fallback) {
 export async function loadBoard() {
   const [autopilot, counts, mailboxes, sent, settings, worker] = await Promise.all([
     supabase.from("outreach_autopilot").select("*").eq("id", true).maybeSingle(),
-    supabase.rpc("outreach_pipeline_counts"),
+    supabase.rpc("outreach_pipeline_counts_by_mailbox"),
     listMailboxes(),
     mailboxSentCounts(),
     loadLetterSettings(),
@@ -29,7 +29,7 @@ export async function loadBoard() {
   for (const result of [autopilot, counts, worker]) fail(result.error, "Couldn't load Outreach");
   return {
     autopilot: autopilot.data ?? { enabled: false, review_first: 20, review_all: false, sequence_id: null },
-    counts: counts.data ?? {},
+    countRows: counts.data ?? [],
     mailboxes,
     sent,
     settings,
@@ -37,8 +37,8 @@ export async function loadBoard() {
   };
 }
 
-/** One page of prospects in a stage. Oldest first where someone has to work through them, latest change first elsewhere. */
-export async function listStage(stage, { search = "", page = 0 } = {}) {
+/** One page of prospects in a stage, of one account or of all. Oldest first where someone has to work through them, latest change first elsewhere. */
+export async function listStage(stage, { search = "", page = 0, account = "" } = {}) {
   let query = supabase
     .from("outreach_pipeline")
     .select("*", { count: "exact" })
@@ -46,6 +46,7 @@ export async function listStage(stage, { search = "", page = 0 } = {}) {
   query = ["new", "researched", "to_approve"].includes(stage)
     ? query.order("created_at", { ascending: true }).order("prospect_id")
     : query.order("changed_at", { ascending: false }).order("prospect_id");
+  if (account) query = query.eq("mailbox_id", account);
   // PostgREST `or` filters treat commas and brackets as syntax; searches only need words.
   const term = search.replace(/[,()*%\\"]/g, " ").trim();
   // A search looks through every stage: someone typing a name wants that brand, wherever it is.
@@ -66,6 +67,13 @@ export async function loadBrand(prospectId) {
   fail(letter.error || line.error, "Couldn't load this brand");
   if (!prospect || !line.data) return null;
   return { prospect, letter: letter.data ? normaliseLetter(letter.data) : null, line: line.data };
+}
+
+/** Hands a brand to another account. The database refuses once an email has gone to it. */
+export async function moveBrand(prospectId, mailboxId) {
+  const { data, error } = await supabase.from("outreach_prospects").update({ mailbox_id: mailboxId }).eq("id", prospectId).select("id");
+  fail(error, "Couldn't move the brand");
+  if (!data?.length) throw new Error("Your account doesn't have permission to do that.");
 }
 
 /** action: "approve", "skip" or "reset" (take back). Resolves to how many changed; the database leaves out any that aren't allowed to. */

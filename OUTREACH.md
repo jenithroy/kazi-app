@@ -52,7 +52,15 @@ Click a stage for its brands and a brand for its panel: the facts found on its w
 
 While it is off, nothing is drafted or sent by itself, but replies are still read. Follow ups that someone runs by hand are not affected by the switch.
 
-**Several mailboxes.** The autopilot shares new brands across every connected mailbox. A brand hears from the same mailbox throughout. A mailbox sends **20 emails in any 24 hours** by default, first emails and follow-ups counted together, and a new one warms up to that. With three emails a brand, one mailbox takes on about 7 new brands a day; to do more, connect more mailboxes instead of raising the limit. Five mailboxes fit in the free Workers plan's 50 outgoing requests a run: they take turns to go first, and one that doesn't fit in a busy minute is read in the next (`node scripts/rehearse-migration/0091.mailboxes.test.mjs` rehearses it, with that cap). With many more than that, move to the paid Workers plan and raise `OUTREACH_SUBREQUEST_LIMIT`.
+**Each account has its own brands.** A brand belongs to one connected account from the moment it is added. The list next to the switch picks an account, and the stages and brands shown are then that account's. **All accounts** shows everything, and each row says whose it is.
+
+- Imported brands go to the account picked on the import screen, or are shared out evenly.
+- A brand's first email and follow-ups leave from its account only, and the draft is signed with that account's sender name.
+- A brand can be moved to another account from its panel until its first email has gone. A draft moved to an account with another name takes that name, and if it was approved it waits to be approved again.
+- Connecting another account moves no brands to it: import brands for it, or move them one by one.
+- A follow up built by hand keeps the sender chosen on it.
+
+**Sending limits.** A mailbox sends **20 emails in any 24 hours** by default, first emails and follow-ups counted together, and a new one warms up to that. With three emails a brand, one mailbox takes on about 7 new brands a day; to do more, connect more mailboxes instead of raising the limit. Five mailboxes fit in the free Workers plan's 50 outgoing requests a run: they take turns to go first, and one that doesn't fit in a busy minute is read in the next (`node scripts/rehearse-migration/0091.mailboxes.test.mjs` rehearses it, with that cap). With many more than that, move to the paid Workers plan and raise `OUTREACH_SUBREQUEST_LIMIT`.
 
 **No postal address is needed** for an email. Printed letters are an extra, off by default (Settings › Sender and AI).
 
@@ -73,6 +81,8 @@ With the laptop off, new brands wait as "New". Sending, follow-ups, reading repl
 A new computer needs llama.cpp (`winget install ggml.llamacpp`) and the model file in `%USERPROFILE%\AI\qwen-uncensored\model`. The launcher is set for the laptop's graphics card (`--device Vulkan1`).
 
 **Applying it.** Apply `supabase/migrations/0091_outreach_autopilot.sql` (undo: `supabase/undo/0091_outreach_autopilot.undo.sql`) **before** deploying the code that goes with it: the page and the Worker read its columns. It starts switched off, points the QR code at the website's front page instead of the quiz, and brings mailbox limits above 20 down to 20. `node scripts/rehearse-migration/0091.test.mjs` rehearses all of it on a scratch database.
+
+Then `0092_outreach_accounts.sql` (undo: `supabase/undo/0092_outreach_accounts.undo.sql`), also before deploying. It gives each brand its account: the ones already emailed stay with the account that wrote, and all the others stay together on the connected account of the sender name in Settings (the name their drafts are signed with). Other accounts start empty. `node scripts/rehearse-migration/0092.test.mjs` rehearses it.
 
 ## Follow ups: when the next email goes out
 
@@ -261,7 +271,7 @@ Then apply `supabase/migrations/0087_outreach_followups.sql` (undo: `supabase/un
 Quote and sample requests are another migration, `0088_outreach_requests.sql` (undo: `supabase/undo/0088_outreach_requests.undo.sql`). It adds two tables, five columns to `outreach_messages` and the functions behind the
 Requests tab, and replaces one function (`outreach_record_inbound`). Read "Rolling it out" under "Quote and sample requests" first.
 
-Letters has two more, `0086_outreach_letters.sql` and `0089_outreach_letters_single_qr.sql` (see Setting up Letters, below). `0090_outreach_hardening.sql` (undo: `supabase/undo/0090_outreach_hardening.undo.sql`, see *Hardening*) replaces nine functions with edited copies and adds one column and one function; apply it **before** deploying the Worker. Apply the outreach migrations in number order: 0084, 0086, 0087, 0088, 0089, 0090.
+Letters has two more, `0086_outreach_letters.sql` and `0089_outreach_letters_single_qr.sql` (see Setting up Letters, below). `0090_outreach_hardening.sql` (undo: `supabase/undo/0090_outreach_hardening.undo.sql`, see *Hardening*) replaces nine functions with edited copies and adds one column and one function; apply it **before** deploying the Worker. Apply the outreach migrations in number order: 0084, 0086, 0087, 0088, 0089, 0090, 0091, 0092.
 
 ### 3. Create the Google OAuth client
 
@@ -427,6 +437,7 @@ The website's admin also has a cross-channel **Pipeline** view and the merch **q
 | Reading replies, cutting quoted text, the fixed emails | `worker/lib/outreach/analyse.js`, `replyText.js`, `replyBodies.js`, `requestEmails.js` |
 | Requests: tables, access rules, notifications | `supabase/migrations/0088_outreach_requests.sql` |
 | Hardening | `supabase/migrations/0090_outreach_hardening.sql`; in the Worker `classify.js` (`senderAuthenticated`), `replyText.js`, `replyBodies.js`, `google.js` (the size limit), `mime.js` (`AddressError`), `worker.js` (skipping a message) |
+| Accounts and their brands | `supabase/migrations/0092_outreach_accounts.sql`; the page's arithmetic `src/components/outreach/boardModel.js`; `signedFor` in `worker/lib/outreach/letters/service.js` |
 | Tests | `scripts/outreach-requests/` (`hostile.test.mjs` holds the time limits), `scripts/rehearse-migration/0088*.test.mjs`, `0090.test.mjs` (the SQL, and its undo) and `0090.worker.test.mjs` (the Worker against it) |
 | Letters screen | `src/components/outreach/LettersBoard.jsx`, `src/components/outreach/letters/`, `src/lib/outreach/lettersApi.js` |
 | Letters handwriting, QR code, print PDF | `src/lib/outreach/letters/handwriting/`, fonts in `public/fonts/handwriting/` |

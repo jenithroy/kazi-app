@@ -212,14 +212,18 @@ export async function suppressedEmails(emails) {
 
 const IMPORT_COLUMNS = ["email", "first_name", "last_name", "company", "title", "website", "phone", "linkedin_url", "city", "country", "notes", "source", "fields", "tags"];
 
-/** Upserts prospects by email in batches; every record carries every column so batches stay uniform. */
-export async function upsertProspects(records, onProgress) {
+/**
+ * Upserts prospects by email in batches; every record carries every column so batches stay uniform. `mailboxId` names the account they
+ * belong to; without it new ones are dealt out by the database and old ones keep theirs.
+ */
+export async function upsertProspects(records, onProgress, { mailboxId } = {}) {
   const saved = [];
   for (let i = 0; i < records.length; i += 200) {
     const batch = records.slice(i, i + 200).map((record) => {
       const row = Object.fromEntries(IMPORT_COLUMNS.map((key) => [key, record[key] ?? null]));
       row.fields = record.fields ?? {};
       row.tags = record.tags ?? [];
+      if (mailboxId) row.mailbox_id = mailboxId;
       return row;
     });
     const { data, error } = await supabase.from("outreach_prospects").upsert(batch, { onConflict: "email" }).select("id, email");

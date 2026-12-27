@@ -1,10 +1,10 @@
 /**
  * Marketing › Outreach: the one page. A brand moves along one line (New, Researched, To approve, Sending, Replied, Interested) and everything done to it is
- * done here: the switch that runs it all, what each mailbox sent, the line with its counts, the brands in the chosen stage, and a side panel
- * for one brand (BrandPanel.jsx). Mailboxes, the sender and the AI are in Settings (BoardSettings.jsx). On the computer that runs the AI,
+ * done here: the switch that runs it all, the account whose brands are shown (or all of them), the line with its counts, the brands in the chosen
+ * stage, and a side panel for one brand (BrandPanel.jsx). Mailboxes, the sender and the AI are in Settings (BoardSettings.jsx). On the computer that runs the AI,
  * this page also writes the drafts while it is open (useLocalWriter.js).
  *
- * The address holds the stage and the open brand (?stage=&brand=), so a link, a reload and Back work. It reads again every 30 seconds
+ * The address holds the account, the stage and the open brand (?from=&stage=&brand=), so a link, a reload and Back work. It reads again every 30 seconds
  * (the shell's clock), because the autopilot changes things while nobody presses anything. `canEdit` only decides what is offered: the
  * database refuses the rest.
  */
@@ -17,7 +17,7 @@ import { PIPELINE_PAGE, listStage, loadBoard, reviewEmails, setAutopilot } from 
 import { Badge, Button, Notice, Spinner, buttonClass, inputClass, relativeTime } from "./ui";
 import { Pagination, prospectName } from "./parts";
 import { outreachPath, useOutreach } from "./OutreachShell";
-import { STAGE, STAGES, canApprove, landingStage, lineFor } from "./boardModel";
+import { STAGE, STAGES, accountList, canApprove, landingStage, lineFor, stageCounts } from "./boardModel";
 import BrandPanel from "./BrandPanel";
 import BoardSettings from "./BoardSettings";
 import useLocalWriter from "./useLocalWriter";
@@ -29,7 +29,7 @@ function Setup({ data, onSettings }) {
   const steps = [
     { done: data.mailboxes.some((mailbox) => mailbox.status === "active"), label: "Connect a mailbox", tab: "mailboxes" },
     { done: Boolean(data.settings.sender_name?.trim()), label: "Say who the emails are from", tab: "ai" },
-    { done: Object.values(data.counts).some(Boolean), label: "Import a list of brands", to: outreachPath("prospects/import") },
+    { done: data.countRows.length > 0, label: "Import a list of brands", to: outreachPath("prospects/import") },
   ];
   if (steps.every((step) => step.done)) return null;
   return (
@@ -65,26 +65,29 @@ function Problems({ data, now, onSettings }) {
   );
 }
 
-function Mailboxes({ data, now, onSettings }) {
-  const boxes = data.mailboxes.filter((mailbox) => ["active", "paused"].includes(mailbox.status));
-  if (!boxes.length) return <p className="otr-p0 otr-muted otr-small">No mailbox connected.</p>;
+/** Which account's brands are shown, and what it (or all of them together) has sent in the last 24 hours. */
+function Accounts({ data, accounts, account, now, onPick, onSettings }) {
+  if (!accounts.length) return <p className="otr-p0 otr-muted otr-small">No mailbox connected.</p>;
+  const picked = accounts.find((mailbox) => mailbox.id === account);
+  const shown = picked ? [picked] : accounts.filter((mailbox) => mailbox.status === "active");
+  const total = (of) => shown.reduce((sum, mailbox) => sum + of(mailbox), 0);
+  const sent = total((mailbox) => data.sent[mailbox.id] ?? 0);
+  const limit = total((mailbox) => effectiveDailyLimit(mailbox, now));
+  const full = total((mailbox) => mailbox.daily_limit);
+  const held = picked && picked.status !== "active";
   return (
-    <ul className="otr-bd-boxes">
-      {boxes.map((mailbox) => {
-        const limit = effectiveDailyLimit(mailbox, now);
-        const sent = data.sent[mailbox.id] ?? 0;
-        return (
-          <li key={mailbox.id}>
-            <button type="button" className="otr-bd-box" onClick={() => onSettings("mailboxes")} title="Mailbox settings">
-              <span className="otr-trunc">{mailbox.email}</span>
-              <span className="otr-num otr-bd-boxn">{mailbox.status === "paused" ? "Paused" : `${sent} of ${limit}`}</span>
-              <span className="otr-progress" aria-hidden="true"><span style={{ width: `${Math.min(100, (sent / limit) * 100)}%` }} /></span>
-              {limit < mailbox.daily_limit && <span className="otr-tiny otr-muted otr-bd-warm">Warming up to {mailbox.daily_limit}</span>}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="otr-bd-account">
+      <select className={inputClass} aria-label="Account" value={account} onChange={(event) => onPick(event.target.value)}>
+        <option value="">All accounts</option>
+        {accounts.map((mailbox) => <option key={mailbox.id} value={mailbox.id}>{mailbox.label}</option>)}
+      </select>
+      <button type="button" className="otr-bd-box" onClick={() => onSettings("mailboxes")} title="Mailbox settings">
+        <span className="otr-trunc">{picked || shown.length === 1 ? "Sent in the last 24 hours" : `Sent by ${shown.length} accounts in the last 24 hours`}</span>
+        <span className="otr-num otr-bd-boxn">{held ? "Not sending" : `${sent} of ${limit}`}</span>
+        <span className="otr-progress" aria-hidden="true"><span style={{ width: `${!held && limit ? Math.min(100, (sent / limit) * 100) : 0}%` }} /></span>
+        {!held && limit < full && <span className="otr-tiny otr-muted otr-bd-warm">Warming up to {full}</span>}
+      </button>
+    </div>
   );
 }
 
@@ -110,7 +113,12 @@ export default function OutreachBoard() {
   const brandId = params.get("brand");
   const settingsTab = params.get("settings");
   const asked = params.get("stage");
-  const stage = STAGE[asked] ? asked : data ? landingStage(data.counts) : null;
+  // An account in the address that is no longer offered shows everything.
+  const accounts = data ? accountList(data.mailboxes, data.countRows) : [];
+  const from = params.get("from") ?? "";
+  const account = !data || accounts.some((mailbox) => mailbox.id === from) ? from : "";
+  const counts = stageCounts(data?.countRows ?? [], account);
+  const stage = STAGE[asked] ? asked : data ? landingStage(counts) : null;
 
   const go = useCallback(
     (changes, options) =>
@@ -130,13 +138,13 @@ export default function OutreachBoard() {
     if (!stage) return;
     const mine = ++ticket.current;
     try {
-      const next = await listStage(stage, { search: term, page });
+      const next = await listStage(stage, { search: term, page, account });
       // A slow answer for a stage that is no longer the chosen one is dropped.
-      if (mine === ticket.current) setList({ ...next, key: `${stage}|${term}|${page}` });
+      if (mine === ticket.current) setList({ ...next, key: `${account}|${stage}|${term}|${page}` });
     } catch (loadError) {
       if (mine === ticket.current) setError(loadError.message);
     }
-  }, [stage, term, page]);
+  }, [stage, term, page, account]);
 
   // `now` moves every 30 seconds.
   useEffect(() => { load(); }, [load, now]);
@@ -154,7 +162,7 @@ export default function OutreachBoard() {
   async function toggle() {
     const on = !data.autopilot.enabled;
     if (on) {
-      const waiting = data.counts.sending ?? 0;
+      const waiting = stageCounts(data.countRows).sending ?? 0;
       const yes = await ask({
         title: "Turn the autopilot on?",
         confirmLabel: "Turn it on",
@@ -195,11 +203,14 @@ export default function OutreachBoard() {
 
   if (!data) return error ? <Notice tone="error" title="Couldn't load Outreach">{error}</Notice> : <Spinner label="Loading outreach" />;
 
-  const { autopilot, counts } = data;
-  const live = autopilot.enabled;
+  const live = data.autopilot.enabled;
   const rows = list?.rows ?? [];
-  const drafting = live && canEdit ? draftingLine(writer, (counts.new ?? 0) + (counts.researched ?? 0)) : null;
-  const current = list?.key === `${stage}|${term}|${page}`;
+  // The autopilot and the drafting go over every account, whichever is shown.
+  const everyone = stageCounts(data.countRows);
+  const drafting = live && canEdit ? draftingLine(writer, (everyone.new ?? 0) + (everyone.researched ?? 0)) : null;
+  const current = list?.key === `${account}|${stage}|${term}|${page}`;
+  const boxes = Object.fromEntries(data.mailboxes.map((mailbox) => [mailbox.id, mailbox]));
+  const picked = boxes[account];
   // After one is dealt with, the panel goes on to the next one waiting.
   const nextToApprove = (id) => rows.find((row) => row.stage === "to_approve" && row.prospect_id !== id)?.prospect_id ?? "";
 
@@ -210,6 +221,11 @@ export default function OutreachBoard() {
       <Setup data={data} onSettings={openSettings} />
       <Problems data={data} now={now} onSettings={openSettings} />
       {writer.state?.problem && <Notice tone="warn">This computer&rsquo;s AI: {writer.state.problem} It tries again by itself.</Notice>}
+      {picked && ["paused", "disconnected"].includes(picked.status) && (
+        <Notice tone="warn">
+          {picked.email} is {picked.status}: its emails wait until it is {picked.status === "paused" ? "resumed" : "reconnected"}. A brand that hasn&rsquo;t been emailed can be moved to another account: open it.
+        </Notice>
+      )}
 
       <section className="otr-card otr-bd-top" aria-label="Autopilot">
         <div className="otr-bd-pilot">
@@ -222,10 +238,10 @@ export default function OutreachBoard() {
             {drafting && <p className="otr-p0 otr-small otr-muted" aria-live="polite">{drafting}</p>}
           </div>
         </div>
-        <Mailboxes data={data} now={now} onSettings={openSettings} />
+        <Accounts data={data} accounts={accounts} account={account} now={now} onPick={(id) => { setPage(0); go({ from: id }); }} onSettings={openSettings} />
         <div className="otr-row otr-bd-actions">
           {canEdit && (
-            <Link to={outreachPath("prospects/import")} className={buttonClass("primary")}>
+            <Link to={`${outreachPath("prospects/import")}${account ? `?from=${account}` : ""}`} className={buttonClass("primary")}>
               <Icons.Plus size={15} aria-hidden="true" /> Import brands
             </Link>
           )}
@@ -263,15 +279,16 @@ export default function OutreachBoard() {
         ) : rows.length === 0 && current ? (
           <p className="otr-bd-pad otr-muted otr-p0">{term ? "No brand matches that." : STAGE[stage].empty}</p>
         ) : (
-          <ul className={cn("otr-bd-rows", !current && "is-old")} aria-busy={!current}>
+          <ul className={cn("otr-bd-rows", !account && "is-all", !current && "is-old")} aria-busy={!current}>
             {rows.map((row) => (
               <li key={row.prospect_id} className="otr-bd-row">
                 <button type="button" className="otr-bd-open" onClick={() => go({ brand: row.prospect_id })}>
                   <span className="otr-bd-brand otr-trunc">{row.company || row.email}</span>
                   <span className="otr-bd-who otr-trunc">{prospectName(row)}</span>
                   <span className={cn("otr-bd-say otr-trunc", (row.enrollment_status === "error" || (row.stage === "to_approve" && row.email_problems?.length > 0)) && "is-bad")}>
-                    {lineFor(row, { live, now })}
+                    {lineFor(row, { live, now, account: boxes[row.mailbox_id] })}
                   </span>
+                  {!account && <span className="otr-bd-from otr-trunc" title={boxes[row.mailbox_id]?.email}>{boxes[row.mailbox_id]?.email ?? "No account"}</span>}
                 </button>
                 {term && <Badge>{STAGE[row.stage]?.label}</Badge>}
                 {canEdit && row.stage === "to_approve" && (
@@ -296,6 +313,7 @@ export default function OutreachBoard() {
           prospectId={brandId}
           settings={data.settings}
           live={live}
+          mailboxes={data.mailboxes}
           onClose={() => go({ brand: "" })}
           onChanged={refresh}
           onDone={() => go({ brand: nextToApprove(brandId) }, { replace: true })}

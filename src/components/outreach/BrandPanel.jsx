@@ -12,13 +12,13 @@ import useAsk from "../billing/useAsk";
 import { Icons, cn } from "../ui";
 import { addSuppressions, markConversationHandled, setProspectStatus, updateEnrollments } from "../../lib/outreach/api";
 import { addLetters, editLetter, researchLetter, writeLetter } from "../../lib/outreach/lettersApi";
-import { loadBrand, reviewEmails } from "../../lib/outreach/pipelineApi";
-import { emailProblems, wordCount } from "../../../worker/lib/outreach/letters/rules.js";
+import { loadBrand, moveBrand, reviewEmails } from "../../lib/outreach/pipelineApi";
+import { emailProblems, firstName, wordCount } from "../../../worker/lib/outreach/letters/rules.js";
 import { Badge, Button, Field, Notice, Spinner, inputClass } from "./ui";
 import { formatDateTime, gmailThreadUrl, prospectName } from "./parts";
 import { hostPath, safeHttpUrl, websiteUrl } from "./letters/lettersMeta";
 import { outreachPath, useOutreach } from "./OutreachShell";
-import { STAGE, lineFor } from "./boardModel";
+import { STAGE, lineFor, resign } from "./boardModel";
 
 const OUTCOMES = [
   { status: "interested", label: "Interested" },
@@ -33,7 +33,7 @@ function Outside({ href, children }) {
   return <a className="otr-link" href={safe} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens in a new tab)</span></a>;
 }
 
-export default function BrandPanel({ prospectId, settings, live, onClose, onChanged, onDone }) {
+export default function BrandPanel({ prospectId, settings, live, mailboxes, onClose, onChanged, onDone }) {
   const { canEdit, personId, now, notify } = useOutreach();
   const [asking, ask] = useAsk();
   const [brand, setBrand] = useState(null);
@@ -59,9 +59,13 @@ export default function BrandPanel({ prospectId, settings, live, onClose, onChan
 
   const letter = brand?.letter ?? null;
   const dirty = Boolean(letter) && (subject !== (letter.email_subject ?? "") || body !== (letter.email_body ?? ""));
+  // The account the brand belongs to, and the name its drafts are signed with.
+  const account = mailboxes.find((mailbox) => mailbox.id === brand?.line.mailbox_id);
+  const signsAs = (mailbox) => mailbox?.from_name?.trim() || settings.sender_name;
+  const senderName = signsAs(account);
   const problems = useMemo(
-    () => (dirty ? emailProblems(subject, body, { facts: letter.facts, senderName: settings.sender_name, senderCompany: settings.sender_company }) : letter?.email_problems ?? []),
-    [dirty, subject, body, letter, settings.sender_name, settings.sender_company],
+    () => (dirty ? emailProblems(subject, body, { facts: letter.facts, senderName, senderCompany: settings.sender_company }) : letter?.email_problems ?? []),
+    [dirty, subject, body, letter, senderName, settings.sender_company],
   );
 
   async function act(name, task, { then = "stay" } = {}) {
@@ -123,6 +127,25 @@ export default function BrandPanel({ prospectId, settings, live, onClose, onChan
   const canRedraft = letter && !approved && letter.facts.length > 0;
   const unfinished = brand && ["new", "researched"].includes(line.stage);
   const retryResearch = brand && line.stage === "stopped" && ["failed", "no_facts", "no_address"].includes(letter?.status);
+  // A brand hears from one account all along, so it can only be moved before its first email.
+  const emailed = messages.some((message) => message.direction === "outbound");
+
+  const move = (to) =>
+    act("move", async () => {
+      const next = mailboxes.find((mailbox) => mailbox.id === to);
+      // A draft signed with the other account's name must not go out under this one. It is taken back before the move, so there is no
+      // moment when it is approved on the new account, and saved again after it, which checks it against the new name.
+      const renamed = Boolean(letter?.email_body) && firstName(signsAs(next)) !== firstName(senderName);
+      if (renamed && approved && !(await reviewEmails([letter.id], "reset"))) {
+        throw new Error("This email is being sent right now, so the brand can't be moved. Try again in half an hour.");
+      }
+      await moveBrand(prospectId, to);
+      if (!renamed) return `It now goes from ${next.email}.`;
+      const body = resign(letter.email_body, senderName, signsAs(next));
+      await editLetter(letter.id, { email_subject: letter.email_subject, email_body: body });
+      if (body === letter.email_body) return `It now goes from ${next.email}. Check the name under the draft.`;
+      return `It now goes from ${next.email}, signed ${firstName(signsAs(next))}.${approved ? " Read it and approve it again." : ""}`;
+    });
 
   const outcome = (status, label) =>
     act(status, async () => {
@@ -186,7 +209,21 @@ export default function BrandPanel({ prospectId, settings, live, onClose, onChan
           <>
             <div className="otr-row">
               <Badge tone={line.stage === "stopped" ? "neutral" : ["replied", "interested"].includes(line.stage) ? "green" : "blue"}>{STAGE[line.stage]?.label}</Badge>
-              {line.stage !== "to_approve" && <span className="otr-small">{lineFor(line, { live, now })}</span>}
+              {line.stage !== "to_approve" && <span className="otr-small">{lineFor(line, { live, now, account })}</span>}
+            </div>
+
+            <div className="otr-row otr-small otr-bd-acc">
+              <label htmlFor="bd-account" className="otr-muted">Emails go from</label>
+              {canEdit && !emailed && line.stage !== "stopped" ? (
+                <select id="bd-account" className={inputClass} value={line.mailbox_id ?? ""} onChange={(event) => move(event.target.value)} disabled={Boolean(busy) || dirty} title={dirty ? "Save your changes first" : undefined}>
+                  {!line.mailbox_id && <option value="">No account yet</option>}
+                  {mailboxes.filter((mailbox) => mailbox.status !== "disconnected" || mailbox.id === line.mailbox_id).map((mailbox) => (
+                    <option key={mailbox.id} value={mailbox.id}>{mailbox.email}</option>
+                  ))}
+                </select>
+              ) : (
+                <b id="bd-account">{account?.email ?? "No account yet"}</b>
+              )}
             </div>
 
             {line.stage === "replied" && canEdit && (

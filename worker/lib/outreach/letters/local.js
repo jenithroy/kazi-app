@@ -17,7 +17,7 @@ import { MAX_PAGE_CHARS, readSite, researchAsk, siteUrl } from "./research.js";
 import { emailProblems, landingUrl, letterProblems } from "./rules.js";
 import {
   advance, clip, countFailedTry, letterById, MAX_BODY, MAX_EMAIL_BODY, MAX_SUBJECT, oldestWaiting, prospectRecipient, RESEARCH_FROM, researchOne, settings,
-  UI_DEADLINE_MS, WRITE_EMAIL_FROM, WRITE_FROM,
+  signedFor, UI_DEADLINE_MS, WRITE_EMAIL_FROM, WRITE_FROM,
 } from "./service.js";
 import { checkEmail, checkLetter, emailAsk, letterAsk } from "./write.js";
 
@@ -124,7 +124,8 @@ export async function localNext(env, body, db = serviceClient(env)) {
   return holding(db, async () => {
     const cfg = await settings(db);
     if (id) {
-      const step = await firstStep(env, db, cfg, await letterById(db, id), only, deadline);
+      const letter = await letterById(db, id);
+      const step = await firstStep(env, db, await signedFor(db, cfg, letter), letter, only, deadline);
       return { ok: true, job: step.job ?? null, letter: step.letter };
     }
     if (!String(cfg.sender_name ?? "").trim()) return { ok: true, job: null, wait: "Set the sender's name in Outreach settings first." };
@@ -132,7 +133,7 @@ export async function localNext(env, body, db = serviceClient(env)) {
     if (!waiting) return { ok: true, job: null, wait: "nothing" };
     const letter = await letterById(db, waiting.id);
     try {
-      const step = await firstStep(env, db, cfg, letter, null, deadline);
+      const step = await firstStep(env, db, await signedFor(db, cfg, letter), letter, null, deadline);
       return step.job ? { ok: true, job: step.job } : { ok: true, job: null, wait: "again", letter: step.letter };
     } catch (error) {
       // This brand's own trouble (its site didn't answer, nothing to write from) counts a try, so it can't hold up the queue.
@@ -217,8 +218,9 @@ export async function localSave(env, body, db = serviceClient(env)) {
     const only = ONLY.includes(body.only) ? body.only : null;
     const tryNo = Number.isInteger(body.try) && body.try > 0 ? Math.min(body.try, TRIES[kind]) : TRIES[kind];
     const pages = kind === "research" ? pagesOf(body.pages) : undefined;
-    const cfg = await settings(db);
+    const shared = await settings(db);
     const letter = await letterById(db, id);
+    const cfg = await signedFor(db, shared, letter);
     // Someone changed it while the model was writing: their change stays.
     if (letter.updated_at !== body.version) throw new HttpError(409, CHANGED);
 

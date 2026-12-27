@@ -1,5 +1,7 @@
 // What the Outreach page says about a brand: the stages in order, and one plain line for where a brand stands. No drawing here.
 
+import { firstName } from "../../../worker/lib/outreach/letters/rules.js";
+
 export const STAGES = [
   { id: "new", label: "New", empty: "No new brands. Import a list and the autopilot gets an email drafted for each one." },
   { id: "researched", label: "Researched", empty: "Nothing here. Brands pass through on their way to a draft." },
@@ -19,8 +21,36 @@ const dayText = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "short", da
 
 const OUTCOME = { interested: "Interested", meeting: "Meeting booked", customer: "Customer" };
 
-/** One line for a row of the pipeline view. `live` is whether the autopilot is on. */
-export function lineFor(row, { live, now }) {
+// What is wrong with an account that can't send, in a word or two.
+const HELD = { paused: "paused", disconnected: "disconnected", error: "waiting to be reconnected" };
+const MARK = { paused: "paused", disconnected: "disconnected", error: "needs reconnecting" };
+
+/** The stage counts of one account, or of all of them (`account` ""), from rows of { mailbox_id, stage, n }. */
+export function stageCounts(rows, account = "") {
+  const counts = {};
+  for (const row of rows) if (!account || row.mailbox_id === account) counts[row.stage] = (counts[row.stage] ?? 0) + Number(row.n);
+  return counts;
+}
+
+/** The accounts the dropdown offers: the connected ones, and any other that still has brands. */
+export function accountList(mailboxes, rows) {
+  const used = new Set(rows.map((row) => row.mailbox_id));
+  return mailboxes
+    .filter((mailbox) => mailbox.status !== "disconnected" || used.has(mailbox.id))
+    .map((mailbox) => ({ ...mailbox, label: MARK[mailbox.status] ? `${mailbox.email} (${MARK[mailbox.status]})` : mailbox.email }));
+}
+
+/** The draft with another sender's first name on its last line, when that line is the old name alone. Otherwise the draft as it was. */
+export function resign(body, from, to) {
+  const was = firstName(from), now = firstName(to);
+  const lines = String(body ?? "").trimEnd().split("\n");
+  if (!was || !now || lines[lines.length - 1].trim().toLowerCase() !== was.toLowerCase()) return body;
+  lines[lines.length - 1] = now;
+  return lines.join("\n");
+}
+
+/** One line for a row of the pipeline view. `live` is whether the autopilot is on, `account` the mailbox the brand belongs to. */
+export function lineFor(row, { live, now, account }) {
   if (row.stage === "interested") return OUTCOME[row.prospect_status] ?? "Interested";
   if (row.stage === "replied") return "Replied. Read it and answer in Gmail.";
   if (row.stage === "stopped") {
@@ -36,6 +66,7 @@ export function lineFor(row, { live, now }) {
   if (row.stage === "sending") {
     if (row.enrollment_status === "error") return row.enrollment_detail || "Needs attention";
     if (row.enrollment_status === "paused") return "Paused";
+    if (!row.last_step_position && HELD[account?.status]) return `Approved. ${account.email} is ${HELD[account.status]}, so it waits`;
     if (!row.last_step_position) return live ? "Approved, waiting for its turn" : "Approved. Turn the autopilot on to send it.";
     const sent = `Email ${row.last_step_position} sent`;
     const due = Date.parse(row.next_send_at ?? "");

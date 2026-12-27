@@ -9,10 +9,10 @@
  *
  * Importing writes prospects, so it needs Edit on the Outreach tab; without it the page only says so.
  */
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Ico, cn } from "../ui";
-import { existingProspects, suppressedEmails, upsertProspects } from "../../lib/outreach/api";
+import { existingProspects, listMailboxes, suppressedEmails, upsertProspects } from "../../lib/outreach/api";
 import { IMPORT_FIELDS, guessMapping, parseCsv, rowsToProspects, splitTags } from "../../lib/outreach/csv";
 import { normalizeKey } from "../../../worker/lib/outreach/template.js";
 import { Button, Card, Field, Notice, PageHeader, buttonClass, inputClass } from "./ui";
@@ -44,6 +44,17 @@ function merge(existing, incoming) {
 
 export default function ProspectImport() {
   const { canEdit, notify } = useOutreach();
+  // The account new people belong to: the one shown on the Outreach page, or "" to share them out.
+  const [params] = useSearchParams();
+  const [from, setFrom] = useState(params.get("from") ?? "");
+  const [mailboxes, setMailboxes] = useState([]);
+  useEffect(() => {
+    listMailboxes().then(
+      (all) => setMailboxes(all.filter((mailbox) => mailbox.status !== "disconnected")),
+      () => {}, // Without the list they are shared out, which is what "" does.
+    );
+  }, []);
+  const account = mailboxes.find((mailbox) => mailbox.id === from);
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState(null);
   const [mapping, setMapping] = useState([]);
@@ -119,7 +130,12 @@ export default function ProspectImport() {
     const records = [...review.fresh, ...review.updates];
     setProgress({ done: 0, total: records.length });
     try {
-      const saved = await upsertProspects(records, (count, total) => setProgress({ done: count, total }));
+      // Only new people take the chosen account: an update must not move anyone who already has one.
+      const step = (before) => (count) => setProgress({ done: before + count, total: records.length });
+      const saved = [
+        ...(await upsertProspects(review.fresh, step(0), { mailboxId: account?.id })),
+        ...(await upsertProspects(review.updates, step(review.fresh.length))),
+      ];
       setDone({ ids: saved.map((row) => row.id), added: review.fresh.length, updated: review.updates.length });
       notify(`Imported ${review.fresh.length} new ${review.fresh.length === 1 ? "prospect" : "prospects"}.`);
     } catch (importError) {
@@ -162,7 +178,7 @@ export default function ProspectImport() {
               <ListPlus size={16} sw={1.9} aria-hidden="true" /> Add them to a follow up
             </Button>
           )}
-          <Link to={outreachPath()} className={buttonClass("primary")}>
+          <Link to={`${outreachPath()}${account ? `?from=${account.id}` : ""}`} className={buttonClass("primary")}>
             Back to Outreach
           </Link>
           <Button variant="ghost" onClick={() => { setDone(null); setParsed(null); setReview(null); }}>
@@ -268,9 +284,15 @@ export default function ProspectImport() {
             </table>
           </div>
 
-          <div className="otr-grid2 otr-mt-lg">
+          <div className="otr-grid3 otr-mt-lg">
             <Field id="import-tags" label="Tag everyone in this file" hint="Comma separated. Tags make it easy to pick these people for a follow up later.">
               <input id="import-tags" value={tags} onChange={(event) => { setTags(event.target.value); setReview(null); }} className={inputClass} aria-describedby="import-tags-hint" />
+            </Field>
+            <Field id="import-from" label="Email the new people from" hint="Shared out means each connected account gets an even part.">
+              <select id="import-from" value={account?.id ?? ""} onChange={(event) => setFrom(event.target.value)} className={inputClass} aria-describedby="import-from-hint">
+                <option value="">Share out between the accounts</option>
+                {mailboxes.map((mailbox) => <option key={mailbox.id} value={mailbox.id}>{mailbox.email}</option>)}
+              </select>
             </Field>
             <Field id="import-existing" label="People who are already prospects">
               <select id="import-existing" value={existingMode} onChange={(event) => { setExistingMode(event.target.value); setReview(null); }} className={inputClass}>

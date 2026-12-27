@@ -68,6 +68,16 @@ export async function settings(db) {
   return data;
 }
 
+/** The settings as they apply to one brand: what is written for it is signed with the name of the account that emails it. */
+export async function signedFor(db, cfg, letter) {
+  // Errors are left alone: until migration 0092 a brand has no account, and the name in Settings stands.
+  const { data: prospect } = await db.from("outreach_prospects").select("mailbox_id").eq("id", letter.prospect?.id).maybeSingle();
+  if (!prospect?.mailbox_id) return cfg;
+  const { data: mailbox } = await db.from("outreach_mailboxes").select("from_name").eq("id", prospect.mailbox_id).maybeSingle();
+  const name = String(mailbox?.from_name ?? "").trim();
+  return name ? { ...cfg, sender_name: name } : cfg;
+}
+
 export async function letterById(db, id) {
   const { data } = check(await db.from("outreach_letters").select(LETTER_WITH_PROSPECT).eq("id", id).maybeSingle());
   if (!data) throw new HttpError(404, "That letter no longer exists.");
@@ -211,7 +221,8 @@ const given = (value) => value !== undefined && value !== null;
  * Send only what changed. Text is saved as typed (up to 2000 / 200 / 3000 characters); the problems list is what tells the person what to fix.
  */
 export async function editOne(db, id, edit = {}) {
-  const [cfg, letter] = await Promise.all([settings(db), letterById(db, id)]);
+  const [shared, letter] = await Promise.all([settings(db), letterById(db, id)]);
+  const cfg = await signedFor(db, shared, letter);
   if (!EDIT_FROM.includes(letter.status)) throw new HttpError(409, "This letter can't be edited any more.");
   if (letter.email_review === "approved" && (given(edit.email_subject) || given(edit.email_body))) {
     throw new HttpError(409, "This email is approved. Take it back before changing it.");

@@ -44,7 +44,7 @@ Write like a real person writing one email, warm and plain. Structure:
 2. Open on ONE of the researched details, in your own words, showing you actually looked.
 3. One or two sentences on why you're writing: ${PITCH.why}. ${PITCH.never}
 4. One easy ask that is a reply, for example: "${PITCH.emailAsk}".
-5. A short closing such as "Kind regards," and then the sender's FIRST NAME ONLY, alone on the last line (for example "Sam"). Do not add the company name, a job title, a phone number or any signature block: the mailbox adds its own signature.
+5. A short closing such as "Kind regards," and then the sender's FIRST NAME ONLY, alone on the last line (the sender_first_name you are given). Do not add the company name, a job title, a phone number or any signature block: the mailbox adds its own signature.
 
 Rules:
 - 50 to 120 words in the body. British English.
