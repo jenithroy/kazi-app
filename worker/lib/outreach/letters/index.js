@@ -1,29 +1,26 @@
 /**
- * Letters in Marketing > Outreach, server side: the page's actions, the public QR-code address, and the automatic run.
+ * Letters in Marketing > Outreach, server side: the page's actions, the public QR-code address, and the schedule.
  *
  *   POST /api/outreach { action, ... }, through LETTER_ACTIONS (spread into the outreach ACTIONS table, so the same access check applies):
- *       letter_research  { id }                                  read the prospect's website, keep what can be quoted word for word
- *       letter_write     { id, only? }                           write the email draft (and the printed letter, if the settings want one);
- *                                                                only: "email" or "letter" writes just that one
+ *       local_next       { id?, only? }                          the next question for the model on the person's computer (local.js)
+ *       local_save       { id, kind, version, try, text, ... }   its answer: checked here and saved (local.js)
  *       letter_edit      { id, body?, email_subject?, email_body? }   save a person's edit and check it against the house rules
- *       letters_run      {}                                      "Run now": research and write the oldest waiting letter
- *     Each answers { ok: true, letter } (letters_run: { ok: true, summary }).
  *   GET|HEAD /l/<code>   public. The QR code on a posted letter: counts the scan (GET only), then forwards to the letter's landing page.
- *   scheduled            runLettersCron(): the autopilot's bookkeeping, then the same pass as "Run now" when the autopilot (or auto_write) is on.
+ *   scheduled            runLettersCron(): the autopilot's bookkeeping. No AI is called here or anywhere on the server.
  *
- * Secrets and settings: OPENROUTER_API_KEY (Worker secret, required to research or write); OUTREACH_PUBLIC_URL (optional, sent to OpenRouter
- * as the referer); OUTREACH_SUBREQUEST_LIMIT (as for the rest of outreach: 45 on the free plan). The models, the sender and the rest are
- * the outreach_letter_settings row (migration 0086), which the page edits.
+ * Settings: OUTREACH_SUBREQUEST_LIMIT (as for the rest of outreach: 45 on the free plan). The sender and the rest are the
+ * outreach_letter_settings row (migration 0086), which the page edits.
  *
  * Every action and the scheduled run counts its outgoing requests in a count of its own (withBudget), so one that is running can't
  * use up or reset another's; the public scan makes its one database call outside any count.
  */
-import { errorMessage, HttpError, serviceClient, withBudget } from "../util.js";
-import { editOne, researchOne, runLettersPass, UI_DEADLINE_MS, writeOne } from "./service.js";
+import { check, errorMessage, HttpError, serviceClient, withBudget } from "../util.js";
+import { localNext, localSave } from "./local.js";
+import { editOne } from "./service.js";
 
 /**
- * The cron string in wrangler.jsonc's triggers.crons that runs the automatic letters pass, if it has a slot of its own (worker/index.js tells
- * the schedules apart by this). A slot of its own gives the pass its own 50 outgoing requests and its own CPU allowance on the free plan.
+ * The cron string in wrangler.jsonc's triggers.crons that runs the autopilot's bookkeeping, in a slot of its own (worker/index.js tells
+ * the schedules apart by this).
  */
 export const LETTERS_CRON = "*/3 * * * *";
 
@@ -35,33 +32,17 @@ function letterId(body) {
   return id;
 }
 
-async function letterResearch(env, who, body) {
-  const id = letterId(body);
-  return withBudget(env, async () => ({ ok: true, letter: await researchOne(env, serviceClient(env), id, { deadline: Date.now() + UI_DEADLINE_MS }) }));
-}
-
-async function letterWrite(env, who, body) {
-  const id = letterId(body);
-  const only = ["email", "letter"].includes(body.only) ? body.only : null;
-  return withBudget(env, async () => ({ ok: true, letter: await writeOne(env, serviceClient(env), id, { deadline: Date.now() + UI_DEADLINE_MS, only }) }));
-}
-
 async function letterEdit(env, who, body) {
   const id = letterId(body);
   const edit = { body: body.body, email_subject: body.email_subject, email_body: body.email_body };
   return withBudget(env, async () => ({ ok: true, letter: await editOne(serviceClient(env), id, edit) }));
 }
 
-async function lettersRun(env) {
-  return withBudget(env, async () => ({ ok: true, summary: await runLettersPass(env, { manual: true, keepBudget: true, deadline: Date.now() + UI_DEADLINE_MS }) }));
-}
-
 // No prototype: the action name comes from the request, and with a plain object "constructor" would find Object and hand back `env`.
 export const LETTER_ACTIONS = Object.assign(Object.create(null), {
-  letter_research: letterResearch,
-  letter_write: letterWrite,
+  local_next: (env, who, body) => withBudget(env, () => localNext(env, body)),
+  local_save: (env, who, body) => withBudget(env, () => localSave(env, body)),
   letter_edit: letterEdit,
-  letters_run: lettersRun,
 });
 
 // --- the QR code (public) --------------------------------------------------------------------
@@ -127,17 +108,17 @@ export async function handleLetterScan(request, env) {
 // --- the schedule ----------------------------------------------------------------------------
 
 /**
- * The automatic pass. First outreach_autopilot_tick (migration 0091), one database call: when the autopilot is on it starts drafts for new
- * prospects, approves by rule and puts approved drafts in the follow up. Then one draft is researched and written. Does nothing when the
- * autopilot and auto_write are both off. Never throws: a failed pass is recorded by the pass itself in outreach_letter_state.
- * It runs in a cron slot of its own, so it opens its own count of outgoing requests.
+ * The schedule: outreach_autopilot_tick (migration 0091), which when the autopilot is on starts drafts for new prospects and puts approved
+ * ones in the follow up. The drafts themselves are written from the page, by the model on the person's computer. Never throws.
  */
 export async function runLettersCron(env) {
   try {
     return await withBudget(env, async () => {
-      const { data, error } = await serviceClient(env).rpc("outreach_autopilot_tick");
-      if (error) console.error("Autopilot tick failed:", errorMessage(error));
-      return runLettersPass(env, { manual: false, autopilot: data?.enabled === true, keepBudget: true });
+      const db = serviceClient(env);
+      // A small model writes the drafts and nothing checks what an email claims, so a person approves every one: approval by rule is
+      // switched off here, before the tick that would do it. If that can't be saved, the tick doesn't run.
+      check(await db.from("outreach_autopilot").update({ review_all: true }).eq("id", true).eq("review_all", false));
+      return check(await db.rpc("outreach_autopilot_tick")).data;
     });
   } catch (error) {
     console.error("Letters cron pass failed:", errorMessage(error));

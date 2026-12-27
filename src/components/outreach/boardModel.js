@@ -1,7 +1,7 @@
 // What the Outreach page says about a brand: the stages in order, and one plain line for where a brand stands. No drawing here.
 
 export const STAGES = [
-  { id: "new", label: "New", empty: "No new brands. Import a list and the autopilot reads each website and drafts an email." },
+  { id: "new", label: "New", empty: "No new brands. Import a list and the autopilot gets an email drafted for each one." },
   { id: "researched", label: "Researched", empty: "Nothing here. Brands pass through on their way to a draft." },
   { id: "to_approve", label: "To approve", empty: "Nothing to approve right now." },
   { id: "sending", label: "Sending", empty: "No emails on their way. Approved emails wait here for their turn." },

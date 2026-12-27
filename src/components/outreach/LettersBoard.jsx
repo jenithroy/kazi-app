@@ -10,7 +10,7 @@
  *
  * Everything that changes something is only offered with Edit on the Outreach tab (`canEdit`); the settings are read-only unless the person
  * is an admin (`isAdmin`). The database refuses anyone else anyway: this is so the page does not offer what would fail. The reads, the four
- * small changes and the settings are src/lib/outreach/lettersApi.js; the model calls run in the Worker. The letters are drawn in the browser
+ * small changes and the settings are src/lib/outreach/lettersApi.js; the writing is done by the model on this computer. The letters are drawn in the browser
  * by src/lib/outreach/letters/handwriting, which is loaded only when a letter is previewed or downloaded.
  *
  * The pieces are in ./letters: a row (LetterCard), the dialogs (LetterPreview, LetterSettings), the bar and the run's panel, and the hooks
@@ -43,7 +43,6 @@ import LetterCard from "./letters/LetterCard";
 import LetterPreview from "./letters/LetterPreview";
 import LetterSettings from "./letters/LetterSettings";
 import RunPanel from "./letters/RunPanel";
-import StatusLine from "./letters/StatusLine";
 import useBulkActions from "./letters/useBulkActions";
 import useDrafts from "./letters/useDrafts";
 import useLetterRun from "./letters/useLetterRun";
@@ -214,8 +213,6 @@ export default function LettersBoard() {
   const senderMissing = Boolean(settings && (!settings.sender_name?.trim() || !settings.sender_company?.trim()));
   const clearSelection = useCallback(() => setSelected(new Set()), []);
   const actions = useBulkActions({
-    settings,
-    aiToday: data?.aiToday,
     selectedLetters,
     targets,
     includeAddress,
@@ -349,7 +346,7 @@ export default function LettersBoard() {
   const header = (
     <PageHeader
       title="Letters"
-      description="Personal letters to prospects that have a website. Research and write each one here, read it beside the facts it rests on, approve it, then print the approved letters, post them and mark them as posted."
+      description="Personal letters to prospects that have a website. Research and write each one here (on the computer that runs the AI), read it beside the facts it rests on, approve it, then print the approved letters, post them and mark them as posted."
       actions={
         <>
           <Button variant="outline" onClick={() => setSettingsOpen(true)} disabled={!data}>
@@ -442,8 +439,6 @@ export default function LettersBoard() {
             </Button>
           </div>
 
-          <StatusLine settings={settings} aiToday={data.aiToday} state={data.state} now={now} />
-
           {canEdit && <RunPanel run={run} />}
           {actions.bulk.error && (
             <Notice tone="error">
@@ -534,9 +529,6 @@ export default function LettersBoard() {
       {settingsOpen && (
         <LetterSettings
           settings={settings}
-          aiToday={data.aiToday}
-          state={data.state}
-          now={now}
           canChange={isAdmin}
           ask={ask}
           notify={notify}
@@ -545,7 +537,6 @@ export default function LettersBoard() {
             setData((current) => current && { ...current, settings: row });
             setSettingsOpen(false);
           }}
-          onRan={() => load({ quiet: true })}
         />
       )}
     </>

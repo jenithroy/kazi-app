@@ -64,8 +64,7 @@ export function serviceClient(env, { counted = true } = {}) {
 
 /**
  * An error with an HTTP status: the outreach routes answer it as { error } with that status.
- * `kind` says why a 502 happened, so the letters pass knows whose fault it was: "busy" (OpenRouter or postcodes.io is down or rate
- * limited), "answer" (a model answered, but with something unusable) or "site" (the prospect's website didn't answer just now).
+ * `kind` says whose fault it was, for the letters: "busy" (postcodes.io is down) or "site" (the prospect's website didn't answer just now).
  * A 409 of kind "letter" says the letter itself can't go on as it is (as opposed to somebody having changed it first).
  */
 export class HttpError extends Error {

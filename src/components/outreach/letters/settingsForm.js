@@ -2,8 +2,6 @@
 // words, not by a database error), and the sample text the live handwriting sample is drawn from.
 import { DEFAULT_QR_URL, qrModeOf } from "../../../lib/outreach/lettersApi";
 
-const MODEL = /^[A-Za-z0-9._~/:-]{3,100}$/;
-const MODEL_PART = /^[A-Za-z0-9._~/:-]+$/;
 const CAMPAIGN = /^[a-z0-9-]{1,40}$/;
 const SCAN_BASE = /^https:\/\/[^/\s?#]+$/;
 const PLACEHOLDERS = ["slug", "campaign"];
@@ -11,8 +9,6 @@ const PLACEHOLDERS = ["slug", "campaign"];
 export const toForm = (settings) => ({
   sender_name: settings.sender_name ?? "",
   sender_company: settings.sender_company ?? "",
-  model: settings.model ?? "",
-  fallback_models: (settings.fallback_models ?? []).join(", "),
   write_emails: Boolean(settings.write_emails),
   campaign: settings.campaign ?? "",
   landing_url: settings.landing_url ?? "",
@@ -23,12 +19,7 @@ export const toForm = (settings) => ({
   hand_style: settings.hand_style ?? "",
   ink: settings.ink ?? "blue",
   page_size: settings.page_size ?? "a5",
-  auto_write: Boolean(settings.auto_write),
-  daily_ai_limit: String(settings.daily_ai_limit ?? 40),
 });
-
-/** "a, b  c" -> ["a", "b", "c"]: commas or spaces or new lines between models. */
-export const splitModels = (text) => String(text ?? "").split(/[\s,]+/).filter(Boolean);
 
 /**
  * Checks the form the way the database will. Returns { errors, patch }: `errors` maps a field to what is wrong with it (empty when
@@ -42,13 +33,6 @@ export function validateSettings(form) {
   if (patch.sender_name.length > 80) errors.sender_name = "Use 80 characters at most.";
   patch.sender_company = form.sender_company.trim();
   if (patch.sender_company.length > 80) errors.sender_company = "Use 80 characters at most.";
-
-  patch.model = form.model.trim();
-  if (!MODEL.test(patch.model)) errors.model = "Use a model id from OpenRouter, for example google/gemma-4-31b-it:free. Letters, numbers and . _ ~ / : - only.";
-
-  patch.fallback_models = splitModels(form.fallback_models);
-  if (patch.fallback_models.length > 4) errors.fallback_models = "Use four at most.";
-  else if (patch.fallback_models.some((model) => !MODEL_PART.test(model))) errors.fallback_models = "Each one is a model id: letters, numbers and . _ ~ / : - only. Separate them with commas.";
 
   // Only the fields of the QR code choice that is made are checked and saved: the other choice's fields are not on the screen.
   patch.qr_mode = form.qr_mode === "per_letter" ? "per_letter" : "single";
@@ -78,16 +62,6 @@ export function validateSettings(form) {
   patch.ink = form.ink;
   patch.page_size = form.page_size;
   patch.write_emails = form.write_emails;
-  patch.auto_write = form.auto_write;
-
-  const limit = Number(form.daily_ai_limit);
-  patch.daily_ai_limit = limit;
-  if (!form.daily_ai_limit.trim() || !Number.isInteger(limit) || limit < 1 || limit > 20000) errors.daily_ai_limit = "Use a whole number from 1 to 20,000.";
-
-  if (form.auto_write && (!patch.sender_name || !patch.sender_company)) {
-    errors.auto_write = "Add the sender's name and company before turning on automatic writing.";
-  }
-
   return { errors, patch };
 }
 

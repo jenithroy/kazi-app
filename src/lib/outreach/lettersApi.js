@@ -1,10 +1,13 @@
 import { supabase } from "../../supabase";
 import { callWorker } from "../workerApi";
+import { LOCAL_AI_PROBLEMS, askLocalAi, checkLocalAi, loadLocalAi } from "./localAi";
+import { writeNow } from "./localWriter";
 
 // Browser-side reads and writes for Marketing › Outreach › Letters, made as the signed-in person: row level security
 // (supabase/migrations/0086_outreach_letters.sql) keeps it to people with the Outreach tab. Reading, and the small changes
-// (start letters, approve or reject, mark posted, use the email draft, the settings) go straight to the database. Anything that
-// reads a website or calls a model runs in the Worker (POST /api/outreach), because that is where the keys are.
+// (start letters, approve or reject, mark posted, use the email draft, the settings) go straight to the database. Reading a website and
+// checking a draft run in the Worker (POST /api/outreach). The model runs on the person's own computer (localAi.js): the page puts the
+// Worker's question to it and hands the answer back.
 
 // PostgREST gives back at most this many rows a request, so a longer list is read in pages.
 const ROWS_PER_REQUEST = 1000;
@@ -17,8 +20,6 @@ export const LETTER_COLUMNS = `${LETTER_FIELDS}, prospect:outreach_prospects(id,
 
 // The columns the database lets an admin change on the settings row.
 export const SETTING_COLUMNS = [
-  "model",
-  "fallback_models",
   "campaign",
   "landing_url",
   "scan_base_url",
@@ -31,13 +32,9 @@ export const SETTING_COLUMNS = [
   "page_size",
   "write_emails",
   "write_letters",
-  "auto_write",
-  "daily_ai_limit",
 ];
 
 const SETTING_PROBLEMS = {
-  model: "The model name isn't allowed. Use an id from OpenRouter, for example google/gemma-4-31b-it:free.",
-  fallback_models: "The fallback models aren't allowed. Use up to four OpenRouter ids, separated by commas.",
   campaign: "The campaign name can only use lower case letters, numbers and dashes, up to 40 characters.",
   landing_url: "The landing page address must start with https:// and contain {slug}.",
   scan_base_url: "The scan address must start with https:// and have no path, for example https://kazimfg.com.np.",
@@ -48,7 +45,6 @@ const SETTING_PROBLEMS = {
   hand_style: "That handwriting style isn't allowed.",
   ink: "The ink must be blue or black.",
   page_size: "The page size must be A5 or A4.",
-  daily_ai_limit: "The daily limit must be a whole number from 1 to 20,000.",
 };
 
 function fail(error, fallback) {
@@ -71,9 +67,6 @@ async function workerLetter(body) {
   if (data?.ok === false) throw new Error(typeof data.error === "string" && data.error ? data.error : "That didn't work. Try again.");
   return data;
 }
-
-/** The day the free model allowance is counted by (UTC, as the database counts it). */
-export const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);
 
 /**
  * Makes a row safe to draw: lists are lists and the prospect is an object or null, whatever the database or the Worker sent.
@@ -169,15 +162,13 @@ async function readAllLetters() {
 }
 
 /**
- * Everything the Letters screen draws: the letters (newest change first), the one settings row, today's AI calls, the state of the
- * automatic run, and how many prospects have a website (the ones a letter could be started for).
+ * Everything the Letters screen draws: the letters (newest change first), the one settings row, and how many prospects have a website
+ * (the ones a letter could be started for).
  */
 export async function loadLetters() {
-  const [letters, settings, usage, state, eligible] = await Promise.all([
+  const [letters, settings, eligible] = await Promise.all([
     readAllLetters(),
     supabase.from("outreach_letter_settings").select("*").eq("id", true).maybeSingle(),
-    supabase.from("outreach_ai_usage").select("day, calls").eq("day", utcDay()).maybeSingle(),
-    supabase.from("outreach_letter_state").select("last_run_at, last_run_summary, last_error").eq("id", true).maybeSingle(),
     // The same prospects the start function skips by status; the do-not-contact list is checked by the database itself.
     supabase
       .from("outreach_prospects")
@@ -186,15 +177,9 @@ export async function loadLetters() {
       .neq("website", "")
       .not("status", "in", "(customer,not_interested,bounced,unsubscribed)"),
   ]);
-  for (const result of [settings, usage, state, eligible]) fail(result.error, "Couldn't load the letters");
+  for (const result of [settings, eligible]) fail(result.error, "Couldn't load the letters");
   if (!settings.data) throw new Error("The letter settings are missing. Has the database change 0086_outreach_letters been applied?");
-  return {
-    letters,
-    settings: settings.data,
-    aiToday: { day: usage.data?.day ?? utcDay(), calls: usage.data?.calls ?? 0 },
-    state: state.data ?? null,
-    prospectsWithWebsite: eligible.count ?? 0,
-  };
+  return { letters, settings: settings.data, prospectsWithWebsite: eligible.count ?? 0 };
 }
 
 /** The one settings row, read on its own (the page reads it again right before it draws something to print). */
@@ -266,22 +251,36 @@ export async function saveLetterSettings(patch) {
   return data;
 }
 
-// --- the Worker: reads websites and calls the model ----------------------------------------------
+// --- writing: the Worker's questions, this computer's model ----------------------------------------
+
+/** The next question for the model, and saving its answer (worker/lib/outreach/letters/local.js). */
+export const localNext = (body) => workerLetter({ action: "local_next", ...body });
+export const localSave = (body) => workerLetter({ action: "local_save", ...body });
+export const askThisComputer = (question, options) => askLocalAi(loadLocalAi().url, question, options);
+
+/** Throws, saying why, when the model on this computer can't be reached. Call it from a button, so the browser may put its question. */
+export async function needLocalAi() {
+  const found = await checkLocalAi({ url: loadLocalAi().url, timeoutMs: 60_000 });
+  if (!found.ok) throw new Error(LOCAL_AI_PROBLEMS[found.reason]);
+}
+
+async function writeHere(id, only) {
+  await needLocalAi();
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  return { ok: true, letter: await writeNow({ next: () => localNext({ id, only }), save: localSave, ask: askThisComputer, sleep }) };
+}
 
 /** Reads the prospect's website and keeps the facts it can quote. Resolves to { ok, letter }. */
-export const researchLetter = (id) => workerLetter({ action: "letter_research", id });
+export const researchLetter = (id) => writeHere(id, "research");
 
 /** Writes the email draft (and the printed letter, when the settings want one). `only`: "email" or "letter" for just that one. Resolves to { ok, letter }. */
-export const writeLetter = (id, only) => workerLetter({ action: "letter_write", id, only });
+export const writeLetter = (id, only) => writeHere(id, only);
 
 /** Saves edited text: `patch` is any of { body, email_subject, email_body }. The Worker checks it against the house rules. Resolves to { ok, letter }. */
 export function editLetter(id, patch) {
   const changes = Object.fromEntries(["body", "email_subject", "email_body"].filter((key) => patch[key] !== undefined).map((key) => [key, patch[key]]));
   return workerLetter({ action: "letter_edit", id, ...changes });
 }
-
-/** Does one step of the automatic pass now (anyone with Edit on Outreach). Resolves to { ok, summary }. */
-export const runLettersNow = () => workerLetter({ action: "letters_run" });
 
 // --- addresses the page draws with ---------------------------------------------------------------
 

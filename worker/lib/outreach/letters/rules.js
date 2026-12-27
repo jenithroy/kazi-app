@@ -41,6 +41,15 @@ const LONG_DASH = /[\u2012-\u2015\u2212]|--/;
 const EXCLAMATION = /[!\uff01]/;
 const LINK = /https?:\/\/|www\./i;
 const PLACEHOLDER = /\{\{|\}\}/;
+// We offer hoodies only. A small model likes to repeat the list of what it was told not to offer ("I can't do t-shirts or jackets").
+const OTHER_PRODUCT = /\b(?:t[\s-]?shirts?|tee[\s-]shirts?|sweat[\s-]?pants?|joggers?|jackets?|(?:screen[\s-]?)?printing)\b/gi;
+
+/** A problem naming the other products in the text, except words from the brand's own researched details (they may make jackets). */
+function otherProducts(text, facts) {
+  const theirs = (facts ?? []).map((item) => `${item?.fact ?? ""} ${item?.quote ?? ""}`).join(" ").toLowerCase();
+  const named = [...new Set((String(text).match(OTHER_PRODUCT) ?? []).map((word) => word.toLowerCase()))].filter((word) => !theirs.includes(word));
+  return named.length ? `names something other than hoodies (${named.join(", ")})` : null;
+}
 
 // Contact details the QR code and the mailbox already carry: a letter or an email that has its own (a model repeating what a web page told
 // it to say) is flagged. "co.uk" comes before "uk" so that it is matched whole.
@@ -62,18 +71,37 @@ export function mentionsContactDetail(text) {
 // A greeting at the start of a line: "Dear Anna,", "Hi,", "Hello Anna, I saw your shop", "Good morning Anna,".
 const GREETING = /^(?:dear|hiya|hi|hello|hey|good\s+(?:morning|afternoon|evening))\b/i;
 
+/** What follows the greeting on its own line ("" when the line is only a greeting), or null when the line doesn't start with one. */
+function afterGreeting(line) {
+  const greeting = GREETING.exec(line);
+  if (!greeting) return null;
+  const rest = line.slice(greeting[0].length);
+  const cut = rest.search(/[,:!]/);
+  // "Hello Anna, text" -> "text". Without a comma a short rest is a name ("Hello Anna"), a long one is the first sentence.
+  return (cut !== -1 && cut <= 40 ? rest.slice(cut + 1) : wordCount(rest) <= 4 ? "" : rest).trim();
+}
+
 /** The opening paragraph, without the greeting: text after "Hello Anna," on the same line counts, a greeting alone on its line doesn't. */
 function openerOf(text) {
   for (const line of String(text ?? "").split(/\n/).map((part) => part.trim()).filter(Boolean)) {
-    const greeting = GREETING.exec(line);
-    if (!greeting) return line;
-    const rest = line.slice(greeting[0].length);
-    const cut = rest.search(/[,:!]/);
-    // "Hello Anna, text" -> "text". Without a comma a short rest is a name ("Hello Anna"), a long one is the first sentence.
-    const after = cut !== -1 && cut <= 40 ? rest.slice(cut + 1) : wordCount(rest) <= 4 ? "" : rest;
-    if (after.trim()) return after.trim();
+    const after = afterGreeting(line);
+    if (after === null) return line;
+    if (after) return after;
   }
   return "";
+}
+
+/**
+ * The same text with the greeting line written here: "Hi Anna," for a first name, "Hello," without one. A small model greets people by the
+ * wrong name (given no name it used the sender's own, every time), so whatever it put there is replaced. "" stays "".
+ */
+export function setGreeting(text, recipient) {
+  const greeting = recipient ? `Hi ${recipient},` : "Hello,";
+  const lines = String(text ?? "").replace(/\r/g, "").trim().split("\n");
+  if (!lines[0]) return "";
+  const after = afterGreeting(lines[0].trim());
+  const rest = (after === null ? lines : [after, ...lines.slice(1)]).join("\n").trim();
+  return rest ? `${greeting}\n\n${rest}` : greeting;
 }
 
 // Words that turn up in any business's quotes, so sharing one says nothing about having read this one's site.
@@ -110,6 +138,8 @@ export function letterProblems(text, { facts, senderName } = {}) {
   const senderFirst = firstName(senderName);
   if (!senderFirst || !hasWord(body, senderFirst)) problems.push("not signed by the sender");
   if (!usesResearchedDetail(body, facts)) problems.push("first paragraph doesn't use a researched detail");
+  const other = otherProducts(body, facts);
+  if (other) problems.push(other);
   return problems;
 }
 
@@ -163,5 +193,7 @@ export function emailProblems(subject, body, { facts, senderName, senderCompany 
   }
 
   if (!usesResearchedDetail(text, facts)) problems.push("first paragraph doesn't use a researched detail");
+  const other = otherProducts(`${title}\n${text}`, facts);
+  if (other) problems.push(other);
   return problems;
 }

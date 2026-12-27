@@ -1,10 +1,10 @@
 // The "Research and write" run, kept outside React so it carries on when the Letters page is left and is still there (its progress, its
 // Stop button, its summary) when the page comes back. There is one run at a time for the whole tab, so coming back and pressing the button
-// again can't start a second one that calls the model twice for the same letters.
+// again can't start a second one that asks the model twice for the same letters.
 //
-// One letter is two Worker calls in a row (research, then write), each of which calls a model, so the run never goes faster than one letter
-// at a time: that keeps it inside the free model's per-minute allowance. A letter that fails is noted and the run carries on with the next;
-// only three failures in a row stop it, because by then the cause is usually the same for every letter (no allowance left, no sender set).
+// One letter is two steps in a row (research, then write), each put to the model on this computer, which does one thing at a time. A letter
+// that fails is noted and the run carries on with the next; only three failures in a row stop it, because by then the cause is usually the
+// same for every letter (the AI was closed, no sender set).
 import { researchLetter, writeLetter } from "../../../lib/outreach/lettersApi";
 
 const FAILURES_IN_A_ROW = 3;

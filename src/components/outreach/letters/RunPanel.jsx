@@ -22,7 +22,7 @@ function Progress({ progress, onStop }) {
         <div style={{ width: `${percent}%` }} />
       </div>
       <p className="otr-let-run-note">
-        One letter at a time, so it stays inside the free model's limits. You can keep reviewing other letters while it works.
+        One letter at a time, written by this computer&rsquo;s AI. Keep this tab open. You can keep reviewing other letters while it works.
       </p>
     </Notice>
   );

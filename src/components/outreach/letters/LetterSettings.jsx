@@ -1,16 +1,16 @@
-// The settings dialog: who the letters are from, which models write them, where the QR code leads, how the handwriting looks and whether
-// letters are written automatically. Everyone with the tab can read it; only admins can change it (the database enforces that, and the
-// fields are read-only for everyone else). What is typed is checked here first, in plain words, before the database sees it.
+// The settings dialog: who the letters are from, whether each gets an email draft, where the QR code leads and how the handwriting looks.
+// Everyone with the tab can read it; only admins can change it (the database enforces that, and the fields are read-only for everyone
+// else). What is typed is checked here first, in plain words, before the database sees it. The AI that writes is chosen per computer, in
+// the Outreach page's settings (../LocalAiPanel.jsx).
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { DEFAULT_QR_URL, letterQrUrl, runLettersNow, saveLetterSettings } from "../../../lib/outreach/lettersApi";
-import { Button, Field, Notice, Spinner, inputClass, relativeTime } from "../ui";
+import { DEFAULT_QR_URL, letterQrUrl, saveLetterSettings } from "../../../lib/outreach/lettersApi";
+import { Button, Field, Notice, Spinner, inputClass } from "../ui";
 import { Dialog } from "../parts";
 import { CanvasPage } from "./bits";
 import { loadHandwriting } from "./drawing";
-import { describeSummary } from "./lettersMeta";
 import { changedSettings, sampleLetter, toForm, validateSettings } from "./settingsForm";
 
-export default function LetterSettings({ settings, aiToday, state, now, canChange, ask, onClose, onSaved, onRan, notify }) {
+export default function LetterSettings({ settings, canChange, ask, onClose, onSaved, notify }) {
   const id = useId();
   const formId = `${id}-form`;
   const [form, setForm] = useState(() => toForm(settings));
@@ -20,8 +20,6 @@ export default function LetterSettings({ settings, aiToday, state, now, canChang
   const [hw, setHw] = useState(null);
   const [hwError, setHwError] = useState(null);
   const [sample, setSample] = useState({ canvas: null, error: null });
-  const [running, setRunning] = useState(false);
-  const [ran, setRan] = useState(null);
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const dirty = JSON.stringify(form) !== JSON.stringify(toForm(settings));
   const asking = useRef(false);
@@ -115,20 +113,6 @@ export default function LetterSettings({ settings, aiToday, state, now, canChang
     }
   }
 
-  async function runNow() {
-    setRunning(true);
-    setRan(null);
-    try {
-      const answer = await runLettersNow();
-      setRan({ tone: "success", text: `Ran the pass: ${describeSummary(answer.summary) || "nothing to do"}.` });
-      onRan();
-    } catch (runError) {
-      setRan({ tone: "error", text: runError.message });
-    } finally {
-      setRunning(false);
-    }
-  }
-
   const text = (key, label, extra = {}) => (
     <Field id={`${id}-${key}`} label={label} hint={extra.hint} error={errors[key]}>
       <input
@@ -156,9 +140,6 @@ export default function LetterSettings({ settings, aiToday, state, now, canChang
       </select>
     </Field>
   );
-
-  const limit = settings.daily_ai_limit ?? 0;
-  const usedUp = limit > 0 && aiToday.calls >= limit;
 
   return (
     <Dialog
@@ -197,15 +178,11 @@ export default function LetterSettings({ settings, aiToday, state, now, canChang
 
         <fieldset className="otr-let-fs" disabled={!canChange || saving}>
           <legend>Writing</legend>
-          <div className="otr-grid2">
-            {text("model", "Model", { hint: "An OpenRouter model id. A free one ends in :free." })}
-            {text("fallback_models", "Fallback models", { hint: "Up to four, separated by commas. Each is tried in turn when the one before is busy, down or gives an answer that can't be used." })}
-          </div>
-          <label className="otr-check otr-let-gap">
+          <label className="otr-check">
             <input type="checkbox" checked={form.write_emails} onChange={(event) => set("write_emails", event.target.checked)} />
             <span>
               Write an email draft too
-              <small>Each letter also gets a short email from the same facts, ready to use in a follow up. It costs one more model call.</small>
+              <small>Each letter also gets a short email from the same facts, ready to use in a follow up.</small>
             </span>
           </label>
         </fieldset>
@@ -270,61 +247,7 @@ export default function LetterSettings({ settings, aiToday, state, now, canChang
           )}
         </fieldset>
 
-        <fieldset className="otr-let-fs" disabled={!canChange || saving}>
-          <legend>Writing by itself</legend>
-          <label className="otr-check">
-            <input type="checkbox" checked={form.auto_write} onChange={(event) => set("auto_write", event.target.checked)} aria-invalid={errors.auto_write ? true : undefined} id={`${id}-auto_write`} />
-            <span>
-              Write letters automatically
-              <small>Every few minutes the oldest waiting letter is researched and written, until the daily limit is reached. A person still has to approve each one.</small>
-            </span>
-          </label>
-          {errors.auto_write && (
-            <p role="alert" className="otr-error">
-              {errors.auto_write}
-            </p>
-          )}
-          <div className="otr-let-limit">
-            {text("daily_ai_limit", "Most model calls a day", {
-              hint: "The free OpenRouter models allow 50 calls a day and 20 a minute. After you buy $10 of credit the day's allowance is 1,000. Paid models have no daily cap. A letter needs about 3 calls, up to 6 if it has to be rewritten.",
-              input: { type: "number", min: 1, max: 20000, inputMode: "numeric" },
-            })}
-          </div>
-        </fieldset>
       </form>
-
-      <div className="otr-let-auto">
-        <p className="otr-let-line">
-          AI calls today: <strong className="otr-num">{aiToday.calls.toLocaleString("en-GB")}</strong> of{" "}
-          <span className="otr-num">{limit.toLocaleString("en-GB")}</span>.{usedUp && " The limit is used up until midnight UTC. It only stops the automatic run."}
-        </p>
-        {settings.auto_write && (
-          <p className="otr-let-line">
-            {state?.last_run_at ? (
-              <>
-                The automatic run last ran {relativeTime(state.last_run_at, now)}
-                {describeSummary(state.last_run_summary) ? `: ${describeSummary(state.last_run_summary)}.` : "."}
-              </>
-            ) : (
-              "The automatic run hasn't run yet."
-            )}
-          </p>
-        )}
-        {state?.last_error && <p className="otr-let-line otr-let-bad">Last error: {state.last_error}</p>}
-        {canChange && (
-          <div className="otr-let-run-now">
-            <Button variant="outline" onClick={runNow} busy={running} disabled={dirty || saving}>
-              Run the automatic pass now
-            </Button>
-            <span className="otr-let-faint">{dirty ? "Save your changes first. " : ""}Runs one pass now, which researches and writes the oldest waiting letter, instead of waiting for the next automatic run.</span>
-          </div>
-        )}
-        {ran && (
-          <Notice tone={ran.tone} className="otr-mt-sm">
-            {ran.text}
-          </Notice>
-        )}
-      </div>
     </Dialog>
   );
 }

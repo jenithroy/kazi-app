@@ -1,6 +1,6 @@
 import { supabase } from "../../supabase";
 import { getProspect, listMailboxes, mailboxSentCounts } from "./api";
-import { LETTER_FIELDS, loadLetterSettings, normaliseLetter, utcDay } from "./lettersApi";
+import { LETTER_FIELDS, loadLetterSettings, normaliseLetter } from "./lettersApi";
 
 // Reads and writes for the one Outreach page (components/outreach/OutreachBoard.jsx), made as the signed-in person. Where each prospect stands is
 // worked out by the database (the outreach_pipeline view, migration 0091), so the page, its counts and the autopilot can't disagree.
@@ -16,27 +16,23 @@ function fail(error, fallback) {
   throw new Error(error.message || fallback);
 }
 
-/** Everything above the list: the switch, the counts, the mailboxes and what they sent, the settings, today's AI use and the schedules' state. */
+/** Everything above the list: the switch, the counts, the mailboxes and what they sent, the settings and the mail schedule's state. */
 export async function loadBoard() {
-  const [autopilot, counts, mailboxes, sent, settings, usage, writer, worker] = await Promise.all([
+  const [autopilot, counts, mailboxes, sent, settings, worker] = await Promise.all([
     supabase.from("outreach_autopilot").select("*").eq("id", true).maybeSingle(),
     supabase.rpc("outreach_pipeline_counts"),
     listMailboxes(),
     mailboxSentCounts(),
     loadLetterSettings(),
-    supabase.from("outreach_ai_usage").select("calls").eq("day", utcDay()).maybeSingle(),
-    supabase.from("outreach_letter_state").select("last_run_at, last_run_summary, last_error").eq("id", true).maybeSingle(),
     supabase.from("outreach_worker_state").select("last_run_at, last_error").maybeSingle(),
   ]);
-  for (const result of [autopilot, counts, usage, writer, worker]) fail(result.error, "Couldn't load Outreach");
+  for (const result of [autopilot, counts, worker]) fail(result.error, "Couldn't load Outreach");
   return {
     autopilot: autopilot.data ?? { enabled: false, review_first: 20, review_all: false, sequence_id: null },
     counts: counts.data ?? {},
     mailboxes,
     sent,
     settings,
-    aiCalls: usage.data?.calls ?? 0,
-    writer: writer.data,
     worker: worker.data,
   };
 }

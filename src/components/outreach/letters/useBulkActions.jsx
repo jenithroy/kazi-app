@@ -2,7 +2,7 @@
 // that back), download the print pack, and start the one-at-a-time research and write run. Each asks first when it changes something that
 // is awkward to undo, says how it went in a toast, and shows a refusal in the page instead of losing it.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { markLettersPosted, reviewLetters } from "../../../lib/outreach/lettersApi";
+import { markLettersPosted, needLocalAi, reviewLetters } from "../../../lib/outreach/lettersApi";
 import { PACK_SIZE, downloadPrintPack } from "./drawing";
 import { byCompany, companyOf, plural } from "./lettersMeta";
 
@@ -19,7 +19,7 @@ function changedSince(count) {
  * reads those letters and the settings from the database again. Resolves to the state of the bar ({ busy, error, note }) and one function per
  * action.
  */
-export default function useBulkActions({ settings, aiToday, selectedLetters, targets, includeAddress, senderMissing, ask, notify, refreshLetters, readFresh, clearSelection, run }) {
+export default function useBulkActions({ selectedLetters, targets, includeAddress, senderMissing, ask, notify, refreshLetters, readFresh, clearSelection, run }) {
   const [bulk, setBulk] = useState(IDLE);
   const alive = useRef(true);
   useEffect(() => {
@@ -51,15 +51,19 @@ export default function useBulkActions({ settings, aiToday, selectedLetters, tar
       fail("Add the sender's name and company in Settings before letters can be written.");
       return;
     }
+    // Found out now, not after three letters have failed one by one.
+    try {
+      await needLocalAi();
+    } catch (error) {
+      fail(error.message);
+      return;
+    }
     if (list.length >= 3) {
       const yes = await ask({
         title: `Research and write ${plural(list.length, "letter")}?`,
         body: (
           <>
-            <p>
-              It goes one letter at a time and uses about 3 model calls for each (up to 6 if one needs rewriting), roughly {(list.length * 3).toLocaleString("en-GB")} in all.{" "}
-              Today&rsquo;s count is {(aiToday.calls ?? 0).toLocaleString("en-GB")} of {(settings.daily_ai_limit ?? 0).toLocaleString("en-GB")}. That limit only stops the automatic run.
-            </p>
+            <p>It goes one letter at a time, written by this computer&rsquo;s AI. Keep this tab open.</p>
             <p>You can stop it at any time. A letter being worked on when you stop is finished first.</p>
           </>
         ),

@@ -1,7 +1,8 @@
 /**
  * Marketing › Outreach: the one page. A brand moves along one line (New, Researched, To approve, Sending, Replied, Interested) and everything done to it is
  * done here: the switch that runs it all, what each mailbox sent, the line with its counts, the brands in the chosen stage, and a side panel
- * for one brand (BrandPanel.jsx). Mailboxes, the review rule, the sender and the AI are in Settings (BoardSettings.jsx).
+ * for one brand (BrandPanel.jsx). Mailboxes, the sender and the AI are in Settings (BoardSettings.jsx). On the computer that runs the AI,
+ * this page also writes the drafts while it is open (useLocalWriter.js).
  *
  * The address holds the stage and the open brand (?stage=&brand=), so a link, a reload and Back work. It reads again every 30 seconds
  * (the shell's clock), because the autopilot changes things while nobody presses anything. `canEdit` only decides what is offered: the
@@ -19,6 +20,7 @@ import { outreachPath, useOutreach } from "./OutreachShell";
 import { STAGE, STAGES, canApprove, landingStage, lineFor } from "./boardModel";
 import BrandPanel from "./BrandPanel";
 import BoardSettings from "./BoardSettings";
+import useLocalWriter from "./useLocalWriter";
 import "./board.css";
 
 const STALE_MS = 10 * 60_000;
@@ -48,7 +50,6 @@ function Setup({ data, onSettings }) {
 function Problems({ data, now, onSettings }) {
   const stale = (iso) => !iso || now - Date.parse(iso) > STALE_MS;
   const broken = data.mailboxes.filter((mailbox) => mailbox.status === "error");
-  const usedUp = data.aiCalls >= data.settings.daily_ai_limit;
   return (
     <>
       {broken.map((mailbox) => (
@@ -59,13 +60,6 @@ function Problems({ data, now, onSettings }) {
       ))}
       {data.autopilot.enabled && stale(data.worker?.last_run_at) && (
         <Notice tone="error">Nothing has been sent or read {data.worker?.last_run_at ? `since ${relativeTime(data.worker.last_run_at, now)}` : "yet"}: the schedule on the server isn&rsquo;t running.</Notice>
-      )}
-      {data.autopilot.enabled && data.writer?.last_error && <Notice tone="warn">The last draft failed: {data.writer.last_error} It tries again by itself.</Notice>}
-      {data.autopilot.enabled && usedUp && Boolean(data.counts.new || data.counts.researched) && (
-        <Notice tone="warn">
-          Today&rsquo;s {data.settings.daily_ai_limit.toLocaleString("en-GB")} AI requests are used up, so drafting carries on tomorrow. Sending isn&rsquo;t affected.{" "}
-          <button type="button" className="otr-link otr-bd-textbtn" onClick={() => onSettings("ai")}>Change the limit</button>
-        </Notice>
       )}
     </>
   );
@@ -92,6 +86,12 @@ function Mailboxes({ data, now, onSettings }) {
       })}
     </ul>
   );
+}
+
+/** Where the drafting stands, in a line: nothing to say when this computer doesn't write and no brand is waiting. */
+function draftingLine({ on, state }, waiting) {
+  if (!on) return waiting ? `${waiting} ${waiting === 1 ? "brand waits" : "brands wait"} to be drafted on the computer that runs the AI.` : null;
+  return state?.writing ? `Writing the draft for ${state.writing} on this computer.` : "This computer writes the drafts while Outreach is open.";
 }
 
 export default function OutreachBoard() {
@@ -147,21 +147,21 @@ export default function OutreachBoard() {
   }, [search]);
 
   const refresh = useCallback(() => Promise.all([load(), loadList()]), [load, loadList]);
+  const writer = useLocalWriter(canEdit && Boolean(data?.autopilot.enabled), refresh);
 
   const openSettings = (tab) => go({ settings: tab });
 
   async function toggle() {
     const on = !data.autopilot.enabled;
     if (on) {
-      const { review_all: all, review_first: first } = data.autopilot;
       const waiting = data.counts.sending ?? 0;
       const yes = await ask({
         title: "Turn the autopilot on?",
         confirmLabel: "Turn it on",
         body: (
           <p>
-            It reads each new brand&rsquo;s website, drafts an email, and sends approved emails and follow-ups from your connected mailboxes, on weekdays from 9 to 5 UK time unless you changed the hours.{" "}
-            {all ? "You approve every email." : first ? `You approve the first ${first}. After that, drafts that pass every check go out by themselves.` : "Drafts that pass every check go out by themselves."}
+            It drafts an email for each new brand, and sends approved emails and follow-ups from your connected mailboxes, on weekdays from 9 to 5 UK time unless you changed the hours.{" "}
+            Drafts are written by the computer that runs the AI, while Outreach is open there. You approve every email.
             {waiting > 0 && ` ${waiting} approved ${waiting === 1 ? "brand is" : "brands are"} ready to go.`}
           </p>
         ),
@@ -170,7 +170,7 @@ export default function OutreachBoard() {
     }
     setBusy("toggle");
     try {
-      await setAutopilot({ enabled: on });
+      await setAutopilot({ enabled: on, reviewAll: on ? true : null });
       notify(on ? "The autopilot is on." : "The autopilot is off. Nothing more goes out; replies are still read.");
       await refresh();
     } catch (toggleError) {
@@ -198,6 +198,7 @@ export default function OutreachBoard() {
   const { autopilot, counts } = data;
   const live = autopilot.enabled;
   const rows = list?.rows ?? [];
+  const drafting = live && canEdit ? draftingLine(writer, (counts.new ?? 0) + (counts.researched ?? 0)) : null;
   const current = list?.key === `${stage}|${term}|${page}`;
   // After one is dealt with, the panel goes on to the next one waiting.
   const nextToApprove = (id) => rows.find((row) => row.stage === "to_approve" && row.prospect_id !== id)?.prospect_id ?? "";
@@ -208,6 +209,7 @@ export default function OutreachBoard() {
       {error && <Notice tone="error">{error}</Notice>}
       <Setup data={data} onSettings={openSettings} />
       <Problems data={data} now={now} onSettings={openSettings} />
+      {writer.state?.problem && <Notice tone="warn">This computer&rsquo;s AI: {writer.state.problem} It tries again by itself.</Notice>}
 
       <section className="otr-card otr-bd-top" aria-label="Autopilot">
         <div className="otr-bd-pilot">
@@ -216,12 +218,8 @@ export default function OutreachBoard() {
           </button>
           <div className="otr-grow">
             <p className="otr-p0 otr-strong">Autopilot is {live ? "on" : "off"}</p>
-            <p className="otr-p0 otr-small otr-muted">
-              {!live ? "Nothing is drafted or sent by itself."
-                : autopilot.review_all ? "You approve every email."
-                : autopilot.review_first ? `You approve the first ${autopilot.review_first}, then clean drafts go out by themselves.`
-                : "Drafts that pass every check go out by themselves."}
-            </p>
+            <p className="otr-p0 otr-small otr-muted">{live ? "You approve every email." : "Nothing is drafted or sent by itself."}</p>
+            {drafting && <p className="otr-p0 otr-small otr-muted" aria-live="polite">{drafting}</p>}
           </div>
         </div>
         <Mailboxes data={data} now={now} onSettings={openSettings} />

@@ -476,6 +476,28 @@ Rules:
 - founder: only a person the site names as founder, owner or director. Otherwise null.
 - address: only a postal address printed on the site (shop, studio, office or HQ), not a returns warehouse or a PO box. Otherwise null.`;
 
+const text = { type: "string" };
+const shape = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+const orNull = (object) => ({ anyOf: [object, { type: "null" }] });
+// The answer SYSTEM asks for, as a JSON schema: the model on the computer is held to it while it writes.
+const ANSWER = shape({
+  facts: { type: "array", maxItems: 2, items: shape({ fact: text, quote: text, url: text }) },
+  founder: orNull(shape({ first_name: text, last_name: text, role: text, quote: text, url: text })),
+  address: orNull(shape({ address1: text, address2: text, city: text, postcode: text, quote: text, url: text })),
+});
+
+/** The question research asks about these pages: { system, user, temperature, maxTokens, schema }. */
+export function researchAsk(prospect, pages) {
+  return {
+    system: SYSTEM,
+    user: JSON.stringify({ business: prospect.company ?? "", pages: pages.map((page) => ({ url: page.url, text: page.text })) }),
+    temperature: 0.1,
+    // Room for a model that thinks first: its reasoning tokens count against max_tokens, and an answer cut off mid-thought is an empty one.
+    maxTokens: 5000,
+    schema: ANSWER,
+  };
+}
+
 /** A string from the model, cleaned and on one line; "" when it isn't a string or is longer than max (dropped, never cut short). */
 const tidy = (value, max) => {
   if (typeof value !== "string") return "";
@@ -555,24 +577,17 @@ function locate(pages, cited, quote) {
  * Reads the business's own site and returns what could be checked:
  *   { ok, reason, facts: [{ fact, quote, url }], founder: { firstName, lastName, role, quote, url } | null,
  *     address: { address1, address2, city, postalCode, country, quote, url } | null, pages: [url] }
- * ok is true when at least one fact was verified. `ask` is the model call ({ models, system, user, temperature, maxTokens } -> object).
+ * ok is true when at least one fact was verified. `ask` answers the question of researchAsk (-> object).
  * When no page could be read, ok is false with reason "website could not be read", and `transient: true` when the site only failed to answer
  * just now (see readSite). postcodeCheck may throw HttpError 502 "busy" when postcodes.io is down: the address can't be judged then.
  */
-export async function research(prospect, { models, ask, pagesImpl = readSite, postcodeCheck = validatePostcode, deadline } = {}) {
+export async function research(prospect, { ask, pagesImpl = readSite, postcodeCheck = validatePostcode, deadline } = {}) {
   const pages = await pagesImpl(prospect.website, { deadline });
   if (!pages.length) {
     return { ok: false, reason: "website could not be read", ...(pages.transient ? { transient: true } : {}), facts: [], founder: null, address: null, pages: [] };
   }
 
-  const raw = await ask({
-    models,
-    system: SYSTEM,
-    user: JSON.stringify({ business: prospect.company ?? "", pages: pages.map((page) => ({ url: page.url, text: page.text })) }),
-    temperature: 0.1,
-    // Room for a model that thinks first: its reasoning tokens count against max_tokens, and an answer cut off mid-thought is an empty one.
-    maxTokens: 5000,
-  });
+  const raw = await ask(researchAsk(prospect, pages));
 
   const facts = [];
   const seenQuotes = new Set();

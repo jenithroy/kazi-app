@@ -12,7 +12,7 @@ Everything day to day happens on **one page** (see "The one page and the autopil
 - **Follow ups**: a first email and the follow-up emails that go out by themselves when nobody replies. Each follow-up waits a range of days after the email before it, and the exact day is picked once for each prospect (see below). Each follow-up replies in the same thread. Emails can be previewed for any prospect and sent to yourself as a test.
 - **Mail**: every email that has gone out and every answer, in one Gmail-style screen (see below). The connected Google accounts, each with its sender name, signature, daily limit and warm-up, are managed from a panel on it, or from the one page's Settings.
 - **Do not contact**: addresses and whole domains that are never emailed. Unsubscribes, bounces and "remove me" replies are added automatically.
-- **Letters**: a short personal letter, written by an AI model from facts on the prospect's own website, read and approved by you, then printed in a handwriting style with a QR code and posted (see Letters below).
+- **Letters**: a short personal letter, written by the AI on your computer from facts on the prospect's own website, read and approved by you, then printed in a handwriting style with a QR code and posted (see Letters below).
 - **Requests** (in Billing): replies that ask for prices or a sample. The team is told, decides, and sends the quotation or posts the sample. See "Quote and sample requests" below.
 
 It uses no paid email service. Google Workspace sends the mail through the Gmail API, which is free. No opens or clicks are tracked: tracking
@@ -22,7 +22,7 @@ pixels and rewritten links make cold email look like marketing and push it towar
 
 Outreach is a tab inside Marketing, like Meta Ads. A person needs the **Marketing** section **and** the **Outreach** tab.
 
-- **View** sees everything. **Edit** changes it: prospects, follow ups, connecting a mailbox, "Run now", and what is done to mail (recording an outcome, pausing or stopping a follow up).
+- **View** sees everything. **Edit** changes it: prospects, follow ups, connecting a mailbox, writing drafts with the AI, and what is done to mail (recording an outcome, pausing or stopping a follow up).
 - Directors and system admins (tier 4) get both when the migration runs. Everyone else gets it by ticking the box in **Admin › Inside the Marketing page › Outreach**.
 - A mailbox's settings can only be changed or disconnected by whoever connected it, or by a director or system admin. Only they can take someone off the do-not-contact list.
 - The database enforces all of this (row level security), not only the page. The Google tokens are in a table nobody but the Worker can read, not even admins.
@@ -45,8 +45,8 @@ Click a stage for its brands and a brand for its panel: the facts found on its w
 
 **The autopilot** is the switch at the top. While it is on:
 
-1. Every brand with a website is researched and an email drafted, oldest first, one step every 3 minutes, up to the day's AI limit.
-2. A person approves the first 20 emails (Settings › Sending). After that, a draft that passes every check is approved by itself. One that breaks a rule always waits for a person. "Me, every time" turns this off.
+1. Every brand with a website gets a draft started. The computer that runs the AI researches and writes them one at a time while Outreach is open there (see "The AI that writes").
+2. A person approves every email (Settings › Sending). This can't be switched off. The one-press **Approve** button in the list doesn't show the email, so open each one first.
 3. Approved emails go out from the connected mailboxes, on weekdays from 9 to 5 UK time, with follow-ups 3 days after the first email and 4 days after the second. The follow-ups' words and hours are edited from Settings › Sending.
 4. A reply, a bounce or an opt-out stops the rest.
 
@@ -54,9 +54,23 @@ While it is off, nothing is drafted or sent by itself, but replies are still rea
 
 **Several mailboxes.** The autopilot shares new brands across every connected mailbox. A brand hears from the same mailbox throughout. A mailbox sends **20 emails in any 24 hours** by default, first emails and follow-ups counted together, and a new one warms up to that. With three emails a brand, one mailbox takes on about 7 new brands a day; to do more, connect more mailboxes instead of raising the limit. Five mailboxes fit in the free Workers plan's 50 outgoing requests a run: they take turns to go first, and one that doesn't fit in a busy minute is read in the next (`node scripts/rehearse-migration/0091.mailboxes.test.mjs` rehearses it, with that cap). With many more than that, move to the paid Workers plan and raise `OUTREACH_SUBREQUEST_LIMIT`.
 
-**AI requests.** A drafted email takes about 2 or 3. One mailbox needs about 20 a day, five need about 70 to 100, which is more than the 50 a day OpenRouter's free models give without credit (see "The AI" under Letters).
-
 **No postal address is needed** for an email. Printed letters are an extra, off by default (Settings › Sender and AI).
+
+## The AI that writes
+
+No AI service is used: no key, no bill, no daily limit. A small model (Qwen 3.5 4B, an uncensored build) runs on your own computer under llama.cpp's `llama-server`. The server reads a brand's website, builds the question and checks the answer. The open page only carries the text to your computer and back. The design is in `OUTREACH_LOCAL_AI.md`.
+
+**On the laptop, when you want drafts:**
+
+1. Start `scripts/local-ai/start-outreach-ai.bat` and leave its window open. It uses port 8081 and answers only `https://kazimfg.com.np` and a copy of the site run on this computer (`http://localhost:5173`).
+2. Open Outreach on the laptop in Chrome or Edge. The first time only: **Settings › Sender and AI › This computer's AI › Connect and write here**, and allow the browser's question if it asks.
+3. Keep the page open. With the autopilot on, it writes each new brand's draft in turn, and the line under the switch says what it is doing.
+
+With the laptop off, new brands wait as "New". Sending, follow-ups, reading replies and approving carry on. The buttons that research or write (on a brand, and in Printed letters) work only on a computer where the AI is running.
+
+**Read every draft.** The model is small. In tests it once misspelt a word, once wrote an email that never said who we are, and once slightly bent a fact. The house rules don't catch these.
+
+A new computer needs llama.cpp (`winget install ggml.llamacpp`) and the model file in `%USERPROFILE%\AI\qwen-uncensored\model`. The launcher is set for the laptop's graphics card (`--device Vulkan1`).
 
 **Applying it.** Apply `supabase/migrations/0091_outreach_autopilot.sql` (undo: `supabase/undo/0091_outreach_autopilot.undo.sql`) **before** deploying the code that goes with it: the page and the Worker read its columns. It starts switched off, points the QR code at the website's front page instead of the quiz, and brings mailbox limits above 20 down to 20. `node scripts/rehearse-migration/0091.test.mjs` rehearses all of it on a scratch database.
 
@@ -105,7 +119,9 @@ Other automatic parts: adding an address to the do-not-contact list, by anyone o
 Google stops accepting is marked "Reconnect needed"; Gmail's daily limit or a "slow down" pauses the mailbox for 6 hours or 15 minutes; a missing
 `{{variable}}` puts that enrolment on "Needs attention" instead of sending a broken email; unsubscribe links work with no login.
 
-None of this uses AI. Reply handling is rules on headers and wording (`worker/lib/outreach/classify.js`); reading what a reply asks for is rules too, for now (see "Quote and sample requests"). The only AI in Outreach is Letters (below), and it only writes drafts that a person reads before anything goes out.
+Every 3 minutes the Worker also does the autopilot's bookkeeping: it starts drafts for new brands, queues approved emails and keeps approval on "every time". It calls no AI.
+
+None of this uses AI. Reply handling is rules on headers and wording (`worker/lib/outreach/classify.js`); reading what a reply asks for is rules too, for now (see "Quote and sample requests"). The only AI in Outreach is the one on your own computer that researches brands and writes drafts (see "The AI that writes"), and a person reads every draft before anything goes out.
 
 ## Quote and sample requests
 
@@ -321,8 +337,8 @@ set the **sender name** and a plain-text **signature**. For prospects in the US,
 A short personal letter to a prospect, posted on paper. Each one is made in five steps:
 
 1. **Start.** **Start letters for new prospects** makes a letter for every prospect that has a website and none yet. It skips the do-not-contact list and anyone who is a customer, not interested, bounced or unsubscribed.
-2. **Research.** The Worker reads up to six pages of the prospect's own website (home, about, contact). An AI model picks one or two specific details, the founder's name and a postal address. A detail is kept only if its quote appears word for word on the page it cites. An address is kept only if the site prints a street, a town and a postcode that postcodes.io says is real. Anything that can't be proved is dropped, never guessed. If the prospect has a `company_number` custom field, the registered office and a sole director are also read from the public Companies House pages. Letters are for UK addresses.
-3. **Write.** The model writes the letter from those details only, and an email draft from the same details. House rules (broken ones show in red on the page): the letter is 40 to 110 words and the email 40 to 140; no long dashes, no exclamation marks, no links; signed by the sender; opens on a researched detail. A draft that breaks a rule is rewritten with the problems listed (a letter up to twice, so 3 tries in all; an email once, so 2 tries), then marked **Needs an edit**.
+2. **Research.** The Worker reads up to four pages of the prospect's own website (home, about, contact). The AI picks one or two specific details, the founder's name and a postal address. A detail is kept only if its quote appears word for word on the page it cites. An address is kept only if the site prints a street, a town and a postcode that postcodes.io says is real. Anything that can't be proved is dropped, never guessed. If the prospect has a `company_number` custom field, the registered office and a sole director are also read from the public Companies House pages. Letters are for UK addresses.
+3. **Write.** The AI writes an email draft from those details only, and a printed letter from the same details when one is wanted. House rules (broken ones show in red on the page): the letter is 40 to 110 words and the email 40 to 140; no long dashes, no exclamation marks, no links; signed by the sender; opens on a researched detail; names no product but hoodies. The greeting line is written by code: an email says "Hi Anna," only when the brand was imported with that first name, and "Hello," otherwise. A draft that breaks a rule is rewritten with the problems listed (3 tries in all for a letter, 4 for an email), then left for a person: a letter is marked **Needs an edit**, an email shows its problems.
 4. **Review.** You read each letter next to the quotes and the address it rests on. Edit, rewrite, approve or reject. Only a letter with no problems can be approved, and the database enforces that. Editing an approved letter sends it back to review.
 5. **Print and post.** The browser draws each approved letter in a handwriting style with a QR code. **Download print pack** gives one PDF with a page per letter, and optionally an envelope page per letter with the address in plain print (post office machines read print better than handwriting). Print, post, then select the letters and press **Mark posted**.
 
@@ -332,15 +348,11 @@ A short personal letter to a prospect, posted on paper. Each one is made in five
 
 **Email drafts.** Each letter also gets a short email from the same facts. **Use in emails** copies a clean draft into the prospect's details as `ai_subject` and `ai_body`. A follow up email whose subject is `{{ai_subject}}` and whose message is `{{ai_body}}` then sends it (the mailbox signature is added as usual, so the draft ends with a first name only). A prospect without a draft just shows *Needs attention*, like any missing variable.
 
-**The AI.** It uses OpenRouter's free models by default: first `nvidia/nemotron-3.5-super-vl:free`, then each fallback in Settings if that one is busy or answers badly. Free models are often rate limited upstream for a while, which is why there are four fallbacks; each request also asks the model not to "think" first, which makes a job take seconds instead of a minute. Free models allow 50 requests a day and 20 a minute until $10 of credit has ever been bought on the OpenRouter account, then 1,000 a day. A letter takes about 3 requests (research, letter, email) and up to 6 with rewrites, so the free allowance is roughly 10 to 20 letters a day. Free models' providers may log prompts: what is sent is the business name, public text from its own website, the recipient's first name if known and the sender's name and company. Nothing from Gmail is sent, and nothing else from the database.
-
-**Writing letters automatically** (Settings, off by default). When on, the Worker takes the oldest waiting letter every 3 minutes, researches it and writes it, stopping at the daily limit you set. People still review every letter. A letter that fails three automatic tries for its own reasons (no model can make anything of its page, its site never answers) is marked **Failed** with the reason, so one bad letter can't hold up the rest; the letters that have failed least go first. After an outage (every model busy or down, a key OpenRouter rejects) the automatic run waits 10 minutes before it tries again, so it doesn't spend the day's allowance on a service that isn't answering. The page shows when it last ran and how it went; **Run the automatic pass now** does one step on demand, and doesn't wait.
-
 ### Setting up Letters
 
 1. **Apply the migration** `supabase/migrations/0086_outreach_letters.sql` (additive; undo is `supabase/undo/0086_outreach_letters.undo.sql`). It uses the same permissions as the rest of Outreach: view to see, edit to start, review and post, director or system admin to change Settings.
-2. **Make an OpenRouter key.** openrouter.ai, Settings, Keys. Free models need no credit. Give it to the Worker: `npx wrangler secret put OPENROUTER_API_KEY`. Never put it in a file. `OUTREACH_PUBLIC_URL` is optional (sent to OpenRouter as the referer).
-3. **Deploy** (`npm run deploy`). This adds the `/l/*` route and a fourth cron trigger (`*/3 * * * *`). The free plan allows only a few cron triggers per account: if Cloudflare refuses the fourth, remove one you don't use or move to the paid plan; everything except writing automatically works without it. `OUTREACH_SUBREQUEST_LIMIT` must be at least 40, and 42 for the automatic run (it first runs the autopilot's step and checks whether it has to wait); the shipped 45 is fine.
+2. **Set up the AI** on the computer that will write (see "The AI that writes").
+3. **Deploy** (`npm run deploy`). This adds the `/l/*` route and a fourth cron trigger (`*/3 * * * *`). The free plan allows only a few cron triggers per account: if Cloudflare refuses the fourth, remove one you don't use or move to the paid plan; everything except the autopilot works without it. `OUTREACH_SUBREQUEST_LIMIT` must be at least 40; the shipped 45 is fine.
 4. **Open Letters, Settings.** Set the sender's name and company (needed before anything is written), and check the QR code address (the default sends everyone to the website's front page). If you choose a different QR code on each letter instead, check the scan address (`https://kazimfg.com.np`) and the landing page. The one-QR-code choice needs `supabase/migrations/0089_outreach_letters_single_qr.sql` (additive; undo is `supabase/undo/0089_outreach_letters_single_qr.undo.sql`).
 5. **Try one.** Start letters, open a letter, then **Research**, **Write**, **Preview handwriting**.
 
@@ -382,8 +394,10 @@ Suggested addition to the privacy policy:
 | A reply's text stays as only its first words | Its text was tried three times and Gmail did not give it, or the whole message was over 1 MB, so the snippet is all there will be. |
 | A sample request says *Needs a look*: "… is on the do-not-contact list" | Someone asked to stop (or it was bounced) after the sample was accepted, so no email went. Contact them another way if they still want it. |
 | "Sending an email to the prospect needs Outreach edit access as well" | Accepting a sample with no address yet, declining with *Tell them* and posting with *Email them* send an email to the prospect. Ask for Outreach edit, or do it without the email (enter the address yourself, untick *Tell them*). |
-| "The OPENROUTER_API_KEY Worker secret isn't set" | Step 2 of Setting up Letters. |
-| "No model answered (… 429 …)" | The free allowance is used up (50 requests a day, 20 a minute) or the model is busy. Wait, add more fallback models in Settings, or buy $10 of OpenRouter credit once for 1,000 a day. |
+| "No AI is running on this computer" | Start `scripts/local-ai/start-outreach-ai.bat` on the laptop and leave its window open. |
+| "The AI is running but doesn't allow this website" | It was started another way. Use the launcher. |
+| "The browser is blocking it" | Click the icon left of the address, allow access to apps on this device, and try again. |
+| New brands stay "New" | Drafts are written only while the autopilot is on and Outreach is open on a computer whose AI is connected. |
 | A letter stopped at *no postal address* | The site doesn't print a street, town and postcode. For a UK limited company add a `company_number` custom field to the prospect and research again, or leave it. |
 | *The website couldn't be read* | The site blocked the Worker or was down. Try again later, or write to the prospect another way. |
 | Scans stay at 0 | Scans are only counted when each letter has its own QR code (Settings, The QR code). The default is one QR code on every letter, which counts nothing here: look for visits tagged `utm_source=letter` on the website. With a code on each letter, scans count only once a letter is approved, and it must be printed with the QR code the page shows. Check the scan address in Settings is the live dashboard address. |
@@ -391,7 +405,7 @@ Suggested addition to the privacy policy:
 ## What's stored
 
 Prospects' details and tags; every email sent, including its text; for replies, auto-replies and bounces, the sender, subject and Gmail's short snippet (mail that isn't
-about a prospect isn't stored); for letters, the quotes and facts used, the address, the letter and email text, the scan count (only when each letter has its own QR code) and the number of AI requests made each day (not the website pages themselves); the do-not-contact list; Google refresh and access tokens, AES-GCM encrypted. Disconnecting a mailbox revokes Google access; its history stays.
+about a prospect isn't stored); for letters, the quotes and facts used, the address, the letter and email text, the scan count (only when each letter has its own QR code), but not the website pages themselves; the do-not-contact list; Google refresh and access tokens, AES-GCM encrypted. Disconnecting a mailbox revokes Google access; its history stays.
 
 For each reply, how many times the Worker tried to read its text (`body_attempts`). For quote and sample requests: the text of each interested reply (4,000 characters at most, quoted history and signatures cut), what the rules or the AI made of it, the request itself with its delivery address and tracking note,
 who did what and when, and the emails sent for it (as outreach messages of kind `quote` and `sample`).

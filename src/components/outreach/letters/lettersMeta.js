@@ -131,44 +131,6 @@ export function envelopeFor(letter) {
   };
 }
 
-const NUMBER_WORDS = { calls: "model calls", emails: "email drafts" };
-
-// Why the automatic pass did nothing, in the words the Worker uses, said plainly.
-const SKIPPED = {
-  "nothing to do": "no letters are waiting",
-  "daily limit": "the daily limit has been reached",
-  busy: "another run is still going",
-  "auto_write is off": "automatic writing is off",
-  "backing off after an error": "it hit an error a few minutes ago and is waiting before it tries again",
-  "not enough outgoing requests left in this run": "that run had used up its outgoing requests (it will try again shortly)",
-};
-
-/**
- * A short sentence for the Worker's summary of a pass ({ researched: 1, written: 1, failed: 0, skipped: 0, calls: 3 }, or
- * { skipped: "daily limit" } when it did nothing). It reads whatever is there, so a new key still shows: numbers become "1 researched",
- * a zero is left out, a sentence is kept, anything else is ignored.
- */
-export function describeSummary(summary) {
-  if (summary == null || summary === "") return "";
-  if (typeof summary === "string") return summary;
-  if (typeof summary !== "object") return String(summary);
-  if (typeof summary.skipped === "string") return `did nothing, because ${SKIPPED[summary.skipped] ?? summary.skipped}`;
-  const parts = [];
-  for (const [key, value] of Object.entries(summary)) {
-    const label = NUMBER_WORDS[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
-    if (typeof value === "number") {
-      if (value > 0) parts.push(`${value.toLocaleString("en-GB")} ${label}`);
-    } else if (typeof value === "string" && value.trim()) {
-      parts.push(key === "error" ? `stopped: ${value.trim()}` : ["message", "note", "reason", "detail"].includes(key) ? value.trim() : `${label}: ${value.trim()}`);
-    } else if (value === true) {
-      parts.push(label);
-    } else if (Array.isArray(value) && value.length) {
-      parts.push(`${value.length.toLocaleString("en-GB")} ${label}`);
-    }
-  }
-  return parts.length ? parts.join(", ") : "nothing to do";
-}
-
 /** The toast after the Worker did something to one letter, from what the letter became. */
 export function outcomeMessage(action, letter) {
   const status = letter?.status;

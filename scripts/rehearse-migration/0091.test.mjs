@@ -1,5 +1,5 @@
-// Rehearsal of 0091_outreach_autopilot.sql, its undo and the Worker's side of it, on a scratch Postgres with Gmail and the AI model played in
-// memory. Nothing here touches the live database or the network. Run: node scripts/rehearse-migration/0091.test.mjs
+// Rehearsal of 0091_outreach_autopilot.sql, its undo and the Worker's side of it, on a scratch Postgres with Gmail played in memory and the
+// model's answers handed in as the page would. Nothing here touches the live database or the network. Run: node scripts/rehearse-migration/0091.test.mjs
 //
 // What it proves: existing rows are moved as described (quiz addresses, limits above 20, letters stopped for want of an address); a prospect goes
 // from new to researched, drafted, approved, sent and followed up without a hand on it except the approval; the first N approvals are a person's;
@@ -14,7 +14,8 @@ import { WORKER_ENV, installFakes } from "./outreach-fakes.mjs";
 import { encryptSecret } from "../../worker/lib/outreach/crypto.js";
 import { runOutreachCron } from "../../worker/lib/outreach/index.js";
 import { runLettersCron } from "../../worker/lib/outreach/letters/index.js";
-import { editOne, writeOne } from "../../worker/lib/outreach/letters/service.js";
+import { localNext, localSave } from "../../worker/lib/outreach/letters/local.js";
+import { editOne } from "../../worker/lib/outreach/letters/service.js";
 import { startingAt } from "../../worker/lib/outreach/worker.js";
 import { serviceClient } from "../../worker/lib/outreach/util.js";
 
@@ -103,19 +104,13 @@ await refused("or writes the table directly", () => team("dina", "update outreac
 
 const net = installFakes(db);
 const gmail = net.gmail;
-// The AI model: every draft is good unless a test says otherwise. The prospects' sites answer with nothing (research is not tested here).
-let ai = () => ({ subject: "Hoodies for your team", body: "Hi Pat,\n\nI read that you roast coffee in a converted chapel, which is a lovely use for one. I run a small garment factory in Kathmandu and we make custom hoodies with your own embroidery and neck labels, from 100 pieces a style.\n\nIf a small hoodie run would help, reply and I'll send a few examples.\n\nKind regards,\nSam" });
-const asked = [];
-const base = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
-  const url = String(typeof input === "string" ? input : input.url ?? input);
-  if (!url.includes("openrouter.ai")) return base(input, init);
-  asked.push(init.body);
-  const out = ai();
-  if (out instanceof Error) return new Response(JSON.stringify({ error: { message: "rate limited" } }), { status: 429 });
-  return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(out) }, finish_reason: "stop" }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+const ENV = { ...WORKER_ENV };
+// The model is on the person's computer: the server asks, and this is what it answers.
+const GOOD = { subject: "Hoodies for your team", body: "Hi Pat,\n\nI read that you roast coffee in a converted chapel, which is a lovely use for one. I run a small garment factory in Kathmandu and we make custom hoodies with your own embroidery and neck labels, from 100 pieces a style.\n\nIf a small hoodie run would help, reply and I'll send a few examples.\n\nKind regards,\nSam" };
+const rewrite = async (id) => {
+  const { job } = await localNext(ENV, { id, only: "email" });
+  return (await localSave(ENV, { id: job.id, kind: job.kind, only: job.only, version: job.version, try: job.try, text: JSON.stringify(GOOD) })).letter;
 };
-const ENV = { ...WORKER_ENV, OPENROUTER_API_KEY: "test-key" };
 const creds = async (id) => db.query("insert into outreach_mailbox_credentials (mailbox_id, refresh_token, access_token, access_token_expires_at) values ($1,$2,$3, now() + interval '1 day')", [id, await encryptSecret(ENV, "r"), await encryptSecret(ENV, "ya29.x")]);
 await creds(IDS.mailbox);
 // The follow up's hours are London office hours; the tests run at any hour.
@@ -132,19 +127,12 @@ await db.query("update outreach_letters set status = 'researched', facts = $2 wh
 ok("a researched prospect shows as researched", (await stage(w)) === "researched");
 const client = serviceClient(ENV);
 w.letter = (await letter(w)).id;
-let row = await writeOne(ENV, client, w.letter);
+let row = await rewrite(w.letter);
 ok("with no address it gets an email and no letter", row.status === "drafted" && row.body === null && row.email_subject === "Hoodies for your team", row);
 ok("the email passes the house rules", row.email_problems.length === 0, row.email_problems);
-ok("one model call for it", asked.length === 1, asked.length);
+ok("greeted by the imported name", row.email_body.startsWith(`Hi ${w.first_name},\n\n`), row.email_body);
 ok("it waits for approval", (await stage(w)) === "to_approve");
-await refused("a printed letter with no address is refused", () => writeOne(ENV, client, w.letter, { only: "letter" }), "No postal address");
-await db.query("update outreach_letters set status = 'researched', email_subject = null, email_body = null where id = $1", [w.letter]);
-ai = () => new Error("busy");
-const quick = { passes: 1, deadline: Date.now() + 5000 };
-await refused("when no model answers, the run fails", () => writeOne(ENV, client, w.letter, quick));
-ok("and the prospect stays researched, to be tried again", (await letter(w)).status === "researched");
-ai = () => ({ subject: "Hoodies for your team", body: "Hi Pat,\n\nI read that you roast coffee in a converted chapel, which is a lovely use for one. I run a small garment factory in Kathmandu and we make custom hoodies with your own embroidery and neck labels, from 100 pieces a style.\n\nIf a small hoodie run would help, reply and I'll send a few examples.\n\nKind regards,\nSam" });
-await writeOne(ENV, client, w.letter);
+await refused("a printed letter with no address is refused", () => localNext(ENV, { id: w.letter, only: "letter" }), "No postal address");
 
 group("Approving, with the autopilot off");
 ok("approving works", (await approve(w)) === 1 && (await stage(w)) === "sending");
@@ -152,10 +140,11 @@ const seq = (await one("select sequence_id s from outreach_autopilot")).s;
 ok("it is in the autopilot's follow up of three emails", (await enrolment(w)).sequence_id === seq && (await one("select count(*)::int c from outreach_steps where sequence_id = $1", [seq])).c === 3);
 await minute();
 ok("nothing is sent while it is off", gmail.state.sent.length === 0);
+const unchanged = await letter(w);
 await runLettersCron(ENV);
-ok("and nothing is written", (await one("select last_run_summary s from outreach_letter_state")).s.reason === "auto_write is off");
+ok("nor does the schedule change the draft", (await letter(w)).updated_at.getTime() === unchanged.updated_at.getTime());
 await refused("an approved email can't be edited", () => editOne(client, w.letter, { email_subject: "Other" }), "Take it back");
-await refused("or rewritten", () => writeOne(ENV, client, w.letter, { only: "email" }), "Take it back");
+await refused("or rewritten", () => localNext(ENV, { id: w.letter, only: "email" }), "Take it back");
 await refused("or changed behind the page's back", () => db.query("update outreach_letters set email_body = 'x' where id = $1", [w.letter]), "Take it back");
 ok("taking it back pulls it out", (await review("reset", w)) === 1 && !(await enrolment(w)) && (await stage(w)) === "to_approve");
 ok("then it can be edited", (await editOne(client, w.letter, { email_subject: "Hoodies for Brand" })).email_subject === "Hoodies for Brand");
@@ -168,7 +157,7 @@ group("Switched on");
 await db.exec("update outreach_mailboxes set status = 'paused'");
 await refused("it needs a connected mailbox", () => team("dina", "select outreach_autopilot_set(true)"), "Connect a mailbox");
 await db.exec("update outreach_mailboxes set status = 'active'");
-await team("dina", "select outreach_autopilot_set(true, 2)");
+await team("dina", "select outreach_autopilot_set(true, 2, false)");
 const fresh = await prospect();
 const noSite = await prospect({ website: null });
 await db.query("select outreach_autopilot_tick()");

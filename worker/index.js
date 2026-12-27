@@ -368,8 +368,7 @@ export default {
       ctx.waitUntil(runOutreachCron(env));
       return;
     }
-    // Letters writes the next letter by itself (only when "Write letters automatically" is on) in a slot of its own, so it has its own request
-    // budget and CPU and can never hold up the mail run.
+    // The Outreach autopilot's bookkeeping (new drafts, approved emails queued) in a slot of its own, so it can never hold up the mail run.
     if (event.cron === LETTERS_CRON) {
       ctx.waitUntil(runLettersCron(env));
       return;

@@ -41,7 +41,7 @@
   },
   // The first runs the Meta Ads sync; the second (at :10 and :40, worker/lib/redditLeads.js REDDIT_CRON) is the Reddit Leads check; the third
   // (every minute, worker/lib/outreach/index.js OUTREACH_CRON) reads outreach mailboxes and sends what is due; the fourth (every 3 minutes,
-  // worker/lib/outreach/letters/index.js LETTERS_CRON) writes the next letter when "Write letters automatically" is on.
+  // worker/lib/outreach/letters/index.js LETTERS_CRON) does the Outreach autopilot's bookkeeping. No AI is called on the server.
   "triggers": {
     "crons": ["*/30 * * * *", "10,40 * * * *", "* * * * *", "*/3 * * * *"]
   }
