@@ -15,8 +15,8 @@ const API = `${dev.base}/api/website-orders`;
 const SITE = "https://kazimanufacturing.com";
 let ip = 0;
 // origin: null is a shop's own server (the Blanks Worker), which sends no Origin
-const post = async (url, body, { origin = SITE } = {}) => {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(origin ? { Origin: origin } : {}), "x-test-ip": `198.51.100.${++ip}` }, body: JSON.stringify(body) });
+const post = async (url, body, { origin = SITE, headers = {} } = {}) => {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(origin ? { Origin: origin } : {}), "x-test-ip": `198.51.100.${++ip}`, ...headers }, body: JSON.stringify(body) });
   return { status: res.status, body: await res.json().catch(() => null) };
 };
 const orders = async () => (await (await fetch(`${dev.base}/__dev/orders`)).json()).web;
@@ -74,6 +74,21 @@ try {
     ok(`${what} is refused`, r.status === status, `${r.status}`);
   }
   ok("another website is refused", (await post(`${API}/lead`, { ...popup, key: randomUUID() }, { origin: "https://evil.example" })).status === 403);
+
+  // the Blanks shop's Worker reaches the dashboard from one Cloudflare address whoever its visitor is, and names the visitor
+  const statuses = async (n, headers) => {
+    const got = [];
+    for (let i = 0; i < n; i++) got.push((await post(`${API}/lead`, { ...popup, key: randomUUID(), contact: { email: `v${++ip}@example.test` }, page: "/blanks-by-pinkk" }, { origin: null, headers: headers(i) })).status);
+    return got;
+  };
+  const shopWorker = (visitor, zone = "blanksbypinkk.com") => ({ "x-test-ip": "2a06:98c0:3600::103", "cf-worker": zone, "x-visitor-ip": visitor });
+  ok("twelve visitors of the shop are twelve addresses", (await statuses(12, (i) => shopWorker(`192.0.2.${i}`))).every((s) => s === 200));
+  const one = await statuses(11, () => shopWorker("192.0.2.200"));
+  ok("one visitor of the shop still has the hourly limit", one.slice(0, 10).every((s) => s === 200) && one[10] === 429, one.join());
+  const other = await statuses(11, (i) => shopWorker(`192.0.2.${100 + i}`, "other.example"));
+  ok("another Worker cannot name visitors", other[10] === 429, other.join());
+  const browser = await statuses(11, (i) => ({ "x-test-ip": "203.0.113.9", "cf-worker": "blanksbypinkk.com", "x-visitor-ip": `192.0.2.${50 + i}` }));
+  ok("nor can a browser that sends the same headers", browser[10] === 429, browser.join());
 } finally {
   await dev.close();
 }

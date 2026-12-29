@@ -19,6 +19,7 @@ A lead that is won: **Create order** puts an order on the Sales page. An order f
 - Database: `supabase/migrations/0094_leads.sql` (undo: `supabase/undo/0094_leads.undo.sql`).
 - Intake: `worker/lib/websiteOrders.js`. `POST /api/website-orders` takes quote requests and paid orders; `POST /api/website-orders/lead` takes an e-mail address with a little context.
 - Pages: `src/pages/Leads.jsx`, `src/components/leads/`, `src/components/sales/WebOrdersWaiting.jsx`.
+- Limits: 10 an hour from one address, 5 for one e-mail, 120 in all. The Blanks shop's Worker names its visitor in `x-visitor-ip`, so the address limit is per visitor there too.
 - Tests: `npm run test:0094` and `npm run test:0094:worker` in `scripts/rehearse-migration/`.
 
 ## Before the migration is applied

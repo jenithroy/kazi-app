@@ -352,8 +352,18 @@ export function sameSecret(a, b) {
   return diff === 0;
 }
 
-async function ipHashOf(request, env) {
+// A Worker on another Cloudflare zone reaches this one from this one address, whoever its visitor is, so the Blanks shop's
+// Worker names its visitor. Both headers checked here are set by Cloudflare: nobody else can use the shop's name.
+const CLOUDFLARE_WORKER_IP = "2a06:98c0:3600::103";
+const SHOP_ZONE = "blanksbypinkk.com";
+function callerIp(request) {
   const ip = request.headers.get("CF-Connecting-IP") || "";
+  if (ip !== CLOUDFLARE_WORKER_IP || request.headers.get("CF-Worker") !== SHOP_ZONE) return ip;
+  return (request.headers.get("x-visitor-ip") || "").slice(0, 64) || ip;
+}
+
+async function ipHashOf(request, env) {
+  const ip = callerIp(request);
   return ip ? sha256Hex(`${env.WEBSITE_ORDERS_SALT || "kazi-website-orders"}|${ip}`) : null;
 }
 
