@@ -1,0 +1,22 @@
+/* ══════════════════════════════════════════════════════════════════
+   LEADS — Sales > Leads (everything is `.ld-*`)
+
+   Built on the Finance kit like Billing: the pane with a pinned head (finance.css, `.fn-*`), the shared DataTable and EditCard.
+   One pane fills the page.
+══════════════════════════════════════════════════════════════════ */
+
+.kb-grid.kb-grid--leads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "pane"; }
+@media (max-width: 1099px) {
+  .kb.ld-page { min-height: 640px; }
+}
+@media (max-width: 768px) {
+  .kb.ld-page { min-height: 0; }
+  .kb-grid.kb-grid--leads { grid-template-rows: none; grid-auto-rows: auto; }
+}
+
+/* the card */
+.ld-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.ld-links > a { text-decoration: none; }
+.ld-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.ld-label { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.ld-kv dd { min-width: 0; overflow-wrap: anywhere; }

@@ -242,6 +242,11 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .kn-item-l { font: 600 14px/1.25 var(--font); }
 .kn-item-d { font: 400 12px/1.3 var(--font); color: var(--ink-3); }
 
+/* A small heading over a section of a group (Marketing > Outreach), and the count of new leads */
+.kn-sub { display: block; margin-top: 6px; padding: 10px 10px 4px; border-top: 1px solid var(--line); font: 600 11px/1 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.kn-badge { display: inline-grid; place-items: center; flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--mint-deep); color: #fff; font: 700 11px/1 var(--font); font-variant-numeric: tabular-nums; }
+.kn-item > .kn-badge, .kn-d-item > .kn-badge { margin-left: auto; }
+
 /* Fiscal-year links under the Finance list */
 .kn-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 12px 10px 6px; border-top: 1px solid var(--line); }
 .kn-foot-l { font: 500 12px/1 var(--font); color: var(--ink-3); }
@@ -316,6 +321,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .kn-d-item:hover { background: var(--dark-2); color: #fff; }
 .kn-d-item--on,
 .kn-d-item--on:hover { background: var(--dark-3); color: var(--mint); }
+.kn-d-sub { display: block; padding: 10px 12px 4px; font: 600 11px/1 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--dark-on-2); }
 .kn-d-years { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 4px; }
 .kn-d-years-l { font: 500 12px/1 var(--font); color: var(--dark-on-2); }
 .kn-d-years .kn-chip { border-color: rgba(125,211,168,.25); color: var(--dark-on); }

@@ -6,9 +6,7 @@
  * leads. A check reads the subreddits on the team's list (every 30 minutes on the server, or "Check now"), keeps the posts that score as
  * somebody needing a maker, and adds them here. A post in the list is a link: pressing it opens the real post on Reddit, where the team
  * replies. (It used to open a card to write a status, brand, website and notes on, and to find the brand's email; that card went on 2026-11-14.)
- * Addresses are the Contact Finder's page (pages/ContactFinder.jsx): this page only counts the ones saved for a post. Nobody is emailed from here.
- *
- * (It used to hold the email list in a second tab, `?view=emails`; that address still works and forwards to the Contact Finder.)
+ * This page only counts the addresses saved for a post. Nobody is emailed from here.
  *
  * This file is the frame: the header (how the last check went, Settings, Check now), the notices, and the data the posts need (the posts, the
  * addresses saved for them, the settings). The posts view draws its own parts (components/reddit/); every rule and sum is in
@@ -19,7 +17,6 @@
  * archive of Reddit, which has no promise of uptime: the header says when the last check worked.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { sectionCanEdit } from "../utils/permissions";
 import { kathmanduDate } from "../utils/date";
@@ -53,14 +50,7 @@ async function loadAll() {
 const EMPTY = { leads: NONE, emails: NONE, settings: null, emailsLost: false, settingsLost: false };
 const LOOK_AGAIN_MS = 5 * 60 * 1000;
 
-/** The old `?view=emails` address now belongs to the Contact Finder. */
 export default function RedditLeads() {
-  const [params] = useSearchParams();
-  if (params.get("view") === "emails") return <Navigate to="/marketing/contact-finder" replace />;
-  return <RedditLeadsPage />;
-}
-
-function RedditLeadsPage() {
   const { profile } = useAuth();
   const canEdit = sectionCanEdit(profile, "marketing");
 

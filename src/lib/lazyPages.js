@@ -43,7 +43,7 @@ export const Marketing = page(() => import("../pages/Marketing"));
 export const MetaAds = page(() => import("../pages/MetaAds"));
 export const RedditLeads = page(() => import("../pages/RedditLeads"));
 export const Outreach = page(() => import("../pages/Outreach"));
-export const ContactFinderPage = page(() => import("../pages/ContactFinder"));
+export const Leads = page(() => import("../pages/Leads"));
 export const BugReport = page(() => import("../pages/BugReport"));
 export const Changelog = page(() => import("../pages/Changelog"));
 export const ConversationRecord = page(() => import("../pages/ConversationRecord"));
@@ -59,6 +59,7 @@ const BY_PATH = [
   [under("/production"), Production],
   [under("/inventory"), Inventory],
   [under("/digitizer"), Digitizer],
+  [under("/leads"), Leads],
   [under("/sales"), Sales],
   [exact("/finance"), Finance],
   [under("/finance"), FiscalYearTransactions],
@@ -70,8 +71,6 @@ const BY_PATH = [
   [under("/marketing/meta-ads"), MetaAds],
   [under("/marketing/reddit-leads"), RedditLeads],
   [under("/marketing/outreach"), Outreach],
-  [under("/marketing/contact-finder"), ContactFinderPage],
-  [under("/marketing/email-finder"), ContactFinderPage],       // the old address; the route forwards it
   [under("/marketing"), Marketing],
   [under("/messenger"), Messenger],
   [under("/admin"), AdminPanel],

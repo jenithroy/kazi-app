@@ -28,6 +28,7 @@ import { useCurrency } from "../context/CurrencyContext";
 import { countUntagged, filterByRegion } from "../utils/region";
 import { sectionCanEdit, sectionVisible } from "../utils/permissions";
 import { kathmanduDate } from "../utils/date";
+import { isHeld } from "../lib/webOrders";
 import useMedia from "../hooks/useMedia";
 import useShowAll from "../hooks/useShowAll";
 import { BentoGrid, BentoPage } from "../components/bento/Bento";
@@ -47,6 +48,7 @@ import {
 } from "../lib/sales";
 import { filterRows } from "../lib/customers";
 import { mergeCustomerRows } from "../lib/customerWrites";
+import WebOrdersWaiting from "../components/sales/WebOrdersWaiting";
 import "../components/sales/sales.css";
 
 const PHONE_ROWS = 8;     // a phone's page scrolls, so each list shows this many until "Show all" is pressed
@@ -264,6 +266,31 @@ export default function Sales() {
   // steady functions, so the tables' columns are not rebuilt on every keystroke elsewhere
   const openCustomer = useCallback((id, tab) => setPanel({ id, tab }), []);
   const openOrderCard = useCallback((id) => setOrderId(id), []);
+
+  // Orders paid on a website (or made from a lead) come here first. Production does not see one until it is sent on from here.
+  const canSend = sectionCanEdit(profile, "orders");
+  const waiting = useMemo(
+    () => orders.filter((o) => isHeld(o) && o.status !== "Cancelled" && !o.archivedAt)
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))),
+    [orders],
+  );
+  const [sending, setSending] = useState(null);           // the id of the order being sent on
+  const [sendError, setSendError] = useState("");
+  async function send(order) {
+    setSending(order.id);
+    setSendError("");
+    try {
+      const saved = await updateRow("orders", order.id, { releasedAt: new Date().toISOString(), releasedBy: profile?.name || "Unknown" });
+      // a change the database turns away does not raise: the order just comes back as it was
+      if (!saved?.releasedAt) setSendError(`You do not have permission to send ${order.orderId} to production.`);
+      await load();
+    } catch (err) {
+      console.error("Sales: could not send an order to production:", err);
+      setSendError(`${order.orderId} could not be sent to production. ${err?.message || ""}`);
+    } finally {
+      setSending(null);
+    }
+  }
   // from an order to the customer behind it: one card at a time, so the order's closes as the customer's opens
   const orderToCustomer = () => { const id = openOrder?.customer_id; setOrderId(null); if (id) openCustomer(id, "orders"); };
 
@@ -366,6 +393,16 @@ export default function Sales() {
         </div>
       )}
 
+      {sendError && (
+        <div className="sl-banner" role="alert">
+          <Icons.Alert size={16} sw={1.9} aria-hidden="true" />
+          <span>{sendError}</span>
+        </div>
+      )}
+      {ready && waiting.length > 0 && (
+        <WebOrdersWaiting orders={waiting} canSend={canSend} sending={sending} onOpen={openOrderCard} onSend={send} />
+      )}
+
       {status === "error" ? (
         <div className="kb-error" role="alert">
           <p>Sales could not load. Check your connection and try again.</p>
@@ -410,7 +447,9 @@ export default function Sales() {
           canSeeInvoices={seesMoney}
           today={today}
           canOpenCustomer={sectionVisible(profile, "customers") && Boolean(openOrder.customer_id) && customerIds.has(openOrder.customer_id)}
-          canOpenProduction={sectionVisible(profile, "production")}
+          canOpenProduction={sectionVisible(profile, "production") && !isHeld(openOrder)}
+          onSend={canSend && isHeld(openOrder) ? () => send(openOrder) : null}
+          sending={sending === openOrder.id}
           onOpenCustomer={orderToCustomer}
           onClose={() => setOrderId(null)}
         />

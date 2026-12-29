@@ -19,6 +19,7 @@
 // The logo finder here is the real one and uses the real network: an Instagram name (?handle=) reads the real instagram.com page and a website
 // (?site=) the real site. Set LOGO_INSTAGRAM_DIRECT=off in the environment of this process (or pass env to startDevServer) to switch the
 // Instagram reading off, which is what the automatic test does so that it asks nobody.
+import fs from "node:fs";
 import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { freshOrdersDb, MIGRATION_0071 } from "./orders-env.mjs";
@@ -36,7 +37,10 @@ const json = (res, status, body, extra = {}) => {
   res.end(JSON.stringify(body));
 };
 
-export async function startDevServer({ port = 0, quiet = false, env: extraEnv = {} } = {}) {
+const sql = (name) => fs.readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+// leads: true adds migration 0094 (requests become leads). Without it the database is as before 0094, and requests are stored as orders.
+export async function startDevServer({ port = 0, quiet = false, env: extraEnv = {}, leads = false } = {}) {
   const say = (...a) => { if (!quiet) console.log(...a); };
   let db = null;
   const files = new Map();
@@ -49,6 +53,10 @@ export async function startDevServer({ port = 0, quiet = false, env: extraEnv = 
     return serial(async () => {
       db = await freshOrdersDb();
       await db.exec(MIGRATION_0071);
+      if (leads) {
+        await db.exec(sql("0083_order_archive.sql"));
+        await db.exec(sql("0094_leads.sql"));
+      }
       files.clear();
       chaos.rpc = 0;
     });
@@ -82,6 +90,11 @@ export async function startDevServer({ port = 0, quiet = false, env: extraEnv = 
       const rows = await asService(async () => (await db.query(`select id, order_no from orders where web_ref = $1::uuid limit 1`, [key])).rows);
       return json(res, 200, rows);
     }
+    if (method === "GET" && rest === "/rest/v1/leads" && leads) {
+      const key = (url.searchParams.get("key") || "").replace(/^eq\./, "");
+      const rows = await asService(async () => (await db.query(`select id, ref from leads where key = $1::uuid limit 1`, [key])).rows);
+      return json(res, 200, rows);
+    }
     if (method === "POST" && rest.startsWith("/rest/v1/rpc/")) {
       const fn = rest.slice("/rest/v1/rpc/".length);
       const args = bodyBuf.length ? JSON.parse(bodyBuf.toString("utf8")) : {};
@@ -90,6 +103,11 @@ export async function startDevServer({ port = 0, quiet = false, env: extraEnv = 
           if (chaos.rpc > 0) { chaos.rpc -= 1; say("   (chaos: the order function answers", chaos.status, ")"); return json(res, chaos.status, { message: "pretend outage" }); }
           const out = await asService(async () => (await db.query(`select public.ingest_website_order($1::jsonb) as r`, [JSON.stringify(args.p ?? null)])).rows[0].r);
           if (out && out.ok && !out.duplicate) say(`   stored ${out.ref}`);
+          return json(res, 200, out);
+        }
+        if (fn === "ingest_website_lead" && leads) {
+          const out = await asService(async () => (await db.query(`select public.ingest_website_lead($1::jsonb) as r`, [JSON.stringify(args.p ?? null)])).rows[0].r);
+          if (out && out.ok && !out.duplicate) say(`   stored lead ${out.ref}`);
           return json(res, 200, out);
         }
         if (fn === "website_order_limits_ok") {
@@ -123,6 +141,9 @@ export async function startDevServer({ port = 0, quiet = false, env: extraEnv = 
     try {
       const url = new URL(req.url, "http://127.0.0.1");
       if (url.pathname.startsWith("/__supabase/")) return await supabase(req, res, url, url.pathname.slice("/__supabase".length));
+      if (url.pathname === "/__dev/leads" && leads) {
+        return json(res, 200, await asService(async () => (await db.query(`select ref, site, source, name, email, company, summary, quantity, message, web from fs_leads order by ref`)).rows));
+      }
       if (url.pathname === "/__dev/orders" && req.method === "GET") {
         const out = await serial(async () => ({
           web: (await db.query(`select * from fs_orders where source = 'website' order by "createdAt"`)).rows,

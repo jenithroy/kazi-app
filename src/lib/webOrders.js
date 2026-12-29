@@ -6,36 +6,15 @@
  * no side, and the details the website sent in `web` (migration 0071; the contract is docs/dashboard-link.md in the website's repo). The
  * team's own orders have `source = 'dashboard'`, or no `source` at all before the migration is applied: that reads the same.
  *
- * Only the Production page keeps the two apart (website orders are hidden there by default; the Filters panel's "Where from" choice):
- * `source` below is that choice,
- *   "team"     only the orders the team entered (the default: the page is exactly what it was before the website sent anything)
- *   "website"  only the orders customers placed on the website
- *   "all"      both
+ * A website order waits on the Sales page until Sales sends it to production (`releasedAt`, migration 0094: `isHeld` below); Production
+ * leaves it out until then. A request that is not an order yet is a lead, not an order (Sales > Leads).
  *
  * Everything in `order.web` was typed by a stranger on the internet. It is shown as text, and an address, a link, a phone number or a
  * file path is only ever used after the checks below say it is what it claims to be.
  */
 
-export const SOURCES = ["team", "website", "all"];
-
 /** An order a customer placed on the website. */
 export const isWebsiteOrder = (order) => order?.source === "website";
-
-/** Is this order in the chosen "Where from" scope? */
-export function inSource(order, source) {
-  if (source === "all") return true;
-  return source === "website" ? isWebsiteOrder(order) : !isWebsiteOrder(order);
-}
-
-/** The orders in the chosen scope (the same array when it is "all"). */
-export const bySource = (orders, source) => (source === "all" ? orders : orders.filter((o) => inSource(o, source)));
-
-/** How many orders each choice would show: { team, website, all }. */
-export function sourceCounts(orders) {
-  let website = 0;
-  for (const o of orders) if (isWebsiteOrder(o)) website += 1;
-  return { team: orders.length - website, website, all: orders.length };
-}
 
 /**
  * New: nobody has opened it yet. `webSeenAt` is the shared answer (set in the database the first time somebody who can edit opens it);
@@ -133,6 +112,12 @@ const when = (v) => {
  * What the order card shows about a website order: `order.web` made safe to draw, with the links already checked.
  * Nothing in it can be anything but text, a number, a checked address or a checked file.
  */
+/**
+ * A website order that Sales has not sent to production yet (migration 0094). Only an order that says so: before 0094 the
+ * column is not there at all (undefined), and then nothing is held back.
+ */
+export const isHeld = (order) => order?.source === "website" && order.releasedAt === null;
+
 export function webInfo(order) {
   const w = order?.web && typeof order.web === "object" && !Array.isArray(order.web) ? order.web : {};
   const contact = w.contact && typeof w.contact === "object" ? w.contact : {};

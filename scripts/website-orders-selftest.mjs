@@ -274,8 +274,9 @@ group("D. POST /api/website-orders");
   const body = await J(res);
   ok("a good order is stored: 200 with the number and the id", res.status === 200 && body.ok === true && body.ref === "WEB-001" && /^0{8}/.test(body.id) && body.duplicate === false, JSON.stringify(body));
   const order_of_work = s.calls.map((c) => `${c.method} ${c.url.slice(URL_DB.length).split("?")[0]}`);
-  ok("the order of work is: look for the key, ask the limits, store the three files, then the order",
-    order_of_work[0] === "GET /rest/v1/orders" && order_of_work[1] === "POST /rest/v1/rpc/website_order_limits_ok" && order_of_work.slice(2, 5).every((c) => c.startsWith("POST /storage/v1/object/website-orders/")) && order_of_work[5] === "POST /rest/v1/rpc/ingest_website_order" && order_of_work.length === 6, order_of_work.join(" | "));
+  // (this pretend database has no 0094: the lead function is missing, so the request is stored as an order)
+  ok("the order of work is: look for the key, ask the limits, store the three files, then the lead, then (no leads yet) the order",
+    order_of_work[0] === "GET /rest/v1/orders" && order_of_work[1] === "GET /rest/v1/leads" && order_of_work[2] === "POST /rest/v1/rpc/website_order_limits_ok" && order_of_work.slice(3, 6).every((c) => c.startsWith("POST /storage/v1/object/website-orders/")) && order_of_work[6] === "POST /rest/v1/rpc/ingest_website_lead" && order_of_work[7] === "POST /rest/v1/rpc/ingest_website_order" && order_of_work.length === 8, order_of_work.join(" | "));
   ok("the three files are in the bucket under the key, with the type their bytes have", [...s.files.keys()].sort().join() === [`${order.key}/design.dst`, `${order.key}/logo.png`, `${order.key}/preview.webp`].sort().join()
     && s.files.get(`${order.key}/logo.png`).type === "image/png" && s.files.get(`${order.key}/design.dst`).type === "application/octet-stream" && s.files.get(`${order.key}/preview.webp`).type === "image/webp");
   ok("a stored file is exactly the bytes sent", Buffer.compare(Buffer.from(s.files.get(`${order.key}/logo.png`).bytes), Buffer.from(png())) === 0);

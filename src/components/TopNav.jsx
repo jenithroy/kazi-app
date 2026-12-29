@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -9,6 +9,7 @@ import ProfileModal from "./ProfileModal";
 import { landingPath } from "./RequireSection";
 import { Avatar, Icons, cn, hueFromName } from "./ui";
 import { useReveal } from "../hooks/useReveal";
+import useNewLeads from "../hooks/useNewLeads";
 
 /**
  * The app's top bar: logo in the middle, the menu groups either side of it, the
@@ -48,7 +49,14 @@ function useWide() {
   return wide;
 }
 
-function ItemLink({ item, active, onNavigate }) {
+function Badge({ n }) {
+  return n > 0 ? <span className="kn-badge" aria-label={`${n} new`}>{n > 99 ? "99+" : n}</span> : null;
+}
+
+/** The small heading over the entries of one section of a group, before the first of them. */
+const heading = (items, i) => (items[i].section && items[i].section !== items[i - 1]?.section ? items[i].section : null);
+
+function ItemLink({ item, active, onNavigate, count }) {
   return (
     <Link
       to={item.to}
@@ -61,6 +69,7 @@ function ItemLink({ item, active, onNavigate }) {
         <span className="kn-item-l">{item.label}</span>
         {item.desc && <span className="kn-item-d">{item.desc}</span>}
       </span>
+      <Badge n={count} />
     </Link>
   );
 }
@@ -90,6 +99,9 @@ export default function TopNav({ showMenuButton = true }) {
 
   const groups = useMemo(() => buildNav(profile), [profile]);
   const active = useMemo(() => pickActive(groups, { pathname, search }), [groups, pathname, search]);
+  const newLeads = useNewLeads(groups.some((g) => g.items.some((i) => i.badge === "leads")));
+  const countOf = (item) => (item.badge === "leads" ? newLeads : 0);
+  const groupCount = (group) => group.items.reduce((n, i) => n + countOf(i), 0);
   const home = landingPath(profile) || "/dashboard";
   const wide = useWide();
 
@@ -98,8 +110,9 @@ export default function TopNav({ showMenuButton = true }) {
   const { open: openChat, warm: warmChat } = useChat();
   const chat = profile && CHAT.can(profile) && openChat ? CHAT : null;
 
-  // Half either side of the logo, however many groups this person has.
-  const mid = Math.ceil(groups.length / 2);
+  // Half either side of the logo, however many groups this person has. An odd one goes on the right: the left side also holds the
+  // profile and the currency, and seven groups with four of them there run off the edge of a laptop's screen.
+  const mid = groups.length === 1 ? 1 : Math.floor(groups.length / 2);
   const leftGroups = groups.slice(0, mid);
   const rightGroups = groups.slice(mid);
 
@@ -352,12 +365,16 @@ export default function TopNav({ showMenuButton = true }) {
           onKeyDown={(e) => onTriggerKey(e, group.id)}
         >
           {group.label}
+          <Badge n={groupCount(group)} />
           <Icons.ChevronDown size={14} sw={2} className="kn-chev" />
         </button>
         {isOpen && (
           <div className="kn-panel" id={`kn-menu-${group.id}`} ref={panelRef} onKeyDown={(e) => onPanelKey(e, group.id)}>
-            {group.items.map((item) => (
-              <ItemLink key={item.id} item={item} active={active.itemId === item.id} onNavigate={close} />
+            {group.items.map((item, i) => (
+              <Fragment key={item.id}>
+                {heading(group.items, i) && <span className="kn-sub">{heading(group.items, i)}</span>}
+                <ItemLink item={item} active={active.itemId === item.id} onNavigate={close} count={countOf(item)} />
+              </Fragment>
             ))}
             {group.years && (
               <div className="kn-foot">
@@ -478,21 +495,25 @@ export default function TopNav({ showMenuButton = true }) {
                       onClick={() => setAcc(isOpen ? null : group.id)}
                     >
                       <span>{group.label}</span>
+                      <Badge n={groupCount(group)} />
                       <Icons.ChevronDown size={16} sw={2} className="kn-chev" />
                     </button>
                     <div className="kn-acc-body" id={`kn-acc-${group.id}`}>
                       <div className="kn-acc-in">
-                        {group.items.map((item) => (
-                          <Link
-                            key={item.id}
-                            to={item.to}
-                            className={cn("kn-d-item", active.itemId === item.id && "kn-d-item--on")}
-                            aria-current={active.itemId === item.id ? "page" : undefined}
-                            onClick={closeDrawer}
-                          >
-                            <item.Icon size={18} sw={1.7} />
-                            <span>{item.label}</span>
-                          </Link>
+                        {group.items.map((item, i) => (
+                          <Fragment key={item.id}>
+                            {heading(group.items, i) && <span className="kn-d-sub">{heading(group.items, i)}</span>}
+                            <Link
+                              to={item.to}
+                              className={cn("kn-d-item", active.itemId === item.id && "kn-d-item--on")}
+                              aria-current={active.itemId === item.id ? "page" : undefined}
+                              onClick={closeDrawer}
+                            >
+                              <item.Icon size={18} sw={1.7} />
+                              <span>{item.label}</span>
+                              <Badge n={countOf(item)} />
+                            </Link>
+                          </Fragment>
                         ))}
                         {group.years && (
                           <div className="kn-d-years">

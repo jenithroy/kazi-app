@@ -56,6 +56,7 @@ const COLLECTIONS = {
   order_piece_log:    { view: 'fs_order_piece_log',    table: 'order_piece_log' },
   order_piece_work:   { view: 'fs_order_piece_work',   table: 'order_piece_work' },
   orders:             { view: 'fs_orders',             table: 'orders' },
+  leads:              { view: 'fs_leads',              table: 'leads' },
   patterns:           { view: 'fs_patterns',           table: 'patterns' },
   payments:           { view: 'fs_payments',           table: 'payments' },
   // Read directly — these are the permission matrix itself, not Firestore

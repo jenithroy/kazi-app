@@ -365,21 +365,6 @@
 
 /* ── Orders from the website ──────────────────────────────────── */
 
-/* The button right beside the Filters button: how many orders from the website nobody has opened yet. It is only there while the list holds
-   the team's own orders alone (they are hidden by default), and a press shows them. */
-.pr-webnew {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px 0 9px; border-radius: 999px;
-  border: 1px solid var(--kb-accent); background: var(--kb-chip); color: var(--kb-accent);
-  font: 600 12px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s;
-}
-.pr-webnew > svg { flex: none; }
-.pr-webnew-n { font-variant-numeric: tabular-nums; }
-.pr-webnew:hover { background: var(--kb-well); color: var(--kb-ink); }
-.pr-webnew:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 2px; box-shadow: none; border-radius: 999px; }
-:root[data-theme="dark"] .pr-webnew { color: color-mix(in srgb, var(--kb-accent) 72%, #fff); }
-:root[data-theme="dark"] .pr-webnew:hover { color: var(--kb-ink); }
-@container kb (max-width: 299px) { .pr-webnew-t { display: none; } }       /* a 320px phone: the globe and the number */
-
 /* The mark of an order from the website (WebMark.jsx): a globe where a person's picture would be. The round one stands in for the picture of
    somebody nobody has assigned yet; the small one sits on the corner of the picture of somebody who has; the chip is beside the customer's
    name, and only where the "who" cell is hidden (a narrow list, a phone), so the origin is never out of sight. */
@@ -429,12 +414,11 @@
   .pr-search input { height: 32px; font-size: 16px; }
   .pr-bar .fn-find .pr-search { flex: 1 1 0; min-width: 0; }        /* the search and the Filters button take the bar's first row: the search grows */
   .pr-bar .fn-filterbtn { height: 32px; }
-  .pr-webnew { height: 32px; }
   .pr-sw-btn { height: 28px; }
   .pr-next { height: 34px; padding: 0 14px; }
   .pr-row { min-height: 60px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pr-cell, .pr-pill, .pr-sw-btn, .pr-nav, .pr-row, .pr-next, .pr-day-c, .pr-day-row, .pr-att-row, .pr-webnew { transition: none; }
+  .pr-cell, .pr-pill, .pr-sw-btn, .pr-nav, .pr-row, .pr-next, .pr-day-c, .pr-day-row, .pr-att-row { transition: none; }
 }

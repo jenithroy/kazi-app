@@ -64,6 +64,22 @@
 }
 .sl-banner > svg { flex: none; color: var(--kb-warn); }
 
+/* ── Website orders waiting to be sent to production (WebOrdersWaiting.jsx) ── */
+
+.sl-web {
+  flex: none; display: grid; gap: 6px; padding: 10px 14px; border-radius: 12px;
+  background: var(--kb-chip); border: 1px solid color-mix(in srgb, var(--kb-accent) 30%, transparent); color: var(--kb-ink);
+}
+.sl-web h2 { margin: 0; font: 600 13px/1.3 var(--font); }
+.sl-web ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 108px; overflow-y: auto; }
+.sl-web li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sl-web-open {
+  flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; color: inherit; font: 400 13px/1.4 var(--font); text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+.sl-web-open:hover { text-decoration: underline; text-underline-offset: 2px; }
+.sl-web .kb-btn { flex: none; height: 28px; }
+
 /* ── Money tiles ──────────────────────────────────────────────── */
 
 /* what sits under a money tile's figure: the last months as bars, or one thick bar */

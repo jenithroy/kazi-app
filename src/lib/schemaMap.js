@@ -1052,6 +1052,8 @@ export const SCHEMA_MAP = {
       "webSeenAt": "web_seen_at",
       "webSeenBy": "web_seen_by",
       "web": "web_data",
+      "releasedAt": "released_at",
+      "releasedBy": "released_by",
       "archivedAt": "archived_at"
     },
     "derived": [
@@ -2309,6 +2311,50 @@ export const SCHEMA_MAP = {
       "subreddits",
       "updated_at",
       "weak"
+    ]
+  },
+  "leads": {
+    "view": "fs_leads",
+    "table": "leads",
+    "fields": {
+      "id": "id",
+      "ref": "ref",
+      "key": "key",
+      "site": "site",
+      "source": "source",
+      "name": "name",
+      "email": "email",
+      "phone": "phone",
+      "company": "company",
+      "summary": "summary",
+      "quantity": "quantity",
+      "message": "message",
+      "web": "web_data",
+      "status": "status",
+      "notes": "notes",
+      "orderId": "order_id",
+      "createdAt": "created_at"
+    },
+    "derived": [],
+    "columns": [
+      "company",
+      "created_at",
+      "email",
+      "id",
+      "ip_hash",
+      "key",
+      "message",
+      "name",
+      "notes",
+      "order_id",
+      "phone",
+      "quantity",
+      "ref",
+      "site",
+      "source",
+      "status",
+      "summary",
+      "web_data"
     ]
   },
   "meta_leads": {

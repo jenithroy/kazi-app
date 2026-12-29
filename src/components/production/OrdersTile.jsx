@@ -1,11 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Icons, cn } from "../ui";
 import { EmptyNote, Tile } from "../bento/Bento";
 import { Archive, Undo } from "../bento/icons";
 import { FindBar } from "../filters/FilterMenu";
 import OrderRow from "./OrderRow";
 import CalendarView from "./CalendarView";
-import { WebGlobe } from "./WebMark";
 
 /**
  * The orders themselves: a list, or the same orders by delivery date on a calendar. What it shows
@@ -33,41 +32,18 @@ function onListKey(e) {
  * than the strip's choice. Off the working list (`view` "closed" or "archived") a second switch picks between the finished orders still
  * listed and the ones put away, and "Archive all" puts away every finished order the list is showing (so the filters choose what goes).
  *
- * Website orders (lib/webOrders.js): `source` is the "Where from" choice. `webNew` is how many website orders nobody has opened yet; while the
- * list shows only the team's own, a button for them sits right beside the Filters button and `onWebNew` shows them. `isNewWeb(order)` says
- * which rows carry the "New" tag. `listFocus` changes when the button is pressed: the cursor then goes to the first new order (or the list).
+ * Website orders (lib/webOrders.js) show here once Sales has sent them on. `isNewWeb(order)` says which rows carry the "New" tag.
  */
 export default function OrdersTile({
   rows, base, title, view, mode, query, filters, filtered, untagged, today, canEdit, canArchive, busyIds, hasOrders, loading, notice,
-  source = "team", webNew = 0, isNewWeb, listFocus = 0,
-  onQuery, onMode, onView, onOpen, onAdvance, onClearAll, onNoDate, onWebNew, onArchiveAll,
+  isNewWeb,
+  onQuery, onMode, onView, onOpen, onAdvance, onClearAll, onNoDate, onArchiveAll,
 }) {
   const empty = rows.length === 0;
   const closedSide = view === "closed" || view === "archived";
   const listRef = useRef(null);
 
   // The button for the new website orders was pressed: the list now shows them, so the cursor goes to the first one (the button is gone).
-  useEffect(() => {
-    if (!listFocus) return;
-    const list = listRef.current;
-    const target = list?.querySelector(".pr-row.is-new .pr-hit") || list?.querySelector(".pr-hit") || list;
-    target?.focus();
-  }, [listFocus]);
-
-  const webButton = webNew > 0 && source === "team" ? (
-    <button
-      type="button"
-      className="pr-webnew"
-      onClick={onWebNew}
-      aria-label={`${webNew} new ${webNew === 1 ? "order" : "orders"} from the website`}
-      title="Show the new orders from the website"
-    >
-      <WebGlobe size={13} />
-      <span className="pr-webnew-n">{webNew}</span>{" "}
-      <span className="pr-webnew-t">new</span>
-    </button>
-  ) : null;
-
   return (
     <Tile
       area="orders"
@@ -82,7 +58,6 @@ export default function OrdersTile({
         <FindBar
           filters={filters}
           scope={{ region: { untagged } }}
-          after={webButton}
           search={(
             <label className="pr-search">
               <Icons.Search size={14} sw={1.9} aria-hidden="true" />
@@ -140,9 +115,7 @@ export default function OrdersTile({
           {empty ? (
             <EmptyNote icon={<Icons.Production size={22} sw={1.5} />}>
               {!hasOrders
-                ? source === "website"
-                  ? <>No website orders yet. They show here when a customer orders on the website.</>
-                  : <>No orders yet.{canEdit ? " Press New order to add the first one." : ""}</>
+                ? <>No orders yet.{canEdit ? " Press New order to add the first one." : ""}</>
                 : filtered || filters.count > 0
                   ? <>Nothing matches. <button type="button" className="pr-link" onClick={onClearAll}>Clear the filters</button></>
                   : view === "archived" ? "Nothing has been put away yet. Open a finished order and press Archive, or Archive all from the Finished list."

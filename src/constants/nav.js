@@ -9,10 +9,14 @@ import { listFiscalYears, fiscalYearToSlug } from "../utils/fiscalYear";
 /**
  * The top menu, as data.
  *
- * Six groups, each a dropdown. A group lists the pages that belong together,
+ * Seven groups, each a dropdown. A group lists the pages that belong together,
  * including the ones that used to be reachable only by a button inside another
  * page — Purchases (a card on Finance) and Payroll (a tab on Employees) now sit
  * in the Finance menu where somebody looking for them would look.
+ *
+ * An entry with a `section` sits under that small heading inside its group
+ * (Marketing > Outreach > Email, Reddit). An entry with a `badge` shows that
+ * count, and so does its group's button.
  *
  * Who sees what is not decided here. `can` asks the same permission helpers the
  * routes in App.jsx use, so a menu entry appears exactly when its page opens.
@@ -51,10 +55,18 @@ export const NAV_GROUPS = [
     ],
   },
   {
+    id: "selling",
+    label: "Sales",
+    items: [
+      { id: "leads",     to: "/leads",     label: "Leads",     Icon: Icons.Users,   desc: "People waiting for a reply or a quote", can: section("sales"), badge: "leads" },
+      { id: "sales",     to: "/sales",     label: "Sales",     Icon: Icons.Sales,   desc: "Orders, customers and what is owed", can: section("sales") },
+      { id: "billing",   to: "/billing",   label: "Billing",   Icon: Icons.Billing, desc: "Invoices, challans, quotations",   can: section("billing") },
+    ],
+  },
+  {
     id: "finance",
     label: "Finance",
     items: [
-      { id: "sales",     to: "/sales",     label: "Sales",     Icon: Icons.Sales,   desc: "Orders, customers and what is owed", can: section("sales") },
       { id: "finance",   to: "/finance",   label: "Finance",   Icon: Icons.Finance, desc: "Expenses, ledger, P&L and bank",   can: section("finance") },
       { id: "purchases", to: "/purchases", label: "Purchases", Icon: Icons.Cart,    desc: "Saved supplier purchases",         can: section("purchases") },
       {
@@ -62,7 +74,6 @@ export const NAV_GROUPS = [
         // The Payroll tab is its own finance permission on top of the Employees page.
         can: (profile) => sectionVisible(profile, "employees") && financeTabAllowed(profile, "payroll"),
       },
-      { id: "billing",   to: "/billing",   label: "Billing",   Icon: Icons.Billing, desc: "Invoices, challans, quotations",   can: section("billing") },
       { id: "budget",    to: "/content",   label: "Budget",    Icon: Icons.Budget,  desc: "Requests for director sign-off",   can: section("budget") },
     ],
     // Finance pages by Nepali fiscal year; shown as small links under the list.
@@ -86,14 +97,13 @@ export const NAV_GROUPS = [
         // Meta Ads is its own permission on top of the Marketing section (migration 0049).
         can: (profile) => sectionVisible(profile, "marketing") && marketingTabAllowed(profile, "meta_ads"),
       },
-      // No permission of their own: whoever has the Marketing section has them (the posts, the email list and the settings all follow Marketing's view and edit).
-      { id: "reddit-leads", to: "/marketing/reddit-leads", label: "Reddit Leads", Icon: Icons.Search, desc: "Posts from people needing a maker", can: section("marketing") },
       {
-        id: "outreach", to: "/marketing/outreach", label: "Outreach", Icon: Icons.Message, desc: "Personal emails to brands, from your own mailbox",
+        id: "outreach", to: "/marketing/outreach", label: "Email", section: "Outreach", Icon: Icons.Message, desc: "Personal emails to brands, from your own mailbox",
         // Outreach is its own permission on top of the Marketing section (migration 0084).
         can: (profile) => sectionVisible(profile, "marketing") && marketingTabAllowed(profile, "outreach"),
       },
-      { id: "contact-finder", to: "/marketing/contact-finder", label: "Contact Finder", Icon: Icons.Send, desc: "Business emails and social links, found by themselves", can: section("marketing") },
+      // No permission of its own: whoever has the Marketing section has it (it follows Marketing's view and edit).
+      { id: "reddit-leads", to: "/marketing/reddit-leads", label: "Reddit", section: "Outreach", Icon: Icons.Search, desc: "Posts from people needing a maker", can: section("marketing") },
     ],
   },
   {

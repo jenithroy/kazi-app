@@ -3,7 +3,7 @@ import Login from "./pages/Login";
 // Every other page is fetched when it is first needed (and ahead of time, quietly): see lib/lazyPages.js.
 import {
   Dashboard, Attendance, Production, Inventory, Digitizer, Finance, FiscalYearTransactions, Purchases, Tasks, Budget, Billing,
-  Employees, AdminPanel, Usage, ConversationRecord, Roles, Leaderboard, Customers, Messenger, Sales, Marketing, MetaAds, RedditLeads, Outreach, ContactFinderPage, BugReport, Changelog,
+  Employees, AdminPanel, Usage, ConversationRecord, Roles, Leaderboard, Customers, Messenger, Sales, Marketing, MetaAds, RedditLeads, Outreach, Leads, BugReport, Changelog,
 } from "./lib/lazyPages";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RequireSection from "./components/RequireSection";
@@ -59,6 +59,7 @@ function App() {
         <Route path="/materials"   element={<Navigate to="/inventory" replace />} />
         {/* The Digitizer keeps nothing in the database; it follows the pages it serves. */}
         <Route path="/digitizer"   element={<RequireSection anyOf={["production", "inventory", "library"]}><Digitizer /></RequireSection>} />
+        <Route path="/leads"       element={<RequireSection section="sales"><Leads /></RequireSection>} />
         <Route path="/sales"       element={<RequireSection section="sales"><Sales /></RequireSection>} />
         <Route path="/finance"     element={<RequireSection section="finance"><Finance /></RequireSection>} />
         <Route path="/finance/:fy" element={<RequireSection section="finance"><FiscalYearTransactions /></RequireSection>} />
@@ -73,8 +74,9 @@ function App() {
         <Route path="/marketing/reddit-leads" element={<RequireSection section="marketing"><RedditLeads /></RequireSection>} />
         {/* Outreach is its own tab on top of Marketing (migration 0084); the page sends anyone without it back to /marketing. Its sub-pages are the page's own routes. */}
         <Route path="/marketing/outreach/*" element={<RequireSection section="marketing"><Outreach /></RequireSection>} />
-        <Route path="/marketing/contact-finder" element={<RequireSection section="marketing"><ContactFinderPage /></RequireSection>} />
-        <Route path="/marketing/email-finder" element={<Navigate to="/marketing/contact-finder" replace />} />
+        {/* The Contact Finder was removed; its old addresses go to Outreach. Its server routes and what it saved are still there. */}
+        <Route path="/marketing/contact-finder" element={<Navigate to="/marketing/outreach" replace />} />
+        <Route path="/marketing/email-finder" element={<Navigate to="/marketing/outreach" replace />} />
         <Route path="/messenger"   element={<RequireSection section="messenger"><Messenger /></RequireSection>} />
         <Route path="/admin"       element={<RequireSection section="admin"><SysPage><AdminPanel /></SysPage></RequireSection>} />
         <Route path="/usage"       element={<RequireSection section="usage_analytics"><SysPage><Usage /></SysPage></RequireSection>} />

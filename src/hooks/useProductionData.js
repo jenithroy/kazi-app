@@ -11,9 +11,9 @@
  * month in the batch log, so a month with no batches has no rate.
  *
  * Website orders (migration 0071) are ordinary rows of `orders`: `fs_orders` returns them with every other order (`source: "website"`,
- * lib/webOrders.js), so this hook reads them with the rest and the page decides what to show (its "Where from" choice hides them by
- * default). The orders table is also watched: when anything changes an order, the orders are read again half a second later, so a new
- * website order shows its button without waiting for the minute.
+ * lib/webOrders.js), so this hook reads them with the rest and the page decides what to show (it leaves out the ones Sales has not sent
+ * on yet). The orders table is also watched: when anything changes an order, the orders are read again half a second later, so an
+ * order Sales sends on shows without waiting for the minute.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchAll, subscribe } from "../lib/db";

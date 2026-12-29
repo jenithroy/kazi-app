@@ -26,12 +26,11 @@ export const DONE = "__done";
 export const ARCHIVED = "__archived";
 
 /**
- * The filters, as the engine's definitions (components/filters/useFilters.js). `orders` are the ones on this side of the business, in the
- * "Where from" scope; `sources` is how many each "Where from" choice would show ({ team, website, all }).
+ * The filters, as the engine's definitions (components/filters/useFilters.js). `orders` are the ones on this side of the business.
  */
 export function orderFilters({
   orders, invoices, today, monthKey, canDeductStock, stockPending, counts,
-  view, stage, onStage, monthOnly, onMonthOnly, source = "team", onSource, sources = { team: 0, website: 0, all: 0 },
+  view, stage, onStage, monthOnly, onMonthOnly,
 }) {
   const customers = foldNames(orders, (o) => o.customerName);
   const styles = foldNames(orders, (o) => o.styleName);
@@ -46,15 +45,6 @@ export function orderFilters({
   const tone = { overdue: "bad", hold: "warn", stock: "warn" };
 
   return [
-    ...(sources.website > 0 || source !== "team" ? [{
-      id: "source", label: "Where from", kind: "chips",
-      controlled: { value: source, set: onSource },
-      options: [
-        { value: "team", label: "Entered here", count: sources.team },
-        { value: "website", label: "Website", count: sources.website },
-        { value: "all", label: "Everything", count: sources.all },
-      ],
-    }] : []),
     {
       // what the two tiles beside the list set ("Due this week", "See in list"): one at a time, as they always were. An order that is
       // finished is never late, on hold or waiting on stock, so only the open ones pass.

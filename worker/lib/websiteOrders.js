@@ -3,6 +3,7 @@
  * repository and WEBSITE_ORDERS.md here; the database half is migration 0071 (ingest_website_order, website_order_limits_ok).
  *
  *   POST /api/website-orders          an order (JSON: the quote forms and "Create by design"); resends with the same key are harmless
+ *   POST /api/website-orders/lead     an e-mail address from a popup, the merch form or the quiz
  *   GET  /api/website-orders/logo     ?handle=acme or ?site=acme.com : finds a brand's logo (worker/lib/logoFinder.js)
  *   GET  /api/website-orders/health   the Worker, its key, the database function and the bucket, in one answer
  *
@@ -214,6 +215,7 @@ export function normalizeOrder(body) {
     value: {
       key, kind, contact, items, quantity, brand, deadline, design, files,
       service: clean(body.service, 60) || null,
+      paid: body.paid === true,
       message: clean(body.message, 4000, true),
       page: (() => { const p = clean(isObject(body.source) ? body.source.page : "", 100); return p.startsWith("/") ? p : ""; })(),
     },
@@ -280,6 +282,61 @@ export function toDashboard(v, { now = new Date(), ipHash = null, replay = false
   };
 }
 
+/* ── Leads: what is not paid for yet ──────────────────────────
+ *
+ * Only an order paid on a website is an order straight away. A request (quote, design, pricing, embroidery) or an e-mail address
+ * (popup, merch, quiz) is a lead until the team wins it: Sales > Leads, migration 0094.
+ */
+
+const LEAD_MAX_BODY = 32_768;
+const LEAD_SOURCES = ["popup", "merch", "quiz"];
+const BLANKS_PAGE = "/blanks-by-pinkk";
+
+export const isPaidOrder = (v) => v.paid === true || /already paid/i.test(v.service || "");
+const siteOf = (page) => (page.startsWith(BLANKS_PAGE) ? "blanks" : "kazi");
+
+/** The same facts as `toDashboard`, for the leads table. */
+export function toLead(v, args) {
+  const site = siteOf(v.page);
+  const source = v.kind === "design" ? "design"
+    : site === "blanks" && v.page.includes("embroidery") ? "embroidery"
+    : v.page.startsWith("/pricing") ? "pricing"
+    : v.page.startsWith("/merch") ? "merch"
+    : "quote";
+  return {
+    key: v.key, site, source,
+    name: v.contact.name, email: v.contact.email, phone: v.contact.phone,
+    // the Blanks shop puts its own name in "company": that is the site, not the sender's firm
+    company: site === "blanks" && v.contact.company === "Blanks By Pinkk" ? "" : v.contact.company,
+    summary: args.style_name, quantity: args.quantity, message: v.message,
+    ip_hash: args.ip_hash, replay: args.replay, web: args.web,
+  };
+}
+
+/** An e-mail address, and little else, from a popup, the merch form or the merch quiz. */
+export function normalizeLead(body) {
+  if (!isObject(body)) return invalid("", "The request is not a JSON object.");
+  if (typeof body.key !== "string" || !UUID.test(body.key)) return invalid("key", "The request has no valid key.");
+  if (!LEAD_SOURCES.includes(body.source)) return invalid("source", "That source is not known.");
+  if (body.hp !== undefined && body.hp !== null && body.hp !== "") return invalid("hp", "Could not send.");
+  const c = isObject(body.contact) ? body.contact : {};
+  const email = clean(c.email, 254);
+  if (!EMAIL.test(email)) return invalid("contact.email", "Enter a valid e-mail address.");
+  const page = clean(body.page, 100);
+  const quantity = Number(body.quantity);
+  return {
+    ok: true,
+    value: {
+      key: body.key.toLowerCase(), source: body.source,
+      contact: { name: clean(c.name, 120), email, phone: clean(c.phone, 40), company: clean(c.company, 160) },
+      summary: clean(body.summary, 200),
+      quantity: Number.isInteger(quantity) && quantity >= 1 && quantity <= 1_000_000 ? quantity : null,
+      message: clean(body.message, 4000, true),
+      page: page.startsWith("/") ? page : "",
+    },
+  };
+}
+
 /* ── Small tools ──────────────────────────────────────────────── */
 
 async function sha256Hex(text) {
@@ -334,22 +391,41 @@ async function readText(request, max) {
   return new TextDecoder("utf-8").decode(all);
 }
 
+/** The JSON a browser or a shop's server sent, or the reply that refuses it. */
+async function readJson(request, allowed, max) {
+  const refuse = (status, body) => ({ refused: reply(allowed, status, body) });
+  // JSON only: a browser cannot send application/json across sites without asking first (the preflight), which is one more door shut
+  if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+    return refuse(415, { ok: false, error: "unsupported_media_type", message: "Send the order as application/json." });
+  }
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > max) return refuse(413, { ok: false, error: "too_large" });
+  let text;
+  try { text = await readText(request, max); } catch { return refuse(400, { ok: false, error: "invalid", message: "The order could not be read." }); }
+  if (text === null) return refuse(413, { ok: false, error: "too_large" });
+  try { return { body: JSON.parse(text) }; } catch { return refuse(400, { ok: false, error: "invalid", message: "The order is not valid JSON." }); }
+}
+
+/** The website's answer to what an intake function in the database returned. */
+function answer(r, allowed, missing) {
+  if (r.ok && isObject(r.body) && r.body.ok === true) return reply(allowed, 200, { ok: true, ref: r.body.ref, id: r.body.id, duplicate: r.body.duplicate === true });
+  if (r.status === 429) return reply(allowed, 429, { ok: false, error: "rate_limited", retryAfter: 600 }, { "Retry-After": "600" });
+  if (r.status === 400 && isObject(r.body) && r.body.code === "PT400") {
+    console.error("[website-orders] the database refused an order the Worker accepted:", r.body.message);
+    return reply(allowed, 400, { ok: false, error: "invalid", message: "The order could not be accepted." });
+  }
+  if (r.status === 404) console.error(`[website-orders] ${missing}`);
+  else console.error("[website-orders] the database answered", r.status, JSON.stringify(r.body).slice(0, 300));
+  return unavailable(allowed);
+}
+
 async function postOrder(request, env, allowed) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) {
     console.error("[website-orders] SUPABASE_URL or SUPABASE_SERVICE_KEY is not set on this Worker");
     return unavailable(allowed);
   }
-  // JSON only: a browser cannot send application/json across sites without asking first (the preflight), which is one more door shut
-  if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
-    return reply(allowed, 415, { ok: false, error: "unsupported_media_type", message: "Send the order as application/json." });
-  }
-  const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BODY) return reply(allowed, 413, { ok: false, error: "too_large" });
-  let text;
-  try { text = await readText(request, MAX_BODY); } catch { return reply(allowed, 400, { ok: false, error: "invalid", message: "The order could not be read." }); }
-  if (text === null) return reply(allowed, 413, { ok: false, error: "too_large" });
-  let body;
-  try { body = JSON.parse(text); } catch { return reply(allowed, 400, { ok: false, error: "invalid", message: "The order is not valid JSON." }); }
+  const { body, refused } = await readJson(request, allowed, MAX_BODY);
+  if (refused) return refused;
 
   const checked = normalizeOrder(body);
   if (!checked.ok) return reply(allowed, checked.status, checked.body);
@@ -364,6 +440,13 @@ async function postOrder(request, env, allowed) {
     if (rows?.length) return reply(allowed, 200, { ok: true, ref: rows[0].order_no, id: rows[0].id, duplicate: true });
   } catch (err) {
     console.error("[website-orders] looking for the key failed:", err?.message || err);       // the next steps will say if the database is really down
+  }
+
+  try {
+    const rows = await select(env, "leads", { key: `eq.${v.key}`, select: "id,ref", limit: 1 });
+    if (rows?.length) return reply(allowed, 200, { ok: true, ref: rows[0].ref, id: rows[0].id, duplicate: true });
+  } catch (err) {
+    console.error("[website-orders] looking for the lead failed:", err?.message || err);       // no leads table yet: 0094 not applied
   }
 
   // 2. the limits, asked before any file is stored (the order function asks again: this is only to turn a flood away cheaply)
@@ -385,24 +468,46 @@ async function postOrder(request, env, allowed) {
     return unavailable(allowed);
   }
 
-  // 4. the order, in one transaction in the database
+  // 4. a lead or (paid for) an order, in one transaction in the database
   const { args } = toDashboard(v, { ipHash, replay });
-  let r;
+  let r = null;
   try {
-    r = await rpc(env, "ingest_website_order", { p: args });
+    if (!isPaidOrder(v)) r = await rpc(env, "ingest_website_lead", { p: toLead(v, args) });
+    // paid for, or no leads table yet (0094 not applied): an order, so nothing is ever lost
+    if (!r || r.status === 404) r = await rpc(env, "ingest_website_order", { p: args });
   } catch (err) {
     console.error("[website-orders] the order could not be sent to the database:", err?.message || err);
     return unavailable(allowed);
   }
-  if (r.ok && isObject(r.body) && r.body.ok === true) return reply(allowed, 200, { ok: true, ref: r.body.ref, id: r.body.id, duplicate: r.body.duplicate === true });
-  if (r.status === 429) return reply(allowed, 429, { ok: false, error: "rate_limited", retryAfter: 600 }, { "Retry-After": "600" });
-  if (r.status === 400 && isObject(r.body) && r.body.code === "PT400") {
-    console.error("[website-orders] the database refused an order the Worker accepted:", r.body.message);
-    return reply(allowed, 400, { ok: false, error: "invalid", message: "The order could not be accepted." });
+  return answer(r, allowed, "ingest_website_order does not exist: apply migration 0071 (supabase/migrations/0071_website_orders.sql)");
+}
+
+/* ── POST /api/website-orders/lead ────────────────────────────── */
+
+async function postLead(request, env, allowed) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) {
+    console.error("[website-orders] SUPABASE_URL or SUPABASE_SERVICE_KEY is not set on this Worker");
+    return unavailable(allowed);
   }
-  if (r.status === 404) console.error("[website-orders] ingest_website_order does not exist: apply migration 0071 (supabase/migrations/0071_website_orders.sql)");
-  else console.error("[website-orders] the database answered", r.status, JSON.stringify(r.body).slice(0, 300));
-  return unavailable(allowed);
+  const { body, refused } = await readJson(request, allowed, LEAD_MAX_BODY);
+  if (refused) return refused;
+  const checked = normalizeLead(body);
+  if (!checked.ok) return reply(allowed, checked.status, checked.body);
+  const v = checked.value;
+  const web = { v: V, kind: "quote", receivedAt: new Date().toISOString(), contact: v.contact, items: [], message: v.message || null, page: v.page || null };
+  let r;
+  try {
+    r = await rpc(env, "ingest_website_lead", {
+      p: {
+        key: v.key, site: siteOf(v.page), source: v.source, ...v.contact,
+        summary: v.summary, quantity: v.quantity, message: v.message, ip_hash: await ipHashOf(request, env), web,
+      },
+    });
+  } catch (err) {
+    console.error("[website-orders] the lead could not be sent to the database:", err?.message || err);
+    return unavailable(allowed);
+  }
+  return answer(r, allowed, "ingest_website_lead does not exist: apply migration 0094 (supabase/migrations/0094_leads.sql)");
 }
 
 /* ── GET /api/website-orders/logo ─────────────────────────────── */
@@ -468,6 +573,10 @@ async function getHealth(env, allowed) {
       out.db = r.status === 400 && isObject(r.body) && r.body.code === "PT400";
     } catch { /* db stays false */ }
     try {
+      const r = await rpc(env, "ingest_website_lead", { p: null });
+      if (r.status === 400 && isObject(r.body) && r.body.code === "PT400") out.leads = true;
+    } catch { /* no leads field: 0094 is not applied */ }
+    try {
       const res = await fetch(`${env.SUPABASE_URL}/storage/v1/bucket/${BUCKET}`, { headers: serviceHeaders(env) });
       out.storage = res.ok;
     } catch { /* storage stays false */ }
@@ -489,6 +598,10 @@ export async function handleWebsiteOrders(request, env = {}) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(allowed) });
     if (path === "/api/website-orders") {
       if (request.method === "POST") return await postOrder(request, env, allowed);
+      return reply(allowed, 405, { ok: false, error: "method_not_allowed" }, { Allow: "POST, OPTIONS" });
+    }
+    if (path === "/api/website-orders/lead") {
+      if (request.method === "POST") return await postLead(request, env, allowed);
       return reply(allowed, 405, { ok: false, error: "method_not_allowed" }, { Allow: "POST, OPTIONS" });
     }
     if (path === "/api/website-orders/logo") {

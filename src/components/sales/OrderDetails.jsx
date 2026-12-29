@@ -6,6 +6,8 @@ import PersonLink from "../profile/PersonLink";
 import ShareButton from "../share/ShareButton";
 import CustomerLink from "../customer-link/CustomerLink";
 import OrderPackLine from "../customer-link/OrderPackLine";
+import WebOrderPanel from "../production/WebOrderPanel";
+import { isWebsiteOrder } from "../../lib/webOrders";
 import { useTechPack } from "../techpack/TechPackProvider";
 import { useCurrency } from "../../context/CurrencyContext";
 import { toNPR } from "../../utils/currency";
@@ -24,7 +26,7 @@ const LAST = ORDER_STAGES.length - 1;
  * Moving an order on, holding it or editing it happens in Production (the "Open in Production" button); the customer
  * behind it is one press away ("Open customer").
  */
-export default function OrderDetails({ order, invoice, canSeeInvoices = true, today, canOpenCustomer, canOpenProduction, onOpenCustomer, onClose }) {
+export default function OrderDetails({ order, invoice, canSeeInvoices = true, today, canOpenCustomer, canOpenProduction, onOpenCustomer, onSend = null, sending = false, onClose }) {
   const { fmt } = useCurrency();
   const { openSheet } = useTechPack();
   const [allMoves, setAllMoves] = useState(false);
@@ -70,6 +72,9 @@ export default function OrderDetails({ order, invoice, canSeeInvoices = true, to
 
   const main = (
     <>
+      {/* who sent it and what they sent, the same section Production shows */}
+      {isWebsiteOrder(order) && <div className="ec-wide pr-dlg"><WebOrderPanel order={order} /></div>}
+
       <div className="sl-now ec-wide">
         <div className="sl-now-top">
           <div>
@@ -200,6 +205,7 @@ export default function OrderDetails({ order, invoice, canSeeInvoices = true, to
           <ShareButton type="order" record={{ order, today, prices: true, invoice: canSeeInvoices ? invoice : null, invoiceRef: order.invoiceRef || "" }} compact title="Send this order to someone in Chat" />
           {canOpenCustomer && <button type="button" className="ghost-button" onClick={onOpenCustomer}>Open customer</button>}
           {canOpenProduction && <Link to="/production" className="ghost-button sl-linkbtn">Open in Production</Link>}
+          {onSend && <button type="button" className="primary-button" onClick={onSend} disabled={sending}>{sending ? "Sending…" : "Send to production"}</button>}
         </>
       )}
       onClose={onClose}
