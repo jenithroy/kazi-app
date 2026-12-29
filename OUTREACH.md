@@ -37,7 +37,7 @@ Outreach is a tab inside Marketing, like Meta Ads. A person needs the **Marketin
 | Researched | Website read, email not drafted yet |
 | To approve | An email is drafted and waits for a person |
 | Sending | Approved: waiting for its turn, or between follow-ups |
-| Replied | They answered and nobody has said what came of it |
+| Replied | They answered and nobody has said what came of it. Also an automatic reply (out of office), until the next follow-up goes out |
 | Interested | Marked interested, meeting booked or customer |
 | Stopped | No website, nothing found, skipped, not interested, bounced, opted out, or every email sent without an answer |
 
@@ -48,7 +48,7 @@ Click a stage for its brands and a brand for its panel: the facts found on its w
 1. Every brand with a website gets a draft started. The computer that runs the AI researches and writes them one at a time while Outreach is open there (see "The AI that writes").
 2. A person approves every email (Settings › Sending). This can't be switched off. The one-press **Approve** button in the list doesn't show the email, so open each one first.
 3. Approved emails go out from the connected mailboxes, on weekdays from 9 to 5 UK time, with follow-ups 3 days after the first email and 4 days after the second. The follow-ups' words and hours are edited from Settings › Sending.
-4. A reply, a bounce or an opt-out stops the rest.
+4. A reply, a bounce or an opt-out stops the rest. An automatic reply does not.
 
 While it is off, nothing is drafted or sent by itself, but replies are still read. Follow ups that someone runs by hand are not affected by the switch.
 
@@ -57,7 +57,7 @@ While it is off, nothing is drafted or sent by itself, but replies are still rea
 - Imported brands go to the account picked on the import screen, or are shared out evenly.
 - A brand's first email and follow-ups leave from its account only, and the draft is signed with that account's sender name.
 - A brand can be moved to another account from its panel until its first email has gone. A draft moved to an account with another name takes that name, and if it was approved it waits to be approved again.
-- Connecting another account moves no brands to it: import brands for it, or move them one by one.
+- Connecting or disconnecting an account deals the brands still in **New** out evenly over the connected ones (migration 0093). A brand with a draft or an email stays where it is, and so does one on a paused account.
 - A follow up built by hand keeps the sender chosen on it.
 
 **Sending limits.** A mailbox sends **20 emails in any 24 hours** by default, first emails and follow-ups counted together, and a new one warms up to that. With three emails a brand, one mailbox takes on about 7 new brands a day; to do more, connect more mailboxes instead of raising the limit. Five mailboxes fit in the free Workers plan's 50 outgoing requests a run: they take turns to go first, and one that doesn't fit in a busy minute is read in the next (`node scripts/rehearse-migration/0091.mailboxes.test.mjs` rehearses it, with that cap). With many more than that, move to the paid Workers plan and raise `OUTREACH_SUBREQUEST_LIMIT`.
@@ -84,6 +84,8 @@ A new computer needs llama.cpp (`winget install ggml.llamacpp`) and the model fi
 
 Then `0092_outreach_accounts.sql` (undo: `supabase/undo/0092_outreach_accounts.undo.sql`), also before deploying. It gives each brand its account: the ones already emailed stay with the account that wrote, and all the others stay together on the connected account of the sender name in Settings (the name their drafts are signed with). Other accounts start empty. `node scripts/rehearse-migration/0092.test.mjs` rehearses it.
 
+Then `0093_outreach_share_and_replies.sql` (undo: `supabase/undo/0093_outreach_share_and_replies.undo.sql`): it shares the waiting brands between the connected accounts and shows automatic replies under Replied. `node scripts/rehearse-migration/0093.test.mjs` rehearses it.
+
 ## Follow ups: when the next email goes out
 
 A follow up is a first email plus follow-up emails. Each follow-up email has a range of whole days, "send if there's no reply after *min* to *max* days", counted from when the email before it was sent. The exact day is picked **once for each prospect and email**, somewhere in the range, from a fixed function of the prospect's enrolment and the email's position: saving the follow up again, retrying or resuming never moves it, and different prospects land on different days. The range is 0 to 60 days; the first number can't be above the second; the same number twice (or no second number, as in follow ups written before migration 0087) means exactly that many days.
@@ -94,7 +96,7 @@ The day only says when a follow-up email becomes **due**. It then goes out at th
 
 ## Mail
 
-`/marketing/outreach/mail` is laid out like Gmail: folders and mailboxes on the left, the conversations in the middle (50 a page, "1–50 of 312"), the open conversation on the right. Under 1100 px the folders become a row of chips and the list and the conversation are two views; on a phone it is one column. A **conversation** is one enrolment of one prospect: the first email, its follow-ups and any reply. A prospect who was in two follow ups over the months has two conversations. Test emails ("Send me a test") are not conversations, and neither is an enrolment that hasn't sent anything yet, unless it failed (see *Needs attention*).
+`/marketing/outreach/mail` is laid out like Gmail: folders and mailboxes on the left, the conversations in the middle (more load as you scroll, "50 of 312"), the open conversation on the right. Under 1100 px the folders become a row of chips and the list and the conversation are two views; on a phone it is one column. A **conversation** is one enrolment of one prospect: the first email, its follow-ups and any reply. A prospect who was in two follow ups over the months has two conversations. Test emails ("Send me a test") are not conversations, and neither is an enrolment that hasn't sent anything yet, unless it failed (see *Needs attention*).
 
 The folders are labels, so a conversation can be in several:
 

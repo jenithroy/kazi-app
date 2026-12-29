@@ -1,6 +1,7 @@
 import { supabase } from "../../supabase";
 import { getProspect, listMailboxes, mailboxSentCounts } from "./api";
 import { LETTER_FIELDS, loadLetterSettings, normaliseLetter } from "./lettersApi";
+import { firstRows } from "./rows";
 
 // Reads and writes for the one Outreach page (components/outreach/OutreachBoard.jsx), made as the signed-in person. Where each prospect stands is
 // worked out by the database (the outreach_pipeline view, migration 0091), so the page, its counts and the autopilot can't disagree.
@@ -37,12 +38,16 @@ export async function loadBoard() {
   };
 }
 
-/** One page of prospects in a stage, of one account or of all. Oldest first where someone has to work through them, latest change first elsewhere. */
-export async function listStage(stage, { search = "", page = 0, account = "" } = {}) {
+/** The first `limit` prospects in a stage, of one account or of all. Oldest first where someone has to work through them, latest change first elsewhere. */
+export async function listStage(stage, { search = "", limit = PIPELINE_PAGE, account = "" } = {}) {
+  return firstRows((from, size) => readStage(stage, { search, account, from, size }), limit, 1000);
+}
+
+async function readStage(stage, { search, account, from, size }) {
   let query = supabase
     .from("outreach_pipeline")
     .select("*", { count: "exact" })
-    .range(page * PIPELINE_PAGE, page * PIPELINE_PAGE + PIPELINE_PAGE - 1);
+    .range(from, from + size - 1);
   query = ["new", "researched", "to_approve"].includes(stage)
     ? query.order("created_at", { ascending: true }).order("prospect_id")
     : query.order("changed_at", { ascending: false }).order("prospect_id");

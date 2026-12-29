@@ -15,7 +15,7 @@ import { Icons, cn } from "../ui";
 import { effectiveDailyLimit } from "../../../worker/lib/outreach/schedule.js";
 import { PIPELINE_PAGE, listStage, loadBoard, reviewEmails, setAutopilot } from "../../lib/outreach/pipelineApi";
 import { Badge, Button, Notice, Spinner, buttonClass, inputClass, relativeTime } from "./ui";
-import { Pagination, prospectName } from "./parts";
+import { LoadMore, prospectName } from "./parts";
 import { outreachPath, useOutreach } from "./OutreachShell";
 import { STAGE, STAGES, accountList, canApprove, landingStage, lineFor, stageCounts } from "./boardModel";
 import BrandPanel from "./BrandPanel";
@@ -106,7 +106,7 @@ export default function OutreachBoard() {
   const [list, setList] = useState(null);
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
-  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(PIPELINE_PAGE);
   const [busy, setBusy] = useState(null);
   const ticket = useRef(0);
 
@@ -138,19 +138,19 @@ export default function OutreachBoard() {
     if (!stage) return;
     const mine = ++ticket.current;
     try {
-      const next = await listStage(stage, { search: term, page, account });
+      const next = await listStage(stage, { search: term, limit, account });
       // A slow answer for a stage that is no longer the chosen one is dropped.
-      if (mine === ticket.current) setList({ ...next, key: `${account}|${stage}|${term}|${page}` });
+      if (mine === ticket.current) setList({ ...next, key: `${account}|${stage}|${term}` });
     } catch (loadError) {
       if (mine === ticket.current) setError(loadError.message);
     }
-  }, [stage, term, page, account]);
+  }, [stage, term, limit, account]);
 
   // `now` moves every 30 seconds.
   useEffect(() => { load(); }, [load, now]);
   useEffect(() => { loadList(); }, [loadList, now]);
   useEffect(() => {
-    const id = setTimeout(() => { setTerm(search.trim()); setPage(0); }, 300);
+    const id = setTimeout(() => { setTerm(search.trim()); setLimit(PIPELINE_PAGE); }, 300);
     return () => clearTimeout(id);
   }, [search]);
 
@@ -208,7 +208,7 @@ export default function OutreachBoard() {
   // The autopilot and the drafting go over every account, whichever is shown.
   const everyone = stageCounts(data.countRows);
   const drafting = live && canEdit ? draftingLine(writer, (everyone.new ?? 0) + (everyone.researched ?? 0)) : null;
-  const current = list?.key === `${account}|${stage}|${term}|${page}`;
+  const current = list?.key === `${account}|${stage}|${term}`;
   const boxes = Object.fromEntries(data.mailboxes.map((mailbox) => [mailbox.id, mailbox]));
   const picked = boxes[account];
   // After one is dealt with, the panel goes on to the next one waiting.
@@ -238,7 +238,7 @@ export default function OutreachBoard() {
             {drafting && <p className="otr-p0 otr-small otr-muted" aria-live="polite">{drafting}</p>}
           </div>
         </div>
-        <Accounts data={data} accounts={accounts} account={account} now={now} onPick={(id) => { setPage(0); go({ from: id }); }} onSettings={openSettings} />
+        <Accounts data={data} accounts={accounts} account={account} now={now} onPick={(id) => { setLimit(PIPELINE_PAGE); go({ from: id }); }} onSettings={openSettings} />
         <div className="otr-row otr-bd-actions">
           {canEdit && (
             <Link to={`${outreachPath("prospects/import")}${account ? `?from=${account}` : ""}`} className={buttonClass("primary")}>
@@ -258,7 +258,7 @@ export default function OutreachBoard() {
             type="button"
             className={cn("otr-bd-stage", `is-${item.id}`, item.id === stage && !term && "is-on", ["to_approve", "replied"].includes(item.id) && counts[item.id] > 0 && "is-you")}
             aria-current={item.id === stage && !term ? "true" : undefined}
-            onClick={() => { setPage(0); setSearch(""); setTerm(""); go({ stage: item.id }); }}
+            onClick={() => { setLimit(PIPELINE_PAGE); setSearch(""); setTerm(""); go({ stage: item.id }); }}
           >
             <span className="otr-bd-n otr-num">{(counts[item.id] ?? 0).toLocaleString("en-GB")}</span>
             <span className="otr-bd-l">{item.label}</span>
@@ -304,7 +304,7 @@ export default function OutreachBoard() {
             ))}
           </ul>
         )}
-        <Pagination page={page} total={list?.total ?? 0} pageSize={PIPELINE_PAGE} onPage={setPage} label="brands" />
+        {current && <LoadMore shown={rows.length} total={list.total} onMore={() => setLimit(rows.length + PIPELINE_PAGE)} label="brands" />}
       </section>
 
       {brandId && (

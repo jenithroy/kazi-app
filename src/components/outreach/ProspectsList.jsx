@@ -1,7 +1,7 @@
 /**
  * Marketing › Outreach › Prospects (/marketing/outreach/prospects): everyone who is, or could be, emailed.
  *
- * One table with a search, a status filter and a tag filter, 50 to a page. Tick people to add them to a follow up, tag them, change their
+ * One table with a search, a status filter and a tag filter, more loading as it is scrolled. Tick people to add them to a follow up, tag them, change their
  * status, put them on the do-not-contact list or delete them; the bar of those actions appears while anything is ticked and stays in view
  * as the page scrolls. A name opens that person's page (ProspectDetail); "Import CSV" opens ProspectImport.
  *
@@ -17,7 +17,7 @@ import { Ico, Icons, cn } from "../ui";
 import { PAGE_SIZE, addSuppressions, addTags, deleteProspects, listProspects, prospectEmails, saveProspect, setProspectStatus, tagCounts } from "../../lib/outreach/api";
 import { isValidEmail, normalizeEmail, splitTags } from "../../lib/outreach/csv";
 import { Button, Card, EmptyState, Field, Notice, PageHeader, Spinner, buttonClass, inputClass, relativeTime } from "./ui";
-import { Dialog, EnrollDialog, PROSPECT_STATUSES, Pagination, ProspectStatus, prospectName } from "./parts";
+import { Dialog, EnrollDialog, LoadMore, PROSPECT_STATUSES, ProspectStatus, prospectName } from "./parts";
 import useAsk from "../billing/useAsk";
 import { outreachPath, useOutreach } from "./OutreachShell";
 import "./prospects.css";
@@ -151,7 +151,7 @@ export default function ProspectsList() {
   const forSequence = params.get("sequence") ?? "";
   const [filters, setFilters] = useState({ search: "", status: "", tag: params.get("tag") ?? "" });
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [tags, setTags] = useState([]);
@@ -164,14 +164,14 @@ export default function ProspectsList() {
   useEffect(() => {
     const timeout = setTimeout(() => {
       setFilters((current) => (current.search === search ? current : { ...current, search }));
-      setPage(0);
+      setLimit(PAGE_SIZE);
     }, 300);
     return () => clearTimeout(timeout);
   }, [search]);
 
   useEffect(() => {
     let active = true;
-    listProspects({ ...filters, page }).then(
+    listProspects({ ...filters, limit }).then(
       (data) => {
         if (!active) return;
         setResult(data);
@@ -182,7 +182,7 @@ export default function ProspectsList() {
     return () => {
       active = false;
     };
-  }, [filters, page, version]);
+  }, [filters, limit, version]);
 
   useEffect(() => {
     let active = true;
@@ -224,7 +224,7 @@ export default function ProspectsList() {
   }
   const setFilter = (key, value) => {
     setFilters((current) => ({ ...current, [key]: value }));
-    setPage(0);
+    setLimit(PAGE_SIZE);
   };
 
   async function bulk(action, message) {
@@ -397,7 +397,7 @@ export default function ProspectsList() {
                   <tr>
                     {canEdit && (
                       <th scope="col" className="otr-cell-check">
-                        <input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select every prospect on this page" />
+                        <input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select every prospect shown" />
                       </th>
                     )}
                     <th scope="col">Prospect</th>
@@ -454,7 +454,7 @@ export default function ProspectsList() {
                 </tbody>
               </table>
             </div>
-            <Pagination page={page} total={result.total} pageSize={PAGE_SIZE} onPage={setPage} label="prospects" />
+            <LoadMore shown={rows.length} total={result.total} onMore={() => setLimit(rows.length + PAGE_SIZE)} label="prospects" />
           </>
         )}
       </Card>

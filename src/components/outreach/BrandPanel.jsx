@@ -226,7 +226,7 @@ export default function BrandPanel({ prospectId, settings, live, mailboxes, onCl
               )}
             </div>
 
-            {line.stage === "replied" && canEdit && (
+            {line.stage === "replied" && line.prospect_status === "replied" && canEdit && (
               <section>
                 <h3>What came of it?</h3>
                 <div className="otr-row">

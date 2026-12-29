@@ -237,7 +237,6 @@ export const isId = (value) => UUID.test(String(value ?? ""));
 /** What ?folder=…&mailbox=…&followup=…&q=…&from=…&to=…&page=…&c=…&mailboxes=… says. Anything that does not make sense is left out. */
 export function readMailQuery(params) {
   const get = (key) => params.get(key) ?? "";
-  const page = Number.parseInt(get("page"), 10);
   const mailboxes = get("mailboxes");
   return {
     folder: isFolder(get("folder")) ? get("folder") : DEFAULT_FOLDER,
@@ -246,14 +245,13 @@ export function readMailQuery(params) {
     q: get("q").slice(0, 200),
     from: DAY.test(get("from")) ? get("from") : "",
     to: DAY.test(get("to")) ? get("to") : "",
-    page: Number.isFinite(page) && page > 1 ? page - 1 : 0,
     open: isId(get("c")) ? get("c") : "",
     // "open" opens the mailbox settings; a mailbox's id opens them at that mailbox.
     mailboxes: mailboxes === "open" ? "open" : isId(mailboxes) ? mailboxes : "",
   };
 }
 
-/** The address for a query: only what differs from the defaults, so the plain screen is just /mail. `page` is 0-based here, 1-based in the address. */
+/** The address for a query: only what differs from the defaults, so the plain screen is just /mail. */
 export function writeMailQuery(query) {
   const params = new URLSearchParams();
   if (query.folder && query.folder !== DEFAULT_FOLDER) params.set("folder", query.folder);
@@ -262,7 +260,6 @@ export function writeMailQuery(query) {
   if (query.q) params.set("q", query.q);
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);
-  if (query.page > 0) params.set("page", String(query.page + 1));
   if (query.open) params.set("c", query.open);
   if (query.mailboxes) params.set("mailboxes", query.mailboxes);
   return params;
@@ -275,16 +272,6 @@ export function dateBounds({ from, to }) {
   if (end) end.setDate(end.getDate() + 1);
   return { from: start && !Number.isNaN(start.getTime()) ? start.toISOString() : null, to: end && !Number.isNaN(end.getTime()) ? end.toISOString() : null };
 }
-
-/** "1–50 of 312", like Gmail. */
-export function pagerLabel(page, pageSize, total) {
-  if (!total) return "0 of 0";
-  const from = page * pageSize + 1;
-  const to = Math.min(total, (page + 1) * pageSize);
-  return `${from.toLocaleString("en-GB")}–${to.toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")}`;
-}
-
-export const lastPage = (pageSize, total) => Math.max(0, Math.ceil(total / pageSize) - 1);
 
 // ── Messages of one conversation ─────────────────────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 /**
  * Pieces the Outreach screens share: the status words and colours, how a prospect is named, a dialog, a pager and the "add to a follow up" dialog.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import Modal from "../Modal";
 import { Icons } from "../ui";
@@ -96,23 +96,23 @@ export function Dialog({ open, onClose, title, description, children, actions, w
   );
 }
 
-export function Pagination({ page, total, pageSize, onPage, label = "results" }) {
-  if (total <= pageSize) return null;
-  const from = page * pageSize + 1;
-  const to = Math.min(total, (page + 1) * pageSize);
+/** The foot of a list that grows as it is scrolled: coming near it asks for more (`onMore` may be called again while that is on its way). */
+export function LoadMore({ shown, total, onMore, label = "results" }) {
+  const mark = useRef(null);
+  const more = shown < total;
+  useEffect(() => {
+    if (!more || !mark.current) return undefined;
+    const seen = new IntersectionObserver(([entry]) => entry.isIntersecting && onMore(), { rootMargin: "400px" });
+    seen.observe(mark.current);
+    return () => seen.disconnect();
+  }, [more, shown, onMore]);
+  if (!more) return null;
   return (
-    <div className="otr-pager">
+    <div className="otr-pager" ref={mark}>
       <span className="otr-num">
-        {from.toLocaleString("en-GB")}–{to.toLocaleString("en-GB")} of {total.toLocaleString("en-GB")} {label}
+        {shown.toLocaleString("en-GB")} of {total.toLocaleString("en-GB")} {label}
       </span>
-      <div className="otr-row">
-        <Button variant="outline" size="sm" onClick={() => onPage(page - 1)} disabled={page === 0}>
-          <Icons.ChevronLeft size={14} aria-hidden="true" /> Previous
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => onPage(page + 1)} disabled={to >= total}>
-          Next <Icons.ChevronRight size={14} aria-hidden="true" />
-        </Button>
-      </div>
+      <span>Loading more…</span>
     </div>
   );
 }

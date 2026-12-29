@@ -1,5 +1,6 @@
 import { supabase } from "../../supabase";
 import { callWorker } from "../workerApi";
+import { firstRows } from "./rows";
 
 // Browser-side reads and writes for Marketing › Outreach, made as the signed-in user: row level
 // security (supabase/migrations/0084_outreach.sql) keeps it to people with the Outreach tab.
@@ -81,12 +82,17 @@ export async function getWorkerState() {
 
 // --- prospects -------------------------------------------------------------------------------
 
-export async function listProspects({ search = "", status = "", tag = "", page = 0 } = {}) {
+export async function listProspects({ search = "", status = "", tag = "", limit = PAGE_SIZE } = {}) {
+  return firstRows((from, size) => readProspects({ search, status, tag, from, size }), limit, 1000);
+}
+
+async function readProspects({ search, status, tag, from, size }) {
   let query = supabase
     .from("outreach_prospects")
     .select("*", { count: "exact" })
     .order("created_at", { ascending: false })
-    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+    .order("id")
+    .range(from, from + size - 1);
   const term = searchTerm(search);
   if (term) {
     const like = `%${term}%`;
@@ -162,13 +168,19 @@ export async function prospectEmails(ids) {
 }
 
 export async function deleteProspects(ids) {
-  const { error } = await supabase.from("outreach_prospects").delete().in("id", ids);
-  fail(error, "Couldn't delete");
+  await inBatches(ids, 150, async (batch) => {
+    const { error } = await supabase.from("outreach_prospects").delete().in("id", batch);
+    fail(error, "Couldn't delete");
+    return [];
+  });
 }
 
 export async function setProspectStatus(ids, status) {
-  const { error } = await supabase.from("outreach_prospects").update({ status }).in("id", ids);
-  fail(error, "Couldn't update the status");
+  await inBatches(ids, 150, async (batch) => {
+    const { error } = await supabase.from("outreach_prospects").update({ status }).in("id", batch);
+    fail(error, "Couldn't update the status");
+    return [];
+  });
 }
 
 export async function addTags(ids, tags) {
@@ -328,13 +340,18 @@ export async function enroll(sequenceId, prospectIds) {
   );
 }
 
-export async function listEnrollments(sequenceId, { status = "", page = 0 } = {}) {
+export async function listEnrollments(sequenceId, { status = "", limit = PAGE_SIZE } = {}) {
+  return firstRows((from, size) => readEnrollments(sequenceId, { status, from, size }), limit, 1000);
+}
+
+async function readEnrollments(sequenceId, { status, from, size }) {
   let query = supabase
     .from("outreach_enrollments")
     .select("*, prospect:outreach_prospects(*)", { count: "exact" })
     .eq("sequence_id", sequenceId)
     .order("created_at", { ascending: false })
-    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+    .order("id")
+    .range(from, from + size - 1);
   if (status) query = query.in("status", status.split(","));
   const { data, error, count } = await query;
   fail(error, "Couldn't load the prospects in this follow up");
@@ -371,11 +388,15 @@ const MESSAGE_SELECT =
   "*, prospect:outreach_prospects(id, email, first_name, last_name, company, status), sequence:outreach_sequences(id, name), mailbox:outreach_mailboxes(email)";
 
 /**
- * One page of conversations (50 a page) and how many there are in all, from the database's outreach_mail_list (migration 0087). A conversation
+ * The first `limit` conversations and how many there are in all, from the database's outreach_mail_list (migration 0087). A conversation
  * is one enrolment of one prospect with its emails and any reply; each row is one line of the view outreach_conversations (the columns are listed
  * in that migration). `folder`: all, waiting, replied, followed_up, attention, bounced or auto. `from` and `to` are moments (ISO), `to` not included.
  */
-export async function listMail({ folder = "all", mailbox = "", followup = "", from = null, to = null, search = "", page = 0 } = {}) {
+export async function listMail({ folder = "all", mailbox = "", followup = "", from = null, to = null, search = "", limit = PAGE_SIZE } = {}) {
+  return firstRows((offset, size) => readMail({ folder, mailbox, followup, from, to, search, offset, size }), limit, 200);
+}
+
+async function readMail({ folder, mailbox, followup, from, to, search, offset, size }) {
   const { data, error } = await supabase.rpc("outreach_mail_list", {
     p_folder: folder,
     p_mailbox: mailbox || null,
@@ -383,8 +404,8 @@ export async function listMail({ folder = "all", mailbox = "", followup = "", fr
     p_from: from,
     p_to: to,
     p_search: search.trim() || null,
-    p_limit: PAGE_SIZE,
-    p_offset: page * PAGE_SIZE,
+    p_limit: size,
+    p_offset: offset,
   });
   fail(error, "Couldn't load your mail");
   return { rows: data?.rows ?? [], total: data?.total ?? 0 };
@@ -441,12 +462,17 @@ export async function markHandled(ids, handledBy) {
 
 // --- do-not-contact --------------------------------------------------------------------------
 
-export async function listSuppressions({ search = "", page = 0 } = {}) {
+export async function listSuppressions({ search = "", limit = PAGE_SIZE } = {}) {
+  return firstRows((from, size) => readSuppressions({ search, from, size }), limit, 1000);
+}
+
+async function readSuppressions({ search, from, size }) {
   let query = supabase
     .from("outreach_suppressions")
     .select("*", { count: "exact" })
     .order("created_at", { ascending: false })
-    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+    .order("id")
+    .range(from, from + size - 1);
   const term = searchTerm(search).toLowerCase();
   if (term) query = query.ilike("value", `%${term}%`);
   const { data, error, count } = await query;

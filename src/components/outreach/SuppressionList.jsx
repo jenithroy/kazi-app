@@ -11,7 +11,7 @@ import { Icons } from "../ui";
 import { PAGE_SIZE, addSuppressions, listSuppressions, removeSuppression } from "../../lib/outreach/api";
 import { normalizeEmail } from "../../lib/outreach/csv";
 import { Badge, Button, Card, EmptyState, Field, Notice, PageHeader, Spinner, inputClass, relativeTime } from "./ui";
-import { Pagination } from "./parts";
+import { LoadMore } from "./parts";
 import useAsk from "../billing/useAsk";
 import { useOutreach } from "./OutreachShell";
 import "./prospects.css";
@@ -35,7 +35,7 @@ export default function SuppressionList() {
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(0);
@@ -43,14 +43,14 @@ export default function SuppressionList() {
   useEffect(() => {
     const timeout = setTimeout(() => {
       setQuery(search);
-      setPage(0);
+      setLimit(PAGE_SIZE);
     }, 300);
     return () => clearTimeout(timeout);
   }, [search]);
 
   useEffect(() => {
     let active = true;
-    listSuppressions({ search: query, page }).then(
+    listSuppressions({ search: query, limit }).then(
       (data) => {
         if (!active) return;
         setResult(data);
@@ -61,7 +61,7 @@ export default function SuppressionList() {
     return () => {
       active = false;
     };
-  }, [query, page, version]);
+  }, [query, limit, version]);
 
   async function add(event) {
     event.preventDefault();
@@ -104,7 +104,7 @@ export default function SuppressionList() {
     }
   }
 
-  const pager = result && <Pagination page={page} total={result.total} pageSize={PAGE_SIZE} onPage={setPage} label="entries" />;
+  const pager = result && <LoadMore shown={result.rows.length} total={result.total} onMore={() => setLimit(result.rows.length + PAGE_SIZE)} label="entries" />;
 
   return (
     <>

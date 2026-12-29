@@ -37,6 +37,7 @@ import {
 import { Button } from "./ui";
 import { outreachPath, useOutreach } from "./OutreachShell";
 import MailSidebar, { FolderChips } from "./MailSidebar";
+import { LoadMore } from "./parts";
 import MailToolbar from "./MailToolbar";
 import MailList from "./MailList";
 import MailThread from "./MailThread";
@@ -47,10 +48,8 @@ import {
   dateBounds,
   folderLabel,
   hasUnhandledReply,
-  lastPage,
   mailboxColors,
   messageScope,
-  pagerLabel,
   readMailQuery,
   recipientName,
   writeMailQuery,
@@ -150,7 +149,7 @@ export default function MailScreen() {
   const location = useLocation();
 
   /**
-   * Changes part of the address. A filter, folder or page change goes in place; opening a conversation (on a narrow screen) and the mailbox settings add a
+   * Changes part of the address. A filter or folder change goes in place; opening a conversation (on a narrow screen) and the mailbox settings add a
    * step, so Back closes them. `state` is kept with that step. It never changes identity (the router's own setter does, with every address), so effects that
    * use it don't run again for nothing.
    */
@@ -161,6 +160,8 @@ export default function MailScreen() {
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion((value) => value + 1), []);
   const [result, setResult] = useState(null);
+  // How many conversations are asked for: it grows as the list is scrolled, and starts again when what is shown changes.
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [counts, setCounts] = useState(null);
@@ -183,24 +184,20 @@ export default function MailScreen() {
   }, []);
 
   // --- loading -------------------------------------------------------------------------------------------
-  const { folder, mailbox, followup, q, from, to, page } = query;
+  const { folder, mailbox, followup, q, from, to } = query;
+  useEffect(() => setLimit(PAGE_SIZE), [folder, mailbox, followup, q, from, to]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     const bounds = dateBounds({ from, to });
-    listMail({ folder, mailbox, followup, from: bounds.from, to: bounds.to, search: q, page }).then(
+    listMail({ folder, mailbox, followup, from: bounds.from, to: bounds.to, search: q, limit }).then(
       (data) => {
         if (!active) return;
-        // The page asked for is past the end (what was on it has been dealt with): go to the last one.
-        if (data.rows.length === 0 && data.total > 0 && page > 0) {
-          go({ page: lastPage(PAGE_SIZE, data.total) });
-          return;
-        }
         setResult(data);
         setError(null);
         setLoading(false);
-        setAnnounce(`${folderLabel(folder)}: ${pagerLabel(page, PAGE_SIZE, data.total)}`);
+        setAnnounce(`${folderLabel(folder)}: ${data.total.toLocaleString("en-GB")} ${data.total === 1 ? "conversation" : "conversations"}`);
       },
       (loadError) => {
         if (!active) return;
@@ -211,7 +208,7 @@ export default function MailScreen() {
     return () => {
       active = false;
     };
-  }, [folder, mailbox, followup, from, to, q, page, version, go]);
+  }, [folder, mailbox, followup, from, to, q, limit, version]);
 
   useEffect(() => {
     let active = true;
@@ -289,7 +286,7 @@ export default function MailScreen() {
     if (searchInput.trim() === q) return undefined;
     const timer = setTimeout(() => {
       pushedSearch.current = searchInput.trim();
-      go({ q: searchInput.trim(), page: 0, open: "" });
+      go({ q: searchInput.trim(), open: "" });
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput, q, go]);
@@ -318,20 +315,16 @@ export default function MailScreen() {
   // --- changing what is shown -------------------------------------------------------------------------------
   const setFolder = (id) => {
     setSelected(new Set());
-    go({ folder: id, page: 0, open: "" });
+    go({ folder: id, open: "" });
   };
   const setMailbox = (id) => {
     setSelected(new Set());
-    go({ mailbox: id, page: 0, open: "" });
+    go({ mailbox: id, open: "" });
   };
-  const setPage = (next) => {
-    setSelected(new Set());
-    go({ page: Math.max(0, next), open: "" });
-  };
-  const applyFilters = (draft) => go({ followup: draft.followup, mailbox: draft.mailbox, from: draft.from, to: draft.to, page: 0, open: "" });
+  const applyFilters = (draft) => go({ followup: draft.followup, mailbox: draft.mailbox, from: draft.from, to: draft.to, open: "" });
   const clearFilters = () => {
     setSearchInput("");
-    go({ followup: "", mailbox: "", from: "", to: "", q: "", page: 0, open: "" });
+    go({ followup: "", mailbox: "", from: "", to: "", q: "", open: "" });
   };
   const open = useCallback(
     (row) => {
@@ -565,9 +558,8 @@ export default function MailScreen() {
           mailboxes={mailboxes ?? []}
           onApplyFilters={applyFilters}
           onClearFilters={clearFilters}
-          page={page}
+          shown={rows?.length ?? 0}
           total={total}
-          onPage={setPage}
           onSettings={openSettings}
           wide={wide}
         />
@@ -576,7 +568,7 @@ export default function MailScreen() {
             {filterChips.map((chip) => (
               <span key={chip.id} className="otr-mail-fchip is-on">
                 {chip.label}
-                <button type="button" onClick={() => go({ ...chip.clear, page: 0, open: "" })} aria-label={`Remove the filter ${chip.label}`}>
+                <button type="button" onClick={() => go({ ...chip.clear, open: "" })} aria-label={`Remove the filter ${chip.label}`}>
                   <Icons.X size={12} aria-hidden="true" />
                 </button>
               </span>
@@ -585,6 +577,7 @@ export default function MailScreen() {
         )}
         <MailList
           rows={rows}
+          foot={<LoadMore shown={rows?.length ?? 0} total={total} onMore={() => setLimit((rows?.length ?? 0) + PAGE_SIZE)} label="conversations" />}
           loading={loading}
           error={error}
           onRetry={refresh}

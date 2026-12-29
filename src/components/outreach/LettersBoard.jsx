@@ -34,7 +34,7 @@ import {
   patchRows,
 } from "../../lib/outreach/lettersApi";
 import { Button, Card, Notice, PageHeader, Spinner, inputClass } from "./ui";
-import { Pagination } from "./parts";
+import { LoadMore } from "./parts";
 import useAsk from "../billing/useAsk";
 import { useOutreach } from "./OutreachShell";
 import BulkBar from "./letters/BulkBar";
@@ -90,7 +90,7 @@ export default function LettersBoard() {
   const [loadError, setLoadError] = useState(null);
   const [group, setGroup] = useState(null);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState(() => new Set());
   const [openIds, setOpenIds] = useState(() => new Set());
   const [previewId, setPreviewId] = useState(null);
@@ -185,14 +185,12 @@ export default function LettersBoard() {
     return letters.filter((letter) => (!statuses || statuses.includes(letter.status)) && (!needle || searchText(letter).includes(needle))).sort(byCompany);
   }, [letters, activeGroup, needle]);
 
-  const pageCount = Math.max(1, Math.ceil(inView.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount - 1);
-  const visible = useMemo(() => inView.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE), [inView, safePage]);
+  const visible = useMemo(() => inView.slice(0, limit), [inView, limit]);
 
   // What is ticked can only be what is in the list on screen: an action must never reach a letter the person can't see.
   useEffect(() => {
     setSelected(new Set());
-    setPage(0);
+    setLimit(PAGE_SIZE);
   }, [activeGroup, needle]);
   const selectedLetters = useMemo(() => inView.filter((letter) => selected.has(letter.id)), [inView, selected]);
 
@@ -461,7 +459,7 @@ export default function LettersBoard() {
               {canEdit && visible.length > 0 && (
                 <label className="otr-check otr-let-all">
                   <input ref={allBox} type="checkbox" checked={allOnPage} onChange={toggleAllOnPage} />
-                  Select all {visible.length} on this page
+                  Select all {visible.length} shown
                 </label>
               )}
               {canEdit && allOnPage && inView.length > visible.length && selectedLetters.length < inView.length && (
@@ -520,7 +518,7 @@ export default function LettersBoard() {
                 ))}
               </ul>
             )}
-            <Pagination page={safePage} total={inView.length} pageSize={PAGE_SIZE} onPage={setPage} label="letters" />
+            <LoadMore shown={visible.length} total={inView.length} onMore={() => setLimit(visible.length + PAGE_SIZE)} label="letters" />
           </Card>
         </>
       )}

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icons, cn } from "../ui";
 import { Button, Field, inputClass } from "./ui";
-import { PAGE_SIZE, canStop, folderFlags, hasUnhandledReply, pagerLabel } from "./mailModel";
+import { canStop, folderFlags, hasUnhandledReply } from "./mailModel";
 import { BanIcon, SlidersIcon, StopIcon } from "./mailIcons";
 
 /**
@@ -63,14 +63,14 @@ function SelectMenu({ rows, selected, onSelectAll, onSelectWhere }) {
         checked={all}
         disabled={rows.length === 0}
         onChange={(event) => onSelectAll(event.target.checked)}
-        aria-label="Select all conversations on this page"
+        aria-label="Select all conversations shown"
       />
       <button type="button" className="otr-icon-btn otr-icon-btn--tiny" aria-haspopup="menu" aria-expanded={open} aria-label="More ways to select" onClick={() => setOpen(!open)}>
         <Icons.ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
         <div className="otr-mail-menu" role="menu" aria-label="Select">
-          <button type="button" role="menuitem" onClick={() => pick(() => onSelectAll(true))}>All on this page</button>
+          <button type="button" role="menuitem" onClick={() => pick(() => onSelectAll(true))}>All shown</button>
           <button type="button" role="menuitem" onClick={() => pick(() => onSelectAll(false))}>None</button>
           <button type="button" role="menuitem" onClick={() => pick(() => onSelectWhere(hasUnhandledReply))}>Replies to handle</button>
           <button type="button" role="menuitem" onClick={() => pick(() => onSelectWhere((row) => folderFlags(row).waiting))}>Still waiting</button>
@@ -187,9 +187,8 @@ export default function MailToolbar({
   mailboxes,
   onApplyFilters,
   onClearFilters,
-  page,
+  shown,
   total,
-  onPage,
   onSettings,
   wide,
 }) {
@@ -197,7 +196,6 @@ export default function MailToolbar({
   const toHandle = picked.filter(hasUnhandledReply);
   const toStop = picked.filter(canStop);
   const toBlock = picked.filter((row) => row.prospect_email && !row.suppressed);
-  const lastPageReached = (page + 1) * PAGE_SIZE >= total;
 
   return (
     <div className="otr-mail-toolbar">
@@ -240,14 +238,8 @@ export default function MailToolbar({
           </div>
         )}
         <span className="otr-grow" />
-        <div className="otr-mail-pager" role="group" aria-label="Pages">
-          <span className="otr-num">{pagerLabel(page, PAGE_SIZE, total)}</span>
-          <button type="button" className="otr-icon-btn" onClick={() => onPage(page - 1)} disabled={page === 0} aria-label="Newer conversations" title="Newer">
-            <Icons.ChevronLeft size={16} aria-hidden="true" />
-          </button>
-          <button type="button" className="otr-icon-btn" onClick={() => onPage(page + 1)} disabled={lastPageReached} aria-label="Older conversations" title="Older">
-            <Icons.ChevronRight size={16} aria-hidden="true" />
-          </button>
+        <div className="otr-mail-pager">
+          <span className="otr-num">{shown.toLocaleString("en-GB")} of {total.toLocaleString("en-GB")}</span>
         </div>
       </div>
     </div>

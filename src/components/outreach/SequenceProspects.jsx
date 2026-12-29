@@ -2,7 +2,7 @@
  * "Prospects in this follow up", under the editor: who is in it, how far each one has got, how many follow-ups are left and when the next goes
  * out, and the buttons to pause, resume, retry or stop one.
  *
- * Filtered by status with the row of tabs, fifty to a page. The first page of the unfiltered list is also handed up to the editor
+ * Filtered by status with the row of tabs, more loading as it is scrolled. The first fifty of the unfiltered list is also handed up to the editor
  * (`onEnrolledLoaded`): the preview offers those prospects, and "Send me a test" fills the test in for the first of them. Adding prospects
  * happens on the Prospects page (the link at the top). Everything here that changes an enrolment, and the link that adds, is left out for
  * someone who may look but not change (the database refuses it anyway).
@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import { Ico, cn } from "../ui";
 import { PAGE_SIZE, listEnrollments, updateEnrollments } from "../../lib/outreach/api";
 import { Button, Card, Notice, Spinner, buttonClass } from "./ui";
-import { ENROLLMENT_STATUS, Pagination, StatusBadge, prospectName } from "./parts";
+import { ENROLLMENT_STATUS, LoadMore, StatusBadge, prospectName } from "./parts";
 import { outreachPath, useOutreach } from "./OutreachShell";
 import { formatShortDate } from "./mailModel";
 import "./sequences.css";
@@ -42,22 +42,23 @@ function nextLine(enrollment, stepCount, now) {
 export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoaded }) {
   const { canEdit, now, notify } = useOutreach();
   const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
-    listEnrollments(sequenceId, { status: filter, page }).then(
+    listEnrollments(sequenceId, { status: filter, limit }).then(
       (data) => {
         if (!active) return;
         setResult(data);
         setError(null);
         // Each prospect carries where it stands in this follow up, so the preview can say when its next email is due.
-        if (!filter && page === 0) {
+        if (!filter) {
           onEnrolledLoaded(
             data.rows
+              .slice(0, PAGE_SIZE)
               .filter((row) => row.prospect)
               .map((row) => ({ ...row.prospect, enrollment: { status: row.status, last_step_position: row.last_step_position, next_send_at: row.next_send_at } })),
           );
@@ -68,7 +69,7 @@ export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoa
     return () => {
       active = false;
     };
-  }, [sequenceId, filter, page, version, onEnrolledLoaded]);
+  }, [sequenceId, filter, limit, version, onEnrolledLoaded]);
 
   async function change(enrollment, status) {
     try {
@@ -108,7 +109,7 @@ export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoa
               className={cn(filter === item.id && "is-on")}
               onClick={() => {
                 setFilter(item.id);
-                setPage(0);
+                setLimit(PAGE_SIZE);
               }}
             >
               {item.label}
@@ -199,7 +200,7 @@ export default function SequenceProspects({ sequenceId, stepCount, onEnrolledLoa
           </div>
         )}
       </div>
-      {result && <Pagination page={page} total={result.total} pageSize={PAGE_SIZE} onPage={setPage} label="prospects" />}
+      {result && <LoadMore shown={result.rows.length} total={result.total} onMore={() => setLimit(result.rows.length + PAGE_SIZE)} label="prospects" />}
     </Card>
   );
 }

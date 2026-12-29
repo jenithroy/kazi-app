@@ -100,7 +100,7 @@ function SkeletonRows() {
   );
 }
 
-export default function MailList({ rows, loading, error, onRetry, selected, onToggle, activeId, onActive, openId, onOpen, colors, now, canEdit, actions, registerRow, empty, label }) {
+export default function MailList({ rows, loading, error, onRetry, selected, onToggle, activeId, onActive, openId, onOpen, colors, now, canEdit, actions, registerRow, empty, label, foot }) {
   if (!rows && !error) {
     return (
       <div className="otr-mail-listbody" aria-busy="true">
@@ -155,6 +155,7 @@ export default function MailList({ rows, loading, error, onRetry, selected, onTo
           ))}
         </ul>
       )}
+      {foot}
     </div>
   );
 }

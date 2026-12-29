@@ -52,7 +52,12 @@ export function resign(body, from, to) {
 /** One line for a row of the pipeline view. `live` is whether the autopilot is on, `account` the mailbox the brand belongs to. */
 export function lineFor(row, { live, now, account }) {
   if (row.stage === "interested") return OUTCOME[row.prospect_status] ?? "Interested";
-  if (row.stage === "replied") return "Replied. Read it and answer in Gmail.";
+  if (row.stage === "replied") {
+    if (row.prospect_status === "replied") return "Replied. Read it and answer in Gmail.";
+    // Only a machine answered, so the follow up carries on.
+    if (row.enrollment_status !== "active") return "Automatic reply. Open it to read.";
+    return `Automatic reply. Follow-up still set for ${dayText(row.next_send_at)}`;
+  }
   if (row.stage === "stopped") {
     if (row.prospect_status === "not_interested") return "Not interested";
     if (row.prospect_status === "bounced") return "The address bounced";
