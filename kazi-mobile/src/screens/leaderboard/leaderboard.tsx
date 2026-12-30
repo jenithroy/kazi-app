@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Avatar, tintFromSeed } from '@/components/ui/avatar';
 import { ErrorState } from '@/components/ui/error-state';
 import { GlassPane } from '@/components/ui/glass-pane';
@@ -26,7 +27,7 @@ import { useTheme } from '@/theme/theme-provider';
  *   The team   the top three on a podium and the rest under it, best first, with a month to look at (this one, or an earlier one)
  *   Your place where you stand: your hours, your overtime and the days you were counted
  *
- * Open to everyone signed in; the ranking is done by the database, which returns only what the board shows. A database that does not have
+ * Has its own permission (migration 0095); the ranking is done by the database, which returns only what the board shows. A database that does not have
  * it yet says so instead of showing an empty board.
  */
 
@@ -120,7 +121,7 @@ function Rest({ rows, meId }: { rows: BoardRow[]; meId: string }) {
 export function Leaderboard() {
   const theme = useTheme();
   const scrollRef = useScrollTop();
-  const { profile } = useAuth();
+  const { profile, canView } = useAuth();
   // The mock build has no `people` row to find, so it highlights one of its made-up people.
   const me = profile?.personId ?? (isSupabaseConfigured ? '' : 'mock-3');
 
@@ -150,6 +151,17 @@ export function Leaderboard() {
         <Podium rows={rows} meId={me} />
         {rows.length > 3 ? <Rest rows={rows.slice(3)} meId={me} /> : null}
       </>
+    );
+  }
+
+  if (!canView('leaderboard')) {
+    return (
+      <View style={styles.flex}>
+        <ScreenHeader title="Leaderboard" />
+        <View style={styles.content}>
+          <EmptyState icon="lock" title="No access" message="Ask an admin for access to the Leaderboard." />
+        </View>
+      </View>
     );
   }
 

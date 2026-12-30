@@ -31,23 +31,22 @@ export interface ModuleEntry {
   /** Which area of More this sits under. */
   group: MoreGroupId;
   /**
-   * Who sees it. Left out, it follows `canView(id)`. `'everyone'` is a page that shows nobody's data and is open to anyone
-   * signed in; a list is "any of these sections" (the website's `anyOf(...)`).
+   * Who sees it. Left out, it follows `canView(id)`. `'everyone'` is a page open to anyone signed in; `'leads'` is the Chat
+   * page's Leads tab and `'reddit'` the Reddit Leads tab of Marketing; a list is "any of these sections".
    */
-  access?: 'everyone' | 'leads' | SectionId[];
+  access?: 'everyone' | 'leads' | 'reddit' | SectionId[];
 }
-
-/** The website shows the Embroidery Digitizer to whoever can open Production, Inventory or the library. */
-export const DIGITIZER_ACCESS: SectionId[] = ['order-management', 'production', 'inventory', 'library'];
 
 /** Does this person see this entry? */
 export function canAccess(
   entry: ModuleEntry,
   canView: (section: SectionId) => boolean,
   canLeads: () => boolean = () => false,
+  canReddit: () => boolean = () => false,
 ): boolean {
   if (entry.access === 'everyone') return true;
   if (entry.access === 'leads') return canLeads();
+  if (entry.access === 'reddit') return canReddit();
   if (entry.access) return entry.access.some(canView);
   return canView(entry.id as SectionId);
 }
@@ -77,12 +76,11 @@ export function canAccess(
 export const MORE_MODULES: ModuleEntry[] = [
   { id: 'tasks', label: 'Tasks', route: '/module/tasks', icon: 'check-square', blurb: 'Team task board', group: 'workspace' },
   { id: 'attendance', label: 'Attendance', route: '/attendance', icon: 'clock', blurb: 'Clock-in and daily shift records', group: 'workspace' },
-  // A preview of the board that is coming: it shows nobody's data, so like the website's page it is open to everyone.
-  { id: 'leaderboard', label: 'Leaderboard', route: '/leaderboard', icon: 'award', blurb: 'Hours worked this month', group: 'workspace', access: 'everyone' },
+  { id: 'leaderboard', label: 'Leaderboard', route: '/leaderboard', icon: 'award', blurb: 'Hours worked this month', group: 'workspace' },
   { id: 'order-management', label: 'Production', route: '/module/production', icon: 'tool', blurb: 'Pipeline from order to dispatch', group: 'operations' },
   { id: 'inventory', label: 'Inventory & library', route: '/module/inventory', icon: 'package', blurb: 'Stock, fabrics and tech packs', group: 'operations' },
-  // Runs entirely on the phone and keeps nothing in the database, so it follows the pages it serves.
-  { id: 'digitizer', label: 'Embroidery digitizer', route: '/digitizer', icon: 'pen-tool', blurb: 'A logo or text into a stitch file', group: 'operations', access: DIGITIZER_ACCESS },
+  // Runs entirely on the phone and keeps nothing in the database, so anyone signed in may use it.
+  { id: 'digitizer', label: 'Embroidery digitizer', route: '/digitizer', icon: 'pen-tool', blurb: 'A logo or text into a stitch file', group: 'operations', access: 'everyone' },
   { id: 'sales', label: 'Sales', route: '/sales', icon: 'trending-up', blurb: 'Pipeline overview', group: 'finance' },
   { id: 'finance', label: 'Finance', route: '/module/finance', icon: 'dollar-sign', blurb: 'Expenses, purchases, ledger, P&L', group: 'finance' },
   { id: 'billing', label: 'Billing', route: '/module/billing', icon: 'file-text', blurb: 'Invoices, challans, payments', group: 'finance' },
@@ -90,8 +88,8 @@ export const MORE_MODULES: ModuleEntry[] = [
   { id: 'employees-hr', label: 'Employees & HR', route: '/employees-hr', icon: 'clipboard', blurb: 'Staff registry, pay and roles', group: 'people' },
   { id: 'customers', label: 'Customers', route: '/customers', icon: 'users', blurb: 'Accounts and contacts', group: 'people' },
   { id: 'marketing', label: 'Marketing', route: '/module/marketing', icon: 'send', blurb: 'Campaigns and leads', group: 'marketing' },
-  // The website's Marketing > Reddit Leads: no section of its own, so it follows Marketing.
-  { id: 'reddit-leads', label: 'Reddit leads', route: '/reddit-leads', icon: 'search', blurb: 'People asking for a manufacturer', group: 'marketing', access: ['marketing'] },
+  // The website's Marketing > Reddit Leads: its own tab on top of Marketing (migration 0095).
+  { id: 'reddit-leads', label: 'Reddit leads', route: '/reddit-leads', icon: 'search', blurb: 'People asking for a manufacturer', group: 'marketing', access: 'reddit' },
   { id: 'admin-panel', label: 'Admin panel', route: '/admin-panel', icon: 'shield', blurb: 'Access and roles', group: 'system' },
   { id: 'usage', label: 'Usage & activity', route: '/usage', icon: 'activity', blurb: 'Who is using the ERP', group: 'system' },
   // Not a `sections` row in Postgres, so there is nothing for `canView` to ask. The website's page is ungated too: a page telling

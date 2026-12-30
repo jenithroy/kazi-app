@@ -8,12 +8,15 @@ import * as realAuth from './real-auth';
 import { isRealAuthConfigured } from './real-auth';
 import {
   financeTabAllowed,
+  marketingTabAllowed,
+  marketingTabCanEdit,
   messengerTabAllowed,
   messengerTabCanEdit,
   payrollVisible,
   sectionCanEdit,
   sectionVisible,
   type FinanceTabId,
+  type MarketingTabId,
   type MessengerTabId,
   type Profile,
   type SectionId,
@@ -43,6 +46,10 @@ interface AuthContextValue {
   messengerTab: (tab: MessengerTabId) => boolean;
   /** May this profile reply, attach or take over on this Messenger tab? */
   messengerTabEdit: (tab: MessengerTabId) => boolean;
+  /** May this profile see this Marketing tab (Reddit Leads)? */
+  marketingTab: (tab: MarketingTabId) => boolean;
+  /** May this profile act on this Marketing tab? */
+  marketingTabEdit: (tab: MarketingTabId) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -131,6 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       canViewPayroll: payrollVisible(profile),
       messengerTab: (tab) => messengerTabAllowed(profile, tab),
       messengerTabEdit: (tab) => messengerTabCanEdit(profile, tab),
+      marketingTab: (tab) => marketingTabAllowed(profile, tab),
+      marketingTabEdit: (tab) => marketingTabCanEdit(profile, tab),
     }),
     [session, profile, isLoading, signIn, requestPasswordReset, signOut, setDevRole],
   );

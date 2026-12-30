@@ -79,7 +79,7 @@ const SUPER_ADMIN_MESSENGER_TABS: PermissionOverrides['messengerTabs'] = {
 function defaultPermissions(role: Role, email: string): PermissionOverrides | undefined {
   const local = (email.split('@')[0] ?? '').toLowerCase();
   if (role === 'super_admin') {
-    return { messengerTabs: SUPER_ADMIN_MESSENGER_TABS };
+    return { messengerTabs: SUPER_ADMIN_MESSENGER_TABS, marketingTabs: { reddit_leads: { canView: true, canEdit: true } } };
   }
   if (role === 'nepal_admin' && (local.startsWith('sunam') || local === 'acct' || local === 'accounts')) {
     return DEFAULT_NEPAL_ADMIN_PERMISSIONS;

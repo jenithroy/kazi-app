@@ -23,7 +23,7 @@ import { useDockInset } from '@/components/tab-bar/tab-bar-visibility';
  */
 export function More() {
   const scrollRef = useScrollTop();
-  const { canView, profile, messengerTab } = useAuth();
+  const { canView, profile, messengerTab, marketingTab } = useAuth();
   const unread = useUnreadCount();
   const dock = useDockInset();
 
@@ -31,9 +31,9 @@ export function More() {
     () =>
       MORE_GROUPS.map((group) => ({
         ...group,
-        modules: MORE_MODULES.filter((m) => m.group === group.id && canAccess(m, canView, () => messengerTab('leads'))),
+        modules: MORE_MODULES.filter((m) => m.group === group.id && canAccess(m, canView, () => messengerTab('leads'), () => marketingTab('reddit_leads'))),
       })).filter((group) => group.modules.length > 0),
-    [canView, messengerTab],
+    [canView, messengerTab, marketingTab],
   );
 
   return (

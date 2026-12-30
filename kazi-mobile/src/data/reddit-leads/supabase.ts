@@ -1,6 +1,6 @@
 /**
  * Live Reddit Leads readers: the three `fs_*` views of the website's migration 0064 (`security_invoker`, so row-level security
- * applies: whoever has the Marketing section reads them, everyone else gets nothing).
+ * applies: whoever has Marketing and Reddit Leads (0095) reads them, everyone else gets nothing).
  *
  * A table can be longer than the server's limit of 1,000 rows a request (and stops there without an error), so a list goes on from the
  * oldest time it has got until a request comes back short; a row that shares that time is not counted twice.

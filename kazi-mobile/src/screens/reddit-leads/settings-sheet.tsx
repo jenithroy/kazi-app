@@ -59,7 +59,7 @@ export function SettingsSheet({ visible, settings, canEdit, onSave, onClose }: S
       saving={saving}
       blockedReason={problem || undefined}
       readOnly={!canEdit}
-      readOnlyNote="You can read what the check looks for but not change it. Ask an admin for Edit on Marketing."
+      readOnlyNote="You can read what the check looks for but not change it. Ask an admin for Edit on Reddit Leads."
       saveLabel="Save"
       onClose={onClose}
       onDiscard={onClose}

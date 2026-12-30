@@ -32,6 +32,7 @@ const SECTION_ROUTE: Record<SectionId, string> = {
   'admin-panel': '/admin-panel',
   changelog: '/changelog',
   'bug-report': '/bug-report',
+  leaderboard: '/leaderboard',
   usage: '/usage',
 };
 

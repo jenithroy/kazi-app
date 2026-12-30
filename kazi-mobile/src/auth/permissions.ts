@@ -46,6 +46,8 @@ export type SectionId =
   | 'admin-panel'
   | 'changelog'
   | 'bug-report'
+  // Its own section since migration 0095; before that the board was open to everyone.
+  | 'leaderboard'
   // Usage & Activity — who's using the ERP, how much, and for what. Postgres
   // section id is `usage_analytics`; off for everyone except tier-4 roles by
   // default (the reference app's own default), granted from there on.
@@ -91,10 +93,17 @@ export interface MessengerTabGrant {
   canEdit: boolean;
 }
 
+/**
+ * The website's Marketing tabs that have a screen here: just Reddit Leads (migration `0095`). Meta Ads and Outreach are tabs
+ * too, but the phone has no page for them. Each grant sits on top of the `marketing` section.
+ */
+export type MarketingTabId = 'reddit_leads';
+
 export type PermissionOverrides = Partial<Record<Exclude<SectionId, 'finance'>, boolean>> & {
   /** `finance` alone can also be a per-sub-tab map. */
   finance?: boolean | Partial<Record<FinanceTabId, boolean>>;
   messengerTabs?: Partial<Record<MessengerTabId, MessengerTabGrant>>;
+  marketingTabs?: Partial<Record<MarketingTabId, MessengerTabGrant>>;
   /**
    * `my_permissions.can_edit`, kept in its own map because view and edit are
    * separate grants: several positions may read Customers, Inventory or
@@ -130,7 +139,7 @@ export const ALL_SECTIONS: SectionId[] = [
   'dashboard', 'tasks', 'inventory', 'library', 'finance', 'sales', 'order-management', 'customers', 'billing',
   'purchases', 'production', 'accounting', 'budget-requirements',
   'employees-hr', 'attendance', 'marketing', 'messenger', 'admin-panel', 'changelog',
-  'bug-report', 'usage',
+  'bug-report', 'leaderboard', 'usage',
 ];
 
 /** Default nav per role (reference `NAV_BY_ROLE`). Overrides can still add/remove entries. */
@@ -140,14 +149,14 @@ export const NAV_BY_ROLE: Record<Role, SectionId[]> = {
   nepal_admin: [
     'dashboard', 'tasks', 'inventory', 'library', 'finance', 'sales', 'order-management', 'customers', 'billing',
     'purchases', 'production', 'accounting', 'budget-requirements',
-    'employees-hr', 'attendance', 'marketing', 'messenger', 'changelog', 'bug-report',
+    'employees-hr', 'attendance', 'marketing', 'messenger', 'changelog', 'bug-report', 'leaderboard',
   ],
   nepal_staff: [
     'dashboard', 'tasks', 'inventory', 'library', 'production',
     'budget-requirements', 'attendance', 'marketing', 'messenger',
-    'customers', 'sales', 'order-management', 'changelog', 'bug-report',
+    'customers', 'sales', 'order-management', 'changelog', 'bug-report', 'leaderboard',
   ],
-  employee: ['dashboard', 'tasks', 'attendance', 'messenger', 'budget-requirements', 'changelog', 'bug-report'],
+  employee: ['dashboard', 'tasks', 'attendance', 'messenger', 'budget-requirements', 'changelog', 'bug-report', 'leaderboard'],
 };
 
 /** Sections each role may edit (not just view). `'*'` = everything it can see. */
@@ -264,4 +273,14 @@ export function messengerTabAllowed(profile: Profile | null, tab: MessengerTabId
 /** May this profile act on this Messenger tab — reply, attach, take over? Mirrors `messengerTabCanEdit()`. */
 export function messengerTabCanEdit(profile: Profile | null, tab: MessengerTabId): boolean {
   return sectionCanEdit(profile, 'messenger') && profile?.permissions?.messengerTabs?.[tab]?.canEdit === true;
+}
+
+/** May this profile see this Marketing tab? Needs the Marketing section and the tab. Mirrors the database's `reddit_can_view()`. */
+export function marketingTabAllowed(profile: Profile | null, tab: MarketingTabId): boolean {
+  return sectionVisible(profile, 'marketing') && profile?.permissions?.marketingTabs?.[tab]?.canView === true;
+}
+
+/** May this profile act on this Marketing tab? Needs Edit on both. */
+export function marketingTabCanEdit(profile: Profile | null, tab: MarketingTabId): boolean {
+  return sectionCanEdit(profile, 'marketing') && profile?.permissions?.marketingTabs?.[tab]?.canEdit === true;
 }

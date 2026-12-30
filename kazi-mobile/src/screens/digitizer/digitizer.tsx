@@ -1,11 +1,8 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useAuth } from '@/auth/auth-context';
-import { EmptyState } from '@/components/ui/empty-state';
 import { OptionSheet } from '@/components/ui/option-sheet';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { DIGITIZER_ACCESS } from '@/constants';
 import { EmbroideryEngineProvider } from '@/lib/embroidery/engine-context';
 import type { TextSettings } from '@/lib/embroidery/types';
 import { useTheme } from '@/theme/theme-provider';
@@ -20,20 +17,6 @@ import { useDigitizer } from './use-digitizer';
 const FALLBACK_TEXT: TextSettings = { value: 'Text', font: 'sans', size: 12, bold: true, italic: false, spacing: 0, lineHeight: 1.15, align: 'center' };
 
 export function Digitizer() {
-  const theme = useTheme();
-  const { canView } = useAuth();
-
-  if (!DIGITIZER_ACCESS.some((section) => canView(section))) {
-    return (
-      <View style={[styles.flex, { backgroundColor: theme.screen }]}>
-        <ScreenHeader title="Embroidery" />
-        <View style={styles.body}>
-          <EmptyState icon="lock" title="Not part of your position" message="The embroidery digitizer is for people who work in Production or Inventory." />
-        </View>
-      </View>
-    );
-  }
-
   // The engine page lives and dies with this screen: it is a browser, and it holds the picture while it is open.
   return (
     <EmbroideryEngineProvider>
@@ -133,6 +116,5 @@ function DigitizerScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  body: { flex: 1, padding: 20, justifyContent: 'center' },
   stage: { flex: 1, paddingHorizontal: 20, paddingBottom: 12 },
 });

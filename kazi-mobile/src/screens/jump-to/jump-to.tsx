@@ -17,16 +17,16 @@ import { MoreGroup, MoreRow } from '@/screens/more/more-group';
  */
 export function JumpTo() {
   const scrollRef = useScrollTop();
-  const { canView, messengerTab } = useAuth();
+  const { canView, messengerTab, marketingTab } = useAuth();
   const dock = useDockInset();
 
   const groups = useMemo(
     () =>
       MORE_GROUPS.map((group) => ({
         ...group,
-        modules: MORE_MODULES.filter((m) => m.group === group.id && canAccess(m, canView, () => messengerTab('leads'))),
+        modules: MORE_MODULES.filter((m) => m.group === group.id && canAccess(m, canView, () => messengerTab('leads'), () => marketingTab('reddit_leads'))),
       })).filter((group) => group.modules.length > 0),
-    [canView, messengerTab],
+    [canView, messengerTab, marketingTab],
   );
 
   return (

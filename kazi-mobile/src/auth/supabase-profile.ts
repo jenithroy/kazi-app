@@ -18,7 +18,7 @@
 
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
-import type { FinanceTabId, MessengerTabId, PermissionOverrides, SectionId } from './permissions';
+import type { FinanceTabId, MarketingTabId, MessengerTabId, PermissionOverrides, SectionId } from './permissions';
 
 /** Canonical section id in Postgres → the mobile app's `SectionId`. */
 const SECTION_TO_MOBILE: Record<string, SectionId> = {
@@ -42,6 +42,7 @@ const SECTION_TO_MOBILE: Record<string, SectionId> = {
   changelog: 'changelog',
   bug_report: 'bug-report',
   usage_analytics: 'usage',
+  leaderboard: 'leaderboard',
   // The product library has no screen of its own on mobile — fabrics & trims,
   // processes and tech packs are tabs inside Inventory, so whether you SEE them
   // follows the `inventory` grant. What the `library` row settles is whether you
@@ -64,6 +65,11 @@ const SECTION_TO_MOBILE: Record<string, SectionId> = {
 /** `messenger_tabs.id` in Postgres → the mobile app's `MessengerTabId`. Just one today. */
 const MESSENGER_TAB_TO_MOBILE: Record<string, MessengerTabId> = {
   leads: 'leads',
+};
+
+/** `marketing_tabs.id` in Postgres → the mobile app's `MarketingTabId`. Only the tab the phone has a screen for. */
+const MARKETING_TAB_TO_MOBILE: Record<string, MarketingTabId> = {
+  reddit_leads: 'reddit_leads',
 };
 
 const TAB_TO_MOBILE: Record<string, FinanceTabId> = {
@@ -125,17 +131,18 @@ export async function fetchIdentityResult(): Promise<IdentityResult> {
   if (!isSupabaseConfigured) return { ok: true, identity: null };
   try {
     const sb = getSupabase();
-    const [meRes, permRes, tabRes, messengerTabRes] = await Promise.all([
+    const [meRes, permRes, tabRes, messengerTabRes, marketingTabRes] = await Promise.all([
       sb.rpc('me'),
       sb.from('my_permissions').select('section_id, can_view, can_edit'),
       sb.from('my_finance_tabs').select('tab_id, can_view'),
       sb.from('my_messenger_tabs').select('tab_id, can_view, can_edit'),
+      sb.from('my_marketing_tabs').select('tab_id, can_view, can_edit'),
     ]);
-    // Any one of the four failing has to fail the whole load: losing
+    // Any one of the five failing has to fail the whole load: losing
     // `my_permissions` alone would drop the explicit `false` grants and let
     // `sectionVisible` fall back to the role default, re-granting sections RLS
     // then refuses on every tap.
-    for (const res of [meRes, permRes, tabRes, messengerTabRes]) {
+    for (const res of [meRes, permRes, tabRes, messengerTabRes, marketingTabRes]) {
       if (res.error) throw res.error;
     }
 
@@ -168,6 +175,13 @@ export async function fetchIdentityResult(): Promise<IdentityResult> {
       if (key) messengerTabs[key] = { canView: row.can_view, canEdit: row.can_edit };
     }
     if (Object.keys(messengerTabs).length) permissions.messengerTabs = messengerTabs;
+
+    const marketingTabs: NonNullable<PermissionOverrides['marketingTabs']> = {};
+    for (const row of ((marketingTabRes.data ?? []) as MessengerTabRow[])) {
+      const key = MARKETING_TAB_TO_MOBILE[row.tab_id];
+      if (key) marketingTabs[key] = { canView: row.can_view, canEdit: row.can_edit };
+    }
+    if (Object.keys(marketingTabs).length) permissions.marketingTabs = marketingTabs;
 
     const identity: SupabaseIdentity = {
       personId: me.person_id,

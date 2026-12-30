@@ -30,6 +30,7 @@ const SECTION_ICON: Record<SectionId, IconName> = {
   'admin-panel': 'shield',
   changelog: 'list',
   'bug-report': 'alert-triangle',
+  leaderboard: 'award',
   usage: 'activity',
 };
 

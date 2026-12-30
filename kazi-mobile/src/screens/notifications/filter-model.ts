@@ -22,6 +22,7 @@ const SECTION_LABEL: Record<SectionId, string> = {
   'admin-panel': 'Admin Panel',
   changelog: 'Changelog',
   'bug-report': 'Bug Report',
+  leaderboard: 'Leaderboard',
   usage: 'Usage & Activity',
 };
 

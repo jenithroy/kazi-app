@@ -50,15 +50,15 @@ function HeaderButton({ icon, label, onPress, disabled, busy, accent }: { icon: 
  * to them on Reddit and, for the email marketing, finds each brand's public contact address on its own website (the email finder) and
  * keeps it on the list. Nobody is emailed from here: the list is shared as a spreadsheet for the email tool.
  *
- * No permission of its own: whoever has the Marketing section sees it, and edits it with Edit on Marketing. The rules are in
+ * Its own permission on top of Marketing (migration 0095): View to see it, Edit to change anything. The rules are in
  * `data/reddit-leads/rules.ts`, every write in `supabase-write.ts`, the server calls in `worker-api.ts`.
  */
 export function RedditLeadsScreen() {
   const theme = useTheme();
   const toast = useToast();
-  const { can, canView } = useAuth();
+  const { can, marketingTab, marketingTabEdit } = useAuth();
   const cache = useRedditCache();
-  const canEdit = can('marketing');
+  const canEdit = marketingTabEdit('reddit_leads');
   const canAddCustomer = can('customers');
 
   const leadsQuery = useRedditLeads();
@@ -90,12 +90,12 @@ export function RedditLeadsScreen() {
 
   const header = <ScreenHeader title="Reddit leads" />;
 
-  if (!canView('marketing')) {
+  if (!marketingTab('reddit_leads')) {
     return (
       <View style={styles.flex}>
         {header}
         <View style={styles.body}>
-          <EmptyState icon="lock" title="No access" message="Reddit leads is part of Marketing. Ask an admin for access to the Marketing section." />
+          <EmptyState icon="lock" title="No access" message="Ask an admin for access to Marketing and to Reddit Leads." />
         </View>
       </View>
     );
@@ -161,7 +161,7 @@ export function RedditLeadsScreen() {
 
   const banners = (
     <>
-      {!canEdit ? <Notice>You can see Reddit leads but not change them. Ask an admin for Edit on Marketing.</Notice> : null}
+      {!canEdit ? <Notice>You can see Reddit leads but not change them. Ask an admin for Edit on Reddit Leads.</Notice> : null}
       {settings?.lastStatus === 'failed' ? (
         <Notice tone="bad">{`The last check could not read Reddit${settings.lastError ? ` (${settings.lastError})` : ''}. It tries again every 30 minutes. The posts below are from earlier checks.`}</Notice>
       ) : null}

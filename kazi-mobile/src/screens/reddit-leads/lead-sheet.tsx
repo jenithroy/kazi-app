@@ -118,7 +118,7 @@ export function LeadSheet({
       dirty={dirty}
       saving={saving}
       readOnly={!canEdit}
-      readOnlyNote="You can read Reddit leads but not change them. Ask an admin for Edit on Marketing."
+      readOnlyNote="You can read Reddit leads but not change them. Ask an admin for Edit on Reddit Leads."
       saveLabel="Save changes"
       onClose={onClose}
       onDiscard={onClose}

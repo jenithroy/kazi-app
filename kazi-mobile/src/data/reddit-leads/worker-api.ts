@@ -4,7 +4,7 @@
  *   POST /api/reddit-leads/sync        "Check now": the same check the server runs every 30 minutes
  *   POST /api/reddit-leads/find-email  read ONE business's public contact pages and say which addresses they show
  *
- * Called with the same session token every query carries; the server checks it against the Marketing section itself, so a phone
+ * Called with the same session token every query carries; the server checks it against the caller's permissions itself, so a phone
  * cannot do anything the website would refuse. `EXPO_PUBLIC_API_URL` overrides the address (a staging copy); it is the website's own.
  */
 
