@@ -1,0 +1,49 @@
+/* ══════════════════════════════════════════════════════════════════
+   COLD CALLS — Marketing > Outreach > Cold calls (everything is `.cc-*`)
+
+   Built on the Finance kit like Leads: the pane with a pinned head (finance.css, `.fn-*`), the shared DataTable and EditCard.
+   One pane fills the page.
+══════════════════════════════════════════════════════════════════ */
+
+.kb-grid.kb-grid--coldcalls { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "pane"; }
+@media (max-width: 1099px) {
+  .kb.cc-page { min-height: 640px; }
+}
+@media (max-width: 768px) {
+  .kb.cc-page { min-height: 0; }
+  .kb-grid.kb-grid--coldcalls { grid-template-rows: none; grid-auto-rows: auto; }
+}
+
+/* the number in a row */
+.cc-cell { display: flex; align-items: center; gap: 8px; min-width: 0; font-variant-numeric: tabular-nums; }
+.cc-cell > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cc-copy { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid var(--line, rgba(127, 127, 127, 0.3)); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.cc-copy:hover { background: rgba(127, 127, 127, 0.12); }
+.cc-copy.is-done { border-color: currentColor; }
+
+/* on a phone the row's button is its icon alone (it turns to a tick when copied); the words stay for screen readers */
+@media (max-width: 768px) {
+  .cc-cell .cc-copy { position: relative; padding: 0 8px; }
+  .cc-cell .cc-copy span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* the card */
+.cc-numbers, .cc-history { margin: 0; padding: 0; list-style: none; }
+.cc-numbers li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0; }
+.cc-numbers strong { font-size: 18px; font-variant-numeric: tabular-nums; user-select: all; }
+.cc-numbers small { color: var(--ink-3); }
+.cc-acts { display: flex; gap: 6px; margin-left: auto; }
+.cc-acts > a { text-decoration: none; }
+.cc-kv dd { min-width: 0; overflow-wrap: anywhere; }
+.cc-label { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.cc-none { margin: 0; color: var(--ink-3); }
+.cc-history li { padding: 6px 0; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.2)); }
+.cc-history span { margin-left: 8px; color: var(--ink-3); font-size: 12px; }
+.cc-history p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.cc-outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cc-outcome { min-height: 40px; border: 1px solid var(--line, rgba(127, 127, 127, 0.3)); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cc-outcome:hover:not(:disabled) { background: rgba(127, 127, 127, 0.12); }
+.cc-outcome.is-on { border-color: currentColor; background: rgba(127, 127, 127, 0.2); font-weight: 600; }
+.cc-outcome:disabled { cursor: default; opacity: 0.6; }

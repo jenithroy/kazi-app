@@ -21,6 +21,7 @@
     "test:0094:worker": "node 0094.worker.test.mjs",
     "test:0095": "node 0095.test.mjs",
     "test:0095:worker": "node 0095.worker.test.mjs",
+    "test:0096": "node 0096.test.mjs",
     "test:link": "node website-orders-link.test.mjs",
     "dev:website-orders": "node website-orders-dev.mjs"
   },

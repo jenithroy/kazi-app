@@ -273,6 +273,7 @@ export const Icons = {
   Needle:     (p) => <Ico {...p} s={<><path d="M5 19.5L17 7.5"/><ellipse cx="18.6" cy="5.4" rx="1.1" ry="2.6" transform="rotate(45 18.6 5.4)"/><path d="M3.5 20.8c2.4.9 3.4-1.4 5.6-1 2.2.4 2.6 1.6 5.2 1"/></>}/>,
 
   /* ── Chat ─────────────────────────────────────────────── */
+  Phone:      (p) => <Ico {...p} s={<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>}/>,
   Reply:      (p) => <Ico {...p} s={<><path d="M9 14L4 9l5-5"/><path d="M4 9h9a7 7 0 017 7v4"/></>}/>,
   Smile:      (p) => <Ico {...p} s={<><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 007 0"/><circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none"/></>}/>,
   Paperclip:  (p) => <Ico {...p} d="M21 11.5l-8.8 8.8a5 5 0 01-7.1-7.1l9-9a3.4 3.4 0 014.8 4.8l-9 9a1.8 1.8 0 01-2.5-2.5l8.3-8.3"/>,

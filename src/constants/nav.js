@@ -106,6 +106,8 @@ export const NAV_GROUPS = [
         // Reddit Leads is its own permission on top of the Marketing section (migration 0095).
         can: (profile) => sectionVisible(profile, "marketing") && marketingTabAllowed(profile, "reddit_leads"),
       },
+      // A permission of its own, apart from Marketing and Outreach (migration 0096).
+      { id: "cold-calls", to: "/marketing/cold-calls", label: "Cold calls", section: "Outreach", Icon: Icons.Phone, desc: "Brands to phone, and what they said", can: section("cold_calls") },
     ],
   },
   {

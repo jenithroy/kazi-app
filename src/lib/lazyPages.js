@@ -42,6 +42,7 @@ export const Sales = page(() => import("../pages/Sales"));
 export const Marketing = page(() => import("../pages/Marketing"));
 export const MetaAds = page(() => import("../pages/MetaAds"));
 export const RedditLeads = page(() => import("../pages/RedditLeads"));
+export const ColdCalls = page(() => import("../pages/ColdCalls"));
 export const Outreach = page(() => import("../pages/Outreach"));
 export const Leads = page(() => import("../pages/Leads"));
 export const BugReport = page(() => import("../pages/BugReport"));

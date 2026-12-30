@@ -3,7 +3,7 @@ import Login from "./pages/Login";
 // Every other page is fetched when it is first needed (and ahead of time, quietly): see lib/lazyPages.js.
 import {
   Dashboard, Attendance, Production, Inventory, Digitizer, Finance, FiscalYearTransactions, Purchases, Tasks, Budget, Billing,
-  Employees, AdminPanel, Usage, ConversationRecord, Roles, Leaderboard, Customers, Messenger, Sales, Marketing, MetaAds, RedditLeads, Outreach, Leads, BugReport, Changelog,
+  Employees, AdminPanel, Usage, ConversationRecord, Roles, Leaderboard, Customers, Messenger, Sales, Marketing, MetaAds, RedditLeads, ColdCalls, Outreach, Leads, BugReport, Changelog,
 } from "./lib/lazyPages";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RequireSection from "./components/RequireSection";
@@ -73,6 +73,8 @@ function App() {
         <Route path="/marketing/meta-ads" element={<RequireSection section="marketing"><MetaAds /></RequireSection>} />
         {/* Reddit Leads is its own tab on top of Marketing (migration 0095); the page sends anyone without it back to /marketing. */}
         <Route path="/marketing/reddit-leads" element={<RequireSection section="marketing"><RedditLeads /></RequireSection>} />
+        {/* Cold calls has a switch of its own (migration 0096): the person who phones needs none of Marketing or Outreach. */}
+        <Route path="/marketing/cold-calls" element={<RequireSection section="cold_calls"><ColdCalls /></RequireSection>} />
         {/* Outreach is its own tab on top of Marketing (migration 0084); the page sends anyone without it back to /marketing. Its sub-pages are the page's own routes. */}
         <Route path="/marketing/outreach/*" element={<RequireSection section="marketing"><Outreach /></RequireSection>} />
         {/* The Contact Finder was removed; its old addresses go to Outreach. Its server routes and what it saved are still there. */}

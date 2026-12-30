@@ -26,6 +26,7 @@ const SECTION_ROUTES = {
   sales: "/sales",
   leads: "/leads",
   leaderboard: "/leaderboard",
+  cold_calls: "/marketing/cold-calls",
   billing: "/billing",
   finance: "/finance",
   purchases: "/purchases",
