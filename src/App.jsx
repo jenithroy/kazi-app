@@ -57,9 +57,9 @@ function App() {
         <Route path="/inventory"   element={<RequireSection anyOf={["inventory", "library"]}><Inventory /></RequireSection>} />
         {/* Materials & fabric is a tab of Inventory now; the old address still lands there. */}
         <Route path="/materials"   element={<Navigate to="/inventory" replace />} />
-        {/* The Digitizer keeps nothing in the database; it follows the pages it serves. */}
-        <Route path="/digitizer"   element={<RequireSection anyOf={["production", "inventory", "library"]}><Digitizer /></RequireSection>} />
-        <Route path="/leads"       element={<RequireSection section="sales"><Leads /></RequireSection>} />
+        {/* The Digitizer keeps nothing in the database, so anyone signed in may open it. */}
+        <Route path="/digitizer"   element={<Digitizer />} />
+        <Route path="/leads"       element={<RequireSection section="leads"><Leads /></RequireSection>} />
         <Route path="/sales"       element={<RequireSection section="sales"><Sales /></RequireSection>} />
         <Route path="/finance"     element={<RequireSection section="finance"><Finance /></RequireSection>} />
         <Route path="/finance/:fy" element={<RequireSection section="finance"><FiscalYearTransactions /></RequireSection>} />
@@ -71,6 +71,7 @@ function App() {
         <Route path="/customers"   element={<RequireSection section="customers"><Customers /></RequireSection>} />
         <Route path="/marketing"   element={<RequireSection section="marketing"><Marketing /></RequireSection>} />
         <Route path="/marketing/meta-ads" element={<RequireSection section="marketing"><MetaAds /></RequireSection>} />
+        {/* Reddit Leads is its own tab on top of Marketing (migration 0095); the page sends anyone without it back to /marketing. */}
         <Route path="/marketing/reddit-leads" element={<RequireSection section="marketing"><RedditLeads /></RequireSection>} />
         {/* Outreach is its own tab on top of Marketing (migration 0084); the page sends anyone without it back to /marketing. Its sub-pages are the page's own routes. */}
         <Route path="/marketing/outreach/*" element={<RequireSection section="marketing"><Outreach /></RequireSection>} />
@@ -89,8 +90,8 @@ function App() {
             need them. It shows only the duties their permissions already
             allow, so it discloses nothing the sidebar doesn't. */}
         <Route path="/roles"       element={<Roles />} />
-        {/* The Leaderboard is for everyone signed in: the database ranks the hours and returns only what the board shows, so it is ungated too. */}
-        <Route path="/leaderboard" element={<Leaderboard />} />
+        {/* The Leaderboard has its own permission (migration 0095): the database ranks the hours and returns only what the board shows. */}
+        <Route path="/leaderboard" element={<RequireSection section="leaderboard"><Leaderboard /></RequireSection>} />
         <Route path="/bug-report"  element={<SysPage><BugReport /></SysPage>} />
         <Route path="/changelog"   element={<SysPage><Changelog /></SysPage>} />
 

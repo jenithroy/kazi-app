@@ -9,7 +9,7 @@
  *   board  the top three on a podium and the rest under it, best first, with a month to look at (this one, or an earlier one)
  *   you    your place: where you stand, your hours, your overtime and the days you were counted
  *
- * The route is open to everyone signed in; the ranking is done by the database, which returns only what the board shows. A database
+ * The route has its own permission (migration 0095); the ranking is done by the database, which returns only what the board shows. A database
  * that does not have it yet (migration 0064) says so instead of showing an empty board. One screen on a laptop; on a phone the page
  * scrolls and the two tiles stack (MOBILE.md).
  */

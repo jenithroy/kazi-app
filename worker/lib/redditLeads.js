@@ -27,7 +27,7 @@
  *      failure: the check is reported as it was.
  * A subreddit the archive cannot answer for is skipped and named; the rest still go in. However a check ends, how it went is written down.
  */
-import { checkMarketingPermission, noEdit } from "./marketingAccess.js";
+import { checkRedditPermission, noEdit } from "./marketingAccess.js";
 import { patch, select, upsert } from "./supabaseRest.js";
 import { chooseAddresses } from "./addressPick.js";
 import { FinderError, findContacts } from "./contactFinder.js";
@@ -279,7 +279,7 @@ export async function runRedditSync(env, { fetchImpl = fetch, now = Date.now(), 
 /* ── The route ────────────────────────────────────────────────── */
 
 export async function handleRedditSync(request, env) {
-  const permission = await checkMarketingPermission(request, env);
-  if (!permission.edit) return noEdit();
+  const permission = await checkRedditPermission(request, env);
+  if (!permission.edit) return noEdit("Reddit Leads");
   return Response.json({ ok: true, ...(await runRedditSync(env, { minGapMs: MANUAL_GAP_MS })) });
 }

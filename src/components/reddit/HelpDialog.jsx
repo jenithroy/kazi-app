@@ -60,7 +60,7 @@ export default function HelpDialog({ onClose }) {
           <ul>
             <li>The posts come from a free copy of Reddit that is sometimes a little late. If a check fails, a message at the top says so, and it tries again 30 minutes later.</li>
             <li>If a Strong match links to the poster's own shop, its company email address is found by itself and put on the Contact Finder page in the Marketing menu. Nothing is sent from here.</li>
-            <li>If you can look at the page but cannot press <b>Check now</b> or change <b>What to look for</b>, you have view-only access. Ask an admin for Edit on Marketing.</li>
+            <li>If you can look at the page but cannot press <b>Check now</b> or change <b>What to look for</b>, you have view-only access. Ask an admin for Edit on Reddit Leads.</li>
           </ul>
         </section>
       </div>

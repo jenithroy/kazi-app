@@ -40,8 +40,7 @@ export const NAV_GROUPS = [
       { id: "dashboard",  to: "/dashboard",  label: "Overview",   Icon: Icons.Dashboard,  desc: "Your start page",         can: section("dashboard") },
       { id: "tasks",      to: "/tasks",      label: "Tasks",      Icon: Icons.Tasks,      desc: "Team task board",         can: section("tasks") },
       { id: "attendance", to: "/attendance", label: "Attendance", Icon: Icons.Attendance, desc: "Clock-in and daily logs", can: section("attendance") },
-      // A preview for everyone: it shows nobody's data, so like Roles & Duties it is open to anyone signed in.
-      { id: "leaderboard", to: "/leaderboard", label: "Leaderboard", Icon: Icons.Trophy, desc: "Hours worked this month", can: everyone },
+      { id: "leaderboard", to: "/leaderboard", label: "Leaderboard", Icon: Icons.Trophy, desc: "Hours worked this month", can: section("leaderboard") },
     ],
   },
   {
@@ -50,15 +49,15 @@ export const NAV_GROUPS = [
     items: [
       { id: "production", to: "/production", label: "Production",           Icon: Icons.Production, desc: "Pipeline from order to dispatch", can: section("production") },
       { id: "inventory",  to: "/inventory",  label: "Inventory & Library",  Icon: Icons.Inventory,  desc: "Stock, fabrics and tech packs",   can: anyOf("inventory", "library") },
-      // Runs entirely in the browser and keeps nothing in the database, so it follows the pages it serves (Production, tech packs).
-      { id: "digitizer",  to: "/digitizer",  label: "Embroidery Digitizer", Icon: Icons.Needle,     desc: "A logo or text into a stitch file", can: anyOf("production", "inventory", "library") },
+      // Runs entirely in the browser and keeps nothing in the database, so anyone signed in may use it.
+      { id: "digitizer",  to: "/digitizer",  label: "Embroidery Digitizer", Icon: Icons.Needle,     desc: "A logo or text into a stitch file", can: everyone },
     ],
   },
   {
     id: "selling",
     label: "Sales",
     items: [
-      { id: "leads",     to: "/leads",     label: "Leads",     Icon: Icons.Users,   desc: "People waiting for a reply or a quote", can: section("sales"), badge: "leads" },
+      { id: "leads",     to: "/leads",     label: "Leads",     Icon: Icons.Users,   desc: "People waiting for a reply or a quote", can: section("leads"), badge: "leads" },
       { id: "sales",     to: "/sales",     label: "Sales",     Icon: Icons.Sales,   desc: "Orders, customers and what is owed", can: section("sales") },
       { id: "billing",   to: "/billing",   label: "Billing",   Icon: Icons.Billing, desc: "Invoices, challans, quotations",   can: section("billing") },
     ],
@@ -102,8 +101,11 @@ export const NAV_GROUPS = [
         // Outreach is its own permission on top of the Marketing section (migration 0084).
         can: (profile) => sectionVisible(profile, "marketing") && marketingTabAllowed(profile, "outreach"),
       },
-      // No permission of its own: whoever has the Marketing section has it (it follows Marketing's view and edit).
-      { id: "reddit-leads", to: "/marketing/reddit-leads", label: "Reddit", section: "Outreach", Icon: Icons.Search, desc: "Posts from people needing a maker", can: section("marketing") },
+      {
+        id: "reddit-leads", to: "/marketing/reddit-leads", label: "Reddit", section: "Outreach", Icon: Icons.Search, desc: "Posts from people needing a maker",
+        // Reddit Leads is its own permission on top of the Marketing section (migration 0095).
+        can: (profile) => sectionVisible(profile, "marketing") && marketingTabAllowed(profile, "reddit_leads"),
+      },
     ],
   },
   {

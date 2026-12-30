@@ -12,13 +12,14 @@
  * addresses saved for them, the settings). The posts view draws its own parts (components/reddit/); every rule and sum is in
  * lib/redditLeads.js, every write in lib/redditWrites.js.
  *
- * No permission of its own: whoever has the Marketing section can see it, and press Check now and edit the settings with Edit
- * on Marketing. The server side, and what it does and does not touch, is worker/lib/redditLeads.js. Posts come from Arctic Shift, a free
+ * Its own permission on top of Marketing (migration 0095): View to see it, Edit to press Check now and change the settings.
+ * The server side, and what it does and does not touch, is worker/lib/redditLeads.js. Posts come from Arctic Shift, a free
  * archive of Reddit, which has no promise of uptime: the header says when the last check worked.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { sectionCanEdit } from "../utils/permissions";
+import { marketingTabAllowed, marketingTabCanEdit } from "../utils/permissions";
 import { kathmanduDate } from "../utils/date";
 import { BentoPage } from "../components/bento/Bento";
 import { Icons } from "../components/ui";
@@ -52,7 +53,8 @@ const LOOK_AGAIN_MS = 5 * 60 * 1000;
 
 export default function RedditLeads() {
   const { profile } = useAuth();
-  const canEdit = sectionCanEdit(profile, "marketing");
+  const allowed = marketingTabAllowed(profile, "reddit_leads");
+  const canEdit = marketingTabCanEdit(profile, "reddit_leads");
 
   // the office's date and the clock, which move on without a reload
   const [today, setToday] = useState(() => kathmanduDate());
@@ -113,6 +115,8 @@ export default function RedditLeads() {
     return res;
   }
 
+  if (!allowed) return <Navigate to="/marketing" replace />;
+
   const props = { leads, emails, loading, canEdit, today, now, settings, checking, onCheck: check, notify };
   const missing = core.status === "error" && tableMissing(core.error);
   const subs = settings?.subreddits?.length || 0;
@@ -146,7 +150,7 @@ export default function RedditLeads() {
         </div>
       </header>
 
-      {!canEdit && <Notice tone="info">You can see Reddit Leads but not change it. Ask an admin for Edit on Marketing (Admin Panel → Roles).</Notice>}
+      {!canEdit && <Notice tone="info">You can see Reddit Leads but not change it. Ask an admin for Edit on Reddit Leads (Admin Panel → Roles).</Notice>}
       {settings?.lastStatus === "failed" && (
         <Notice tone="bad" role="alert">The last check could not read Reddit{settings.lastError ? ` (${settings.lastError})` : ""}. It tries again every 30 minutes. The posts below are from earlier checks.</Notice>
       )}

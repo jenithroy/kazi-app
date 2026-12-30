@@ -75,6 +75,7 @@ const SECTION_ICONS = {
   marketing: Icons.Marketing, messenger: Icons.Message, admin: Icons.Admin,
   bug_report: Icons.Bug, changelog: Icons.Changelog,
   usage_analytics: Icons.Pulse, comms_record: Icons.Message,
+  leads: Icons.Users, leaderboard: Icons.Trophy,
 };
 
 const SectionIcon = ({ id, ...rest }) => {

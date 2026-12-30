@@ -24,6 +24,8 @@ const SECTION_ROUTES = {
   inventory: "/inventory",
   library: "/inventory",
   sales: "/sales",
+  leads: "/leads",
+  leaderboard: "/leaderboard",
   billing: "/billing",
   finance: "/finance",
   purchases: "/purchases",

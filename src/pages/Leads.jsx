@@ -37,8 +37,9 @@ const noTable = (error) => /PGRST205|42P01|does not exist|schema cache/i.test(`$
 export default function Leads() {
   const { profile } = useAuth();
   const navigate = useNavigate();
-  const canOrder = sectionCanEdit(profile, "orders");
-  const canEdit = canOrder || sectionCanEdit(profile, "sales");
+  const canEdit = sectionCanEdit(profile, "leads");
+  // Making an order also marks the lead won, so it takes Edit on both.
+  const canOrder = canEdit && sectionCanEdit(profile, "orders");
 
   const [data, setData] = useState({ web: [], meta: [] });
   const [status, setStatus] = useState("loading");
